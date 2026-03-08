@@ -1,0 +1,109 @@
+'use client'
+
+import { useUser, SignOutButton } from '@clerk/nextjs'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { 
+  Home, FolderKanban, Users, CreditCard, ShieldAlert, Settings, LogOut, 
+  Scale, FileSignature, DollarSign, UserCircle 
+} from 'lucide-react'
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { user, isLoaded } = useUser()
+  const pathname = usePathname()
+
+  if (!isLoaded) {
+    return <div className="min-h-screen bg-bg flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" /></div>
+  }
+
+  const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || 'builder'
+  const isBuilder = role === 'builder'
+
+  const builderLinks = [
+    { name: 'Overview', href: '/builder', icon: Home },
+    { name: 'My Projects', href: '/builder/projects', icon: FolderKanban },
+    { name: 'Browse Contractors', href: '/builder/contractors', icon: Users },
+    { name: 'Payments & Escrow', href: '/builder/payments', icon: CreditCard },
+    { name: 'Disputes', href: '/builder/disputes', icon: ShieldAlert },
+    { name: 'Settings', href: '/builder/settings', icon: Settings },
+  ]
+
+  const contractorLinks = [
+    { name: 'Overview', href: '/contractor', icon: Home },
+    { name: 'Browse Projects', href: '/contractor/projects', icon: FolderKanban },
+    { name: 'My Active Projects', href: '/contractor/active-projects', icon: FileSignature },
+    { name: 'Submit Milestones', href: '/contractor/milestones', icon: ShieldAlert },
+    { name: 'Earnings & Payments', href: '/contractor/earnings', icon: DollarSign },
+    { name: 'My Profile & KYC', href: '/contractor/profile', icon: UserCircle },
+    { name: 'Settings', href: '/contractor/settings', icon: Settings },
+  ]
+
+  const links = isBuilder ? builderLinks : contractorLinks
+
+  return (
+    <div className="min-h-screen bg-bg text-text flex">
+      {/* Sidebar */}
+      <aside className="w-64 border-r border-border/50 bg-surface flex flex-col fixed inset-y-0 left-0 z-20">
+        <div className="h-20 flex items-center px-6 border-b border-border/50">
+          <Link href="/" className="flex items-center gap-2 group">
+            <Scale className="w-6 h-6 text-primary group-hover:scale-110 transition-transform" />
+            <span className="font-syne font-bold text-xl text-primary tracking-tight">HAQ</span>
+          </Link>
+        </div>
+
+        <div className="flex-1 overflow-y-auto py-6 px-4 space-y-1 relative">
+          <div className="text-xs font-syne font-semibold text-muted mb-4 uppercase tracking-wider px-2">
+            {isBuilder ? 'Builder Menu' : 'Contractor Menu'}
+          </div>
+          {links.map((link) => {
+            const Icon = link.icon
+            const isActive = pathname === link.href || pathname.startsWith(link.href + '/')
+            return (
+              <Link
+                key={link.name}
+                href={link.href}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  isActive 
+                    ? 'bg-primary/10 text-primary border border-primary/20' 
+                    : 'text-muted hover:text-text hover:bg-card border border-transparent'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${isActive ? 'text-primary' : ''}`} />
+                {link.name}
+              </Link>
+            )
+          })}
+        </div>
+
+        <div className="p-4 border-t border-border/50">
+          <div className="mb-4 px-2 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-card border border-border overflow-hidden">
+                <img src={user?.imageUrl} alt="Profile" className="w-full h-full object-cover" />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-text truncate max-w-[120px]">{user?.fullName}</p>
+              <p className="text-xs text-muted capitalize">{role}</p>
+            </div>
+          </div>
+          <SignOutButton>
+            <button className="flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red/80 hover:text-red hover:bg-red/10 transition-colors">
+              <LogOut className="w-4 h-4" />
+              Sign Out
+            </button>
+          </SignOutButton>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 pl-64 w-full">
+        {/* Top Header Mobile (Hidden on Desktop) */}
+        {/* Not implementing full mobile sidebar toggle for brevity, but would go here */}
+        
+        <div className="max-w-6xl mx-auto p-8 relative min-h-screen">
+          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[100px] pointer-events-none -z-10" />
+          {children}
+        </div>
+      </main>
+    </div>
+  )
+}

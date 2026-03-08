@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-green: var(--green);
+  --color-red: var(--red);
+  
+  --radius-xl: var(--radius);
+}
+
+@layer base {
+  :root {
+    --bg: #0A0A0A;
+    --surface: #111111;
+    --card: #1A1A1A;
+    --primary: #F5A623;
+    --primary-dark: #E09000;
+    --text: #F0F0F0;
+    --muted: #888888;
+    --border: #2A2A2A;
+    --green: #22C55E;
+    --red: #EF4444;
+    --radius: 12px;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}

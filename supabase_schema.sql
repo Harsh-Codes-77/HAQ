@@ -1,0 +1,112 @@
+-- Users table (synced from Clerk webhooks)
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  clerk_id TEXT UNIQUE NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('builder', 'contractor', 'admin')),
+  phone TEXT,
+  city TEXT,
+  aadhaar_verified BOOLEAN DEFAULT false,
+  gst_number TEXT,
+  profile_photo_url TEXT,
+  rating DECIMAL(3,2) DEFAULT 0.00,
+  total_reviews INTEGER DEFAULT 0,
+  security_deposit_paid BOOLEAN DEFAULT false,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Projects table
+CREATE TABLE projects (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  description TEXT,
+  builder_id UUID REFERENCES users(id) NOT NULL,
+  contractor_id UUID REFERENCES users(id),
+  city TEXT NOT NULL,
+  project_type TEXT NOT NULL CHECK (project_type IN ('residential', 'commercial', 'industrial', 'renovation')),
+  total_amount DECIMAL(15,2) NOT NULL,
+  escrow_amount DECIMAL(15,2) DEFAULT 0,
+  razorpay_order_id TEXT,
+  razorpay_payment_id TEXT,
+  status TEXT DEFAULT 'open' CHECK (status IN ('open', 'funded', 'in_progress', 'completed', 'disputed', 'cancelled')),
+  start_date DATE,
+  end_date DATE,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Milestones table
+CREATE TABLE milestones (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  amount DECIMAL(15,2) NOT NULL,
+  sequence_order INTEGER NOT NULL,
+  deadline DATE,
+  proof_url TEXT,
+  proof_description TEXT,
+  status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'submitted', 'approved', 'rejected', 'paid')),
+  submitted_at TIMESTAMPTZ,
+  approved_at TIMESTAMPTZ,
+  paid_at TIMESTAMPTZ,
+  razorpay_transfer_id TEXT,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Transactions table
+CREATE TABLE transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) NOT NULL,
+  milestone_id UUID REFERENCES milestones(id),
+  from_user_id UUID REFERENCES users(id),
+  to_user_id UUID REFERENCES users(id),
+  amount DECIMAL(15,2) NOT NULL,
+  platform_fee DECIMAL(15,2) DEFAULT 0,
+  net_amount DECIMAL(15,2) NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('escrow_deposit', 'milestone_release', 'refund', 'platform_fee')),
+  status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+  razorpay_id TEXT,
+  tds_amount DECIMAL(15,2) DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Disputes table
+CREATE TABLE disputes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) NOT NULL,
+  milestone_id UUID REFERENCES milestones(id),
+  raised_by UUID REFERENCES users(id) NOT NULL,
+  description TEXT NOT NULL,
+  evidence_urls TEXT[],
+  status TEXT DEFAULT 'open' CHECK (status IN ('open', 'under_review', 'resolved_builder', 'resolved_contractor', 'escalated')),
+  resolution_notes TEXT,
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Reviews table
+CREATE TABLE reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) NOT NULL,
+  reviewer_id UUID REFERENCES users(id) NOT NULL,
+  reviewee_id UUID REFERENCES users(id) NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Notifications table
+CREATE TABLE notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('payment', 'milestone', 'dispute', 'system', 'review')),
+  is_read BOOLEAN DEFAULT false,
+  action_url TEXT,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
