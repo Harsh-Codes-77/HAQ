@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 
 import { useRef } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
@@ -46,7 +47,7 @@ export default function PricingSection() {
                     </li>
                 ))}
             </ul>
-            <button className="w-full py-3 rounded-xl border border-border text-text hover:bg-surface transition-colors font-medium">Get Started</button>
+            <Link href="/sign-up?role=contractor" className="w-full py-3 rounded-xl border border-border text-text hover:bg-surface transition-colors font-medium flex justify-center text-center">Get Started</Link>
           </div>
 
           {/* Pro Plan */}
@@ -72,7 +73,7 @@ export default function PricingSection() {
                     </li>
                 ))}
             </ul>
-            <button className="w-full py-3 rounded-xl bg-primary hover:bg-primary-dark text-bg transition-colors font-bold shadow-[0_4px_15px_rgba(245,166,35,0.3)] hover:shadow-[0_6px_20px_rgba(245,166,35,0.4)]">Upgrade to Pro</button>
+            <Link href="/pro-plans" className="w-full py-3 rounded-xl bg-primary hover:bg-primary-dark text-bg transition-colors font-bold shadow-[0_4px_15px_rgba(245,166,35,0.3)] hover:shadow-[0_6px_20px_rgba(245,166,35,0.4)] flex justify-center text-center">Upgrade to Pro</Link>
           </div>
 
           {/* Builder Plan */}
@@ -90,7 +91,7 @@ export default function PricingSection() {
                     </li>
                 ))}
             </ul>
-            <button className="w-full py-3 rounded-xl border border-border text-text hover:bg-surface transition-colors font-medium">Start Hiring</button>
+            <Link href="/builder/projects/new" className="w-full py-3 rounded-xl border border-border text-text hover:bg-surface transition-colors font-medium flex justify-center text-center">Start Hiring</Link>
           </div>
 
         </div>

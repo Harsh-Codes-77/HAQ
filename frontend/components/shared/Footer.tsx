@@ -40,10 +40,10 @@ export default function Footer() {
           <div>
             <h4 className="font-syne font-semibold text-text mb-6">Product</h4>
             <ul className="space-y-4">
-              <li><Link href="#how-it-works" className="text-muted hover:text-primary text-sm transition-colors">How it Works</Link></li>
-              <li><Link href="#pricing" className="text-muted hover:text-primary text-sm transition-colors">Pricing</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Escrow Mechanism</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Dispute Resolution</Link></li>
+              <li><Link href="/#how-it-works" className="text-muted hover:text-primary text-sm transition-colors">How it Works</Link></li>
+              <li><Link href="/#pricing" className="text-muted hover:text-primary text-sm transition-colors">Pricing</Link></li>
+              <li><Link href="/escrow-mechanism" className="text-muted hover:text-primary text-sm transition-colors">Escrow Mechanism</Link></li>
+              <li><Link href="/dispute-resolution" className="text-muted hover:text-primary text-sm transition-colors">Dispute Resolution</Link></li>
             </ul>
           </div>
 
@@ -51,10 +51,10 @@ export default function Footer() {
           <div>
             <h4 className="font-syne font-semibold text-text mb-6">For Builders</h4>
             <ul className="space-y-4">
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Post a Project</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Browse Contractors</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Builder Guidelines</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Success Stories</Link></li>
+              <li><Link href="/builder/projects/new" className="text-muted hover:text-primary text-sm transition-colors">Post a Project</Link></li>
+              <li><Link href="/contractors" className="text-muted hover:text-primary text-sm transition-colors">Browse Contractors</Link></li>
+              <li><Link href="/builder/guidelines" className="text-muted hover:text-primary text-sm transition-colors">Builder Guidelines</Link></li>
+              <li><Link href="/success-stories" className="text-muted hover:text-primary text-sm transition-colors">Success Stories</Link></li>
             </ul>
           </div>
 
@@ -62,10 +62,10 @@ export default function Footer() {
           <div>
             <h4 className="font-syne font-semibold text-text mb-6">For Contractors</h4>
             <ul className="space-y-4">
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Find Projects</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Pro Plans</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">KYC Requirements</Link></li>
-              <li><Link href="#" className="text-muted hover:text-primary text-sm transition-colors">Payment Schedule</Link></li>
+              <li><Link href="/projects" className="text-muted hover:text-primary text-sm transition-colors">Find Projects</Link></li>
+              <li><Link href="/pro-plans" className="text-muted hover:text-primary text-sm transition-colors">Pro Plans</Link></li>
+              <li><Link href="/kyc" className="text-muted hover:text-primary text-sm transition-colors">KYC Requirements</Link></li>
+              <li><Link href="/payment-schedule" className="text-muted hover:text-primary text-sm transition-colors">Payment Schedule</Link></li>
             </ul>
           </div>
 
