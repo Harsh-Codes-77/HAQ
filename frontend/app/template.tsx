@@ -3,16 +3,22 @@
 import { useRef } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { Scale } from 'lucide-react'
+import { usePathname } from 'next/navigation'
 
-// The template wraps every page on navigation, causing
-// it to remount and trigger these GSAP enter animations automatically.
+// The template wraps every page on navigation.
+// We only want the preloader on the initial load / home page and sign-in page.
 
 export default function Template({ children }: { children: React.ReactNode }) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const logoRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const pathname = usePathname()
+
+  const shouldShowPreloader = pathname === '/' || pathname === '/sign-in'
 
   useGSAP(() => {
+    if (!shouldShowPreloader) return
+
     // Prevent scrolling while loading
     document.body.style.overflow = 'hidden'
 
@@ -58,7 +64,11 @@ export default function Template({ children }: { children: React.ReactNode }) {
       ease: 'power3.out'
     }, '-=0.6') // Start revealing content as the overlay slides out
 
-  }, { scope: overlayRef }) // scope allows cleaning up on unmount
+  }, { scope: overlayRef, dependencies: [shouldShowPreloader] }) // scope allows cleaning up on unmount
+
+  if (!shouldShowPreloader) {
+    return <>{children}</>
+  }
 
   return (
     <>

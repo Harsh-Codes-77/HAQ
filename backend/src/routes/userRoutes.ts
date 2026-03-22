@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { supabase } from '../services/supabase.js'
+import { clerkClient } from '@clerk/clerk-sdk-node'
 
 const router = Router()
 
@@ -40,18 +41,70 @@ router.put('/categories', requireClerkId, async (req: any, res: any) => {
      return res.status(400).json({ error: 'Categories must be an array of strings' })
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('users')
     .update({ categories })
     .eq('clerk_id', req.clerkId)
     .select()
 
+  // Fallback: If webhook hasn't fired in dev environments, the user won't exist
+  // We manually fetch from Clerk and upsert them
   if (error || !data || data.length === 0) {
+    try {
+      const clerkUser = await clerkClient.users.getUser(req.clerkId)
+      if (clerkUser) {
+        const primaryEmail = clerkUser.emailAddresses[0]?.emailAddress || ''
+        const fullName = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim()
+        const role = (clerkUser.unsafeMetadata?.role as string) || 'builder'
+        
+        const { data: upsertData, error: upsertError } = await supabase
+          .from('users')
+          .upsert({
+            clerk_id: req.clerkId,
+            email: primaryEmail,
+            full_name: fullName,
+            role: role,
+            categories: categories,
+            is_active: true
+          }, { onConflict: 'clerk_id' })
+          .select()
+
+        if (!upsertError && upsertData && upsertData.length > 0) {
+           return res.status(200).json({ success: true, user: upsertData[0] })
+        }
+      }
+    } catch (clerkErr) {
+      console.error('Failed to fallback sync missing user from Clerk:', clerkErr)
+    }
+
     console.error('Failed to update categories:', error)
     return res.status(500).json({ error: 'Failed to update categories in database' })
   }
 
   return res.status(200).json({ success: true, user: data[0] })
+})
+
+// GET /api/users/unsubscribe
+// Public route to unsubscribe a user from login/marketing alerts
+router.get('/unsubscribe', async (req: any, res: any) => {
+  const email = req.query.email
+
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ error: 'Email parameter is required' })
+  }
+
+  const { data, error } = await supabase
+    .from('users')
+    .update({ unsubscribed_from_alerts: true })
+    .eq('email', email)
+    .select()
+
+  if (error) {
+    console.error('Failed to unsubscribe user:', error)
+    return res.status(500).json({ error: 'Database error while parsing unsubscribe' })
+  }
+
+  return res.status(200).json({ success: true, message: 'Unsubscribed successfully.' })
 })
 
 export default router

@@ -14,6 +14,7 @@ CREATE TABLE users (
   total_reviews INTEGER DEFAULT 0,
   security_deposit_paid BOOLEAN DEFAULT false,
   is_active BOOLEAN DEFAULT true,
+  unsubscribed_from_alerts BOOLEAN DEFAULT false,
   created_at TIMESTAMPTZ DEFAULT now(),
   updated_at TIMESTAMPTZ DEFAULT now()
 );

@@ -3,6 +3,7 @@ import { Webhook } from 'svix'
 import { WebhookEvent } from '@clerk/clerk-sdk-node'
 import express from 'express'
 import { supabase } from '../services/supabase.js'
+import { sendWelcomeEmail, sendLoginAlertEmail, sendCustomOTPEmail } from '../services/emailService.js'
 
 const router = Router()
 
@@ -46,7 +47,7 @@ router.post('/clerk', express.raw({ type: 'application/json' }), async (req, res
 
   if (eventType === 'user.created' || eventType === 'user.updated') {
     const { id: clerk_id, email_addresses, first_name, last_name, unsafe_metadata } = evt.data
-    const primary_email = email_addresses?.[0]?.email_address || ''
+    const primary_email = (email_addresses as any[])?.[0]?.email_address || ''
     const full_name = `${first_name || ''} ${last_name || ''}`.trim()
     
     const role = (unsafe_metadata?.role as string) || 'builder' // Default to builder
@@ -67,6 +68,11 @@ router.post('/clerk', express.raw({ type: 'application/json' }), async (req, res
        console.error(`Error upserting user clerk_id ${clerk_id}:`, error)
        return res.status(500).json({ error: 'Database update failed' })
     }
+    
+    // Only send welcome email on creation, not update
+    if (eventType === 'user.created' && primary_email) {
+       await sendWelcomeEmail(primary_email, full_name || 'there');
+    }
 
     console.log(`Successfully synced clerk user ${clerk_id} to Supabase`)
   }
@@ -85,6 +91,33 @@ router.post('/clerk', express.raw({ type: 'application/json' }), async (req, res
       }
       
       console.log(`Successfully deleted clerk user ${clerk_id} from Supabase`)
+  }
+
+  if (eventType === 'session.created') {
+      const { user_id } = evt.data
+      
+      // Fetch user email by joining users table
+      const { data: user, error } = await supabase
+        .from('users')
+        .select('email, full_name, unsubscribed_from_alerts')
+        .eq('clerk_id', user_id)
+        .single()
+        
+      if (user && !user.unsubscribed_from_alerts && user.email) {
+          await sendLoginAlertEmail(user.email, user.full_name || 'there', {})
+      }
+  }
+
+  // Handle custom email delivery for OTP (requires Clerk dashboard configuration)
+  if (eventType === 'email.created') {
+      const { to_email_address, subject, body } = evt.data as any;
+      if (subject && subject.includes('verification code') && body) {
+          // Extract OTP via regex if body is plain text or standard clerk text
+          const match = body.match(/\\b\\d{6}\\b/); 
+          if (match) {
+             await sendCustomOTPEmail(to_email_address, match[0]);
+          }
+      }
   }
 
   return res.status(200).json({ success: true })
