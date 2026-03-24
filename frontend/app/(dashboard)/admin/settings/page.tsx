@@ -1,130 +1,233 @@
 'use client'
 
-import { useRef, useEffect } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
-import { useRouter } from 'next/navigation'
-import { Shield, Percent, Receipt, Globe, Server, Lock } from 'lucide-react'
+import { Settings, Save, AlertTriangle, ShieldCheck, Zap, Power } from 'lucide-react'
+import axios from 'axios'
+import toast from 'react-hot-toast'
+import { AdminGuard } from '@/components/ui/AdminGuard'
+
+interface PlatformSettings {
+  id: string
+  platform_fee_percentage: number
+  minimun_project_value: number
+  dispute_timeout_days: number
+  maintenance_mode: boolean
+  kyc_required: boolean
+  auto_release_escrow: boolean
+}
 
 export default function AdminSettingsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
-  const router = useRouter()
 
-  const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string)
+  const [settings, setSettings] = useState<PlatformSettings | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  // Form State
+  const [formData, setFormData] = useState<PlatformSettings>({
+    id: 'default',
+    platform_fee_percentage: 2.5,
+    minimun_project_value: 50000,
+    dispute_timeout_days: 14,
+    maintenance_mode: false,
+    kyc_required: true,
+    auto_release_escrow: false
+  })
 
   useEffect(() => {
-    if (role && role !== 'admin') router.replace('/builder')
-  }, [role, router])
+    const fetchSettings = async () => {
+      if (!user?.id) return
+      setLoading(true)
+      try {
+        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/settings`, {
+          headers: { Authorization: `Bearer ${user.id}` }
+        })
+        if (res.data.message === 'stub') {
+          // Keep defaults
+          setSettings(formData)
+        } else {
+          setSettings(res.data.settings)
+          setFormData(res.data.settings)
+        }
+      } catch (err) {
+        toast.error('Failed to load settings')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchSettings()
+  }, [user?.id])
 
   useGSAP(() => {
-    gsap.from('.settings-card', {
-      y: 30, opacity: 0, duration: 0.5, stagger: 0.1,
-      ease: 'power3.out', delay: 0.1
-    })
-  }, { scope: containerRef })
+    if (loading) return
+    gsap.fromTo('.setting-block', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.1, ease: 'power2.out' })
+  }, { scope: containerRef, dependencies: [loading] })
 
-  const configItems = [
-    {
-      icon: Percent,
-      label: 'Platform Fee',
-      value: '2.5%',
-      description: 'Commission charged on each milestone release',
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-    },
-    {
-      icon: Receipt,
-      label: 'TDS Rate (Individual)',
-      value: '1%',
-      description: 'Tax deducted at source for individual contractors',
-      color: 'text-green',
-      bg: 'bg-green/10',
-    },
-    {
-      icon: Receipt,
-      label: 'TDS Rate (Company)',
-      value: '2%',
-      description: 'Tax deducted at source for company contractors',
-      color: 'text-green',
-      bg: 'bg-green/10',
-    },
-    {
-      icon: Globe,
-      label: 'Frontend URL',
-      value: process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3000',
-      description: 'The public URL of the HAQ frontend application',
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-    },
-    {
-      icon: Server,
-      label: 'API URL',
-      value: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
-      description: 'Backend API server URL',
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-    },
-    {
-      icon: Lock,
-      label: 'Payment Gateway',
-      value: 'Razorpay (Test Mode)',
-      description: 'Payment processing through Razorpay payment gateway',
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-    },
-  ]
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await axios.put(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/settings`, formData, {
+        headers: { Authorization: `Bearer ${user?.id}` }
+      })
+      toast.success('Platform settings updated successfully')
+      setSettings(formData)
+    } catch (err) {
+      toast.error('Failed to update settings')
+      if (settings) setFormData(settings) // revert on fail
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleChange = (key: keyof PlatformSettings, value: any) => {
+    setFormData(prev => ({ ...prev, [key]: value }))
+  }
 
   return (
-    <div ref={containerRef} className="space-y-8">
-      {/* Header */}
-      <div className="border-b border-border/50 pb-6">
-        <div className="flex items-center gap-3 mb-1">
-          <div className="w-8 h-8 rounded-full bg-red/10 flex items-center justify-center">
-            <Shield className="w-4 h-4 text-red" />
-          </div>
-          <span className="text-xs font-mono font-semibold text-red uppercase tracking-widest">Admin Panel</span>
-        </div>
-        <h1 className="font-syne font-bold text-3xl text-text">Platform Settings</h1>
-        <p className="text-muted text-sm mt-1">View current platform configuration. These values are set via environment variables.</p>
-      </div>
-
-      {/* Config Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {configItems.map((item) => {
-          const Icon = item.icon
-          return (
-            <div key={item.label} className="settings-card bg-surface border border-border/60 rounded-2xl p-5 shadow-sm hover:border-primary/20 transition-colors">
-              <div className="flex items-start gap-4">
-                <div className={`w-11 h-11 rounded-xl ${item.bg} flex items-center justify-center flex-shrink-0`}>
-                  <Icon className={`w-5 h-5 ${item.color}`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-muted font-mono uppercase tracking-wider">{item.label}</p>
-                  <p className="font-syne font-bold text-lg text-text mt-0.5 truncate">{item.value}</p>
-                  <p className="text-xs text-muted mt-1">{item.description}</p>
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Info Notice */}
-      <div className="bg-card border border-border/50 rounded-2xl p-5">
-        <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-            <Shield className="w-4 h-4 text-primary" />
-          </div>
+    <AdminGuard allowedRoles={['super_admin']}>
+      <div ref={containerRef} className="max-w-4xl mx-auto space-y-6">
+        
+        {/* Header */}
+        <div className="border-b border-border/50 pb-6 flex justify-between items-end">
           <div>
-            <p className="text-sm font-semibold text-text">Configuration is managed via environment variables</p>
-            <p className="text-xs text-muted mt-1">
-              To update platform fees, TDS rates, or other configuration values, modify the backend <code className="text-primary/80 bg-primary/5 px-1 rounded">.env</code> file and restart the server.
-              Contact the development team for changes.
-            </p>
+            <div className="flex items-center gap-3 mb-1">
+              <div className="w-8 h-8 rounded-full bg-slate-500/10 flex items-center justify-center">
+                <Settings className="w-4 h-4 text-slate-400" />
+              </div>
+              <span className="text-xs font-mono font-semibold text-slate-400 uppercase tracking-widest">System Configuration</span>
+            </div>
+            <h1 className="font-syne font-bold text-3xl text-text">Platform Settings</h1>
+            <p className="text-muted text-sm mt-1">Configure global parameters, fees, and feature toggles.</p>
           </div>
+          
+          <button 
+            onClick={handleSave}
+            disabled={saving || JSON.stringify(formData) === JSON.stringify(settings)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary text-bg rounded-xl font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_14px_rgba(245,166,35,0.2)]"
+          >
+            <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Changes'}
+          </button>
         </div>
+
+        {loading ? (
+           <div className="flex justify-center py-20"><div className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin"/></div>
+        ) : (
+          <form onSubmit={handleSave} className="space-y-6">
+             
+             {/* Core Financials */}
+             <div className="setting-block bg-surface border border-border/60 rounded-2xl p-6">
+                <div className="flex items-center gap-2 mb-6 border-b border-border/50 pb-4">
+                   <Zap className="w-5 h-5 text-primary" />
+                   <h2 className="font-syne font-bold text-xl text-text">Financial Parameters</h2>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                   <div className="space-y-2">
+                     <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex justify-between">
+                        <span>Platform Fee (%)</span>
+                        <span className="text-primary">{formData.platform_fee_percentage}%</span>
+                     </label>
+                     <input 
+                        type="number" 
+                        step="0.1"
+                        value={formData.platform_fee_percentage}
+                        onChange={(e) => handleChange('platform_fee_percentage', parseFloat(e.target.value))}
+                        className="w-full bg-card border border-border/50 rounded-xl px-4 py-3 text-text focus:outline-none focus:border-primary/50 transition-colors"
+                     />
+                     <p className="text-[10px] text-muted">Amount deducted from builder deposits before escrow.</p>
+                   </div>
+                   
+                   <div className="space-y-2">
+                     <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex justify-between">
+                        <span>Min Project Value (₹)</span>
+                        <span className="text-primary">₹{(formData.minimun_project_value).toLocaleString()}</span>
+                     </label>
+                     <input 
+                        type="number" 
+                        value={formData.minimun_project_value}
+                        onChange={(e) => handleChange('minimun_project_value', parseInt(e.target.value))}
+                        className="w-full bg-card border border-border/50 rounded-xl px-4 py-3 text-text focus:outline-none focus:border-primary/50 transition-colors font-mono"
+                     />
+                     <p className="text-[10px] text-muted">Minimum allowable total amount for new projects.</p>
+                   </div>
+                   
+                   <div className="space-y-2">
+                     <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex justify-between">
+                        <span>Dispute Timeout (Days)</span>
+                        <span className="text-primary">{formData.dispute_timeout_days} Days</span>
+                     </label>
+                     <input 
+                        type="number" 
+                        value={formData.dispute_timeout_days}
+                        onChange={(e) => handleChange('dispute_timeout_days', parseInt(e.target.value))}
+                        className="w-full bg-card border border-border/50 rounded-xl px-4 py-3 text-text focus:outline-none focus:border-primary/50 transition-colors"
+                     />
+                     <p className="text-[10px] text-muted">Days before an unresolved milestone auto-releases to contractor.</p>
+                   </div>
+                </div>
+             </div>
+
+             {/* Toggles */}
+             <div className="setting-block bg-surface border border-border/60 rounded-2xl p-6">
+                <div className="flex items-center gap-2 mb-6 border-b border-border/50 pb-4">
+                   <ShieldCheck className="w-5 h-5 text-green" />
+                   <h2 className="font-syne font-bold text-xl text-text">Security & Compliance</h2>
+                </div>
+                
+                <div className="space-y-4">
+                   <div className="flex items-center flex-row justify-between p-4 rounded-xl border border-border/50 bg-card hover:border-border transition-colors">
+                      <div>
+                         <h4 className="font-syne font-bold text-text">Strict KYC Requirement</h4>
+                         <p className="text-xs text-muted max-w-sm mt-1">If enabled, users cannot post projects or accept bids without a verified KYC badge.</p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" checked={formData.kyc_required} onChange={(e) => handleChange('kyc_required', e.target.checked)} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-border/50 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green"></div>
+                      </label>
+                   </div>
+                   
+                   <div className="flex items-center flex-row justify-between p-4 rounded-xl border border-border/50 bg-card hover:border-border transition-colors">
+                      <div>
+                         <h4 className="font-syne font-bold text-text">Auto-Release Escrow</h4>
+                         <p className="text-xs text-muted max-w-sm mt-1">If enabled, approved milestones bypass admin secondary approval and transfer instantly.</p>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" checked={formData.auto_release_escrow} onChange={(e) => handleChange('auto_release_escrow', e.target.checked)} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-border/50 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      </label>
+                   </div>
+                </div>
+             </div>
+
+             {/* Danger Zone */}
+             <div className="setting-block bg-red/5 border border-red/20 rounded-2xl p-6 relative overflow-hidden">
+                <div className="absolute -right-4 -top-4 opacity-5 pointer-events-none">
+                   <AlertTriangle className="w-48 h-48 text-red" />
+                </div>
+                <div className="flex items-center gap-2 mb-6 border-b border-red/20 pb-4 relative z-10">
+                   <Power className="w-5 h-5 text-red" />
+                   <h2 className="font-syne font-bold text-xl text-red">Danger Zone</h2>
+                </div>
+                
+                <div className="flex items-center flex-row justify-between p-4 rounded-xl border border-red/20 bg-card/50 relative z-10">
+                   <div>
+                      <h4 className="font-syne font-bold text-red">Maintenance Mode</h4>
+                      <p className="text-xs text-red/70 max-w-sm mt-1">Lock down the entire platform. Only Super Admins can log in while active.</p>
+                   </div>
+                   <label className="relative inline-flex items-center cursor-pointer">
+                     <input type="checkbox" checked={formData.maintenance_mode} onChange={(e) => handleChange('maintenance_mode', e.target.checked)} className="sr-only peer" />
+                     <div className="w-11 h-6 bg-border/50 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red"></div>
+                   </label>
+                </div>
+             </div>
+
+          </form>
+        )}
       </div>
-    </div>
+    </AdminGuard>
   )
 }

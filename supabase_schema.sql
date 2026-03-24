@@ -111,3 +111,62 @@ CREATE TABLE notifications (
   action_url TEXT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+-- Admin users table (separate from regular users)
+CREATE TABLE admin_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  clerk_id TEXT UNIQUE NOT NULL,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  role TEXT CHECK (role IN ('super_admin','kyc_reviewer','finance','dispute_admin')),
+  is_active BOOLEAN DEFAULT true,
+  last_login TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Audit log (append-only — no updates, no deletes)
+CREATE TABLE audit_log (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id UUID REFERENCES admin_users(id),
+  action_type TEXT NOT NULL,
+  target_type TEXT, -- 'user' | 'project' | 'dispute' | 'transaction' | 'settings' | 'kyc'
+  target_id UUID,
+  old_value JSONB,
+  new_value JSONB,
+  ip_address TEXT,
+  user_agent TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- KYC submissions
+CREATE TABLE kyc_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id),
+  aadhaar_doc_url TEXT,
+  gst_doc_url TEXT,
+  pan_doc_url TEXT,
+  bank_doc_url TEXT,
+  status TEXT DEFAULT 'pending',
+  reviewed_by UUID REFERENCES admin_users(id),
+  rejection_reasons TEXT[],
+  submitted_at TIMESTAMPTZ DEFAULT now(),
+  reviewed_at TIMESTAMPTZ
+);
+
+-- Platform settings (editable by super admin)
+CREATE TABLE platform_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  description TEXT,
+  updated_by UUID REFERENCES admin_users(id),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+INSERT INTO platform_settings (key, value, description, updated_by, updated_at) VALUES
+  ('platform_fee_percentage', '2.5', 'Commission on each milestone release', NULL, now()),
+  ('tds_rate_individual', '1', 'TDS % for individual contractors', NULL, now()),
+  ('tds_rate_company', '2', 'TDS % for company contractors', NULL, now()),
+  ('dispute_sla_hours', '72', 'Hours before dispute auto-escalates', NULL, now()),
+  ('max_escrow_per_project', '50000000', 'Max escrow in paise', NULL, now()),
+  ('min_project_value', '100000', 'Min project value in paise', NULL, now());

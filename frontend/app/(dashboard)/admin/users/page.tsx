@@ -6,6 +6,7 @@ import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 import { Search, Ban, UserCheck, Filter, Shield, Mail } from 'lucide-react'
 import axios from 'axios'
+import Link from 'next/link'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import toast from 'react-hot-toast'
 
@@ -70,8 +71,7 @@ export default function AdminUsersPage() {
 
   useGSAP(() => {
     if (loading) return
-    gsap.from('.user-row', {
-      y: 20, opacity: 0, duration: 0.4, stagger: 0.05, ease: 'power2.out'
+    gsap.fromTo('.user-row', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power2.out'
     })
   }, { scope: containerRef, dependencies: [loading, users] })
 
@@ -190,7 +190,9 @@ export default function AdminUsersPage() {
                 {users.map((u) => (
                   <tr key={u.id} className="user-row hover:bg-card/50 transition-colors group">
                     <td className="px-6 py-4">
-                      <p className="font-syne font-semibold text-text group-hover:text-primary transition-colors">{u.full_name || 'Unnamed'}</p>
+                      <Link href={`/admin/users/${u.id}`}>
+                        <p className="font-syne font-semibold text-text group-hover:text-primary transition-colors cursor-pointer">{u.full_name || 'Unnamed'}</p>
+                      </Link>
                       <div className="flex items-center gap-1 mt-1">
                         <Mail className="w-3 h-3 text-muted" />
                         <p className="text-xs text-muted">{u.email}</p>
@@ -210,6 +212,7 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-6 py-4 text-sm text-muted">{u.city || '—'}</td>
                     <td className="px-6 py-4">
+                      {/* KYC Status Badge (Mocking kyc_status for now since backend needs join) */}
                       {u.is_active ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-green/10 text-green border border-green/20">
                           <span className="w-1.5 h-1.5 rounded-full bg-green" />

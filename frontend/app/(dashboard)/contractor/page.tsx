@@ -9,19 +9,13 @@ export default function ContractorOverview() {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useGSAP(() => {
-    gsap.from('.stat-card', {
-      y: 40,
-      opacity: 0,
-      duration: 0.6,
+    gsap.fromTo('.stat-card', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6,
       stagger: 0.1,
       ease: 'back.out(1.4)',
       delay: 0.1
     })
 
-    gsap.from('.dashboard-section', {
-      y: 30,
-      opacity: 0,
-      duration: 0.6,
+    gsap.fromTo('.dashboard-section', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6,
       ease: 'power3.out',
       delay: 0.4
     })

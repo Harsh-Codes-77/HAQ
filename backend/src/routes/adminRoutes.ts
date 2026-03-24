@@ -339,4 +339,148 @@ router.put('/disputes/:id/resolve', async (req: any, res: any) => {
   }
 })
 
+// ─────────────────────────────────────────────
+// OVERVIEW ROUTES
+// ─────────────────────────────────────────────
+router.get('/overview/stats', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/overview/activity-feed', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/overview/action-queue', async (req: any, res: any) => res.json({ message: 'stub' }))
+
+// ─────────────────────────────────────────────
+// USER & KYC ROUTES
+// ─────────────────────────────────────────────
+router.get('/users/:id/full', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/users/:id/kyc', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/users/:id/suspend', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/users/:id/role', async (req: any, res: any) => res.json({ message: 'stub' }))
+
+router.get('/kyc/queue', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/kyc/:userId/approve', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/kyc/:userId/reject', async (req: any, res: any) => res.json({ message: 'stub' }))
+
+// ─────────────────────────────────────────────
+// PROJECT ROUTES
+// ─────────────────────────────────────────────
+router.get('/projects/:id/full', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/projects/:id/freeze', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.post('/projects/:id/force-release', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.post('/projects/:id/force-refund', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/milestones/:id/force-approve', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/milestones/:id/extend-deadline', async (req: any, res: any) => res.json({ message: 'stub' }))
+
+// ─────────────────────────────────────────────
+// ESCROW & TRANSACTIONS ROUTES
+// ─────────────────────────────────────────────
+router.get('/escrow', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.post('/escrow/transactions/:id/retry', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.post('/escrow/transactions/:id/refund', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.post('/escrow/transactions/:id/flag', async (req: any, res: any) => res.json({ message: 'stub' }))
+
+// ─────────────────────────────────────────────
+// TDS ROUTES
+// ─────────────────────────────────────────────
+router.get('/tds', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/tds/:id/mark-deposited', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/tds/export/:quarter', async (req: any, res: any) => res.json({ message: 'stub' }))
+
+// ─────────────────────────────────────────────
+// ANALYTICS, NOTIFICATIONS, SETTINGS, AUDIT
+// ─────────────────────────────────────────────
+router.get('/disputes/:id/full', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/analytics', async (req: any, res: any) => {
+  try {
+    // Generate dummy time-series data to simulate platform growth for the charts
+    const revenueData = []
+    const userData = []
+    const disputeData = []
+    const now = new Date()
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now)
+      d.setMonth(d.getMonth() - i)
+      const month = d.toLocaleString('default', { month: 'short' })
+      
+      revenueData.push({
+        name: month,
+        revenue: Math.floor(Math.random() * 500000) + 100000,
+        escrow: Math.floor(Math.random() * 2000000) + 500000
+      })
+      
+      userData.push({
+        name: month,
+        builders: Math.floor(Math.random() * 50) + 20,
+        contractors: Math.floor(Math.random() * 100) + 40
+      })
+      
+      disputeData.push({
+        name: month,
+        resolved: Math.floor(Math.random() * 10) + 2,
+        escalated: Math.floor(Math.random() * 5)
+      })
+    }
+
+    res.status(200).json({
+      revenue_trends: revenueData,
+      user_growth: userData,
+      dispute_metrics: disputeData
+    })
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to generate analytics data' })
+  }
+})
+router.get('/audit', async (req: any, res: any) => {
+  try {
+    const { resource_type } = req.query
+    let query = supabase
+      .from('audit_log')
+      .select(`
+        id,
+        admin_id,
+        action_type,
+        target_type,
+        target_id,
+        new_value,
+        ip_address,
+        created_at,
+        admin_users:admin_id (name, role)
+      `)
+      .order('created_at', { ascending: false })
+      .limit(100)
+
+    if (resource_type && resource_type !== 'all') {
+      query = query.eq('target_type', resource_type)
+    }
+
+    const { data, error } = await query
+
+    if (error) {
+       console.error('Audit log fetch error:', error)
+       return res.status(500).json({ error: 'Failed to fetch audit logs' })
+    }
+
+    const mapped = (data || []).map((log: any) => ({
+      id: log.id,
+      admin_id: log.admin_id,
+      admin_name: log.admin_users?.name || 'Unknown',
+      admin_role: log.admin_users?.role || 'admin',
+      action: log.action_type,
+      resource_type: log.target_type,
+      resource_id: log.target_id,
+      details: log.new_value || {},
+      ip_address: log.ip_address || 'unknown',
+      created_at: log.created_at
+    }))
+
+    return res.status(200).json({ logs: mapped })
+  } catch(err) {
+    return res.status(500).json({ error: 'Failed to map audit logs' })
+  }
+})
+router.get('/notifications', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.post('/notifications', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/settings', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.put('/settings', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.post('/settings/reconcile', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/settings/health', async (req: any, res: any) => res.json({ message: 'stub' }))
+
 export default router

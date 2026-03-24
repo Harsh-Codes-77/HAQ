@@ -8,6 +8,8 @@ import { Search, Trash2, Shield, Eye } from 'lucide-react'
 import axios from 'axios'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import HAQBadge from '@/components/ui/HAQBadge'
+import Link from 'next/link'
+import { RiskBadge, RiskLevel } from '@/components/ui/RiskBadge'
 import toast from 'react-hot-toast'
 
 interface Project {
@@ -70,8 +72,7 @@ export default function AdminProjectsPage() {
 
   useGSAP(() => {
     if (loading) return
-    gsap.from('.project-row', {
-      y: 20, opacity: 0, duration: 0.4, stagger: 0.05, ease: 'power2.out'
+    gsap.fromTo('.project-row', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power2.out'
     })
   }, { scope: containerRef, dependencies: [loading, projects] })
 
@@ -98,6 +99,13 @@ export default function AdminProjectsPage() {
     return `₹${val.toLocaleString('en-IN')}`
   }
 
+  const getRiskLevel = (proj: Project): RiskLevel => {
+    if (proj.status === 'disputed') return 'high'
+    if (proj.status === 'open' && new Date(proj.created_at).getTime() < Date.now() - 30 * 24 * 60 * 60 * 1000) return 'medium'
+    if (proj.total_amount > 5000000) return 'medium'
+    return 'low'
+  }
+
   const totalPages = Math.ceil(total / limit)
 
   return (
@@ -111,7 +119,7 @@ export default function AdminProjectsPage() {
           <span className="text-xs font-mono font-semibold text-red uppercase tracking-widest">Admin Panel</span>
         </div>
         <h1 className="font-syne font-bold text-3xl text-text">Manage Projects</h1>
-        <p className="text-muted text-sm mt-1">View all builder projects. Delete posts that violate platform guidelines.</p>
+        <p className="text-muted text-sm mt-1">View all builder projects. Monitor risks and manage escrow disputes.</p>
       </div>
 
       {/* Filters */}
@@ -163,8 +171,8 @@ export default function AdminProjectsPage() {
                   <th className="px-6 py-4 font-medium border-b border-border/50">Builder</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50">Contractor</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50">Amount</th>
+                  <th className="px-6 py-4 font-medium border-b border-border/50">Risk</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50">Status</th>
-                  <th className="px-6 py-4 font-medium border-b border-border/50">Created</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50 text-right">Actions</th>
                 </tr>
               </thead>
@@ -172,7 +180,9 @@ export default function AdminProjectsPage() {
                 {projects.map((proj) => (
                   <tr key={proj.id} className="project-row hover:bg-card/50 transition-colors group">
                     <td className="px-6 py-4">
-                      <p className="font-syne font-semibold text-text group-hover:text-primary transition-colors">{proj.title}</p>
+                      <Link href={`/admin/projects/${proj.id}`}>
+                        <p className="font-syne font-semibold text-text group-hover:text-primary transition-colors cursor-pointer">{proj.title}</p>
+                      </Link>
                       <p className="text-xs text-muted mt-1 capitalize">{proj.project_type} • {proj.city}</p>
                     </td>
                     <td className="px-6 py-4 text-sm text-text/80">{proj.builder?.full_name || '—'}</td>
@@ -184,10 +194,10 @@ export default function AdminProjectsPage() {
                       )}
                     </td>
                     <td className="px-6 py-4">
-                      <HAQBadge status={proj.status} />
+                      <RiskBadge level={getRiskLevel(proj)} />
                     </td>
-                    <td className="px-6 py-4 text-xs text-muted font-mono">
-                      {proj.created_at ? new Date(proj.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                    <td className="px-6 py-4">
+                      <HAQBadge status={proj.status} />
                     </td>
                     <td className="px-6 py-4 text-right">
                       <button
