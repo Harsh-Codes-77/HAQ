@@ -27,8 +27,8 @@ export default function EarningsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useGSAP(() => {
-    gsap.from('.chart-card', { y: 20, opacity: 0, duration: 0.8, ease: 'power3.out', delay: 0.1 })
-    gsap.from('.tx-card', { y: 20, opacity: 0, duration: 0.8, ease: 'power3.out', delay: 0.3 })
+    gsap.fromTo('.chart-card', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out', delay: 0.1 })
+    gsap.fromTo('.tx-card', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out', delay: 0.3 })
   }, { scope: containerRef })
 
   const CustomTooltip = ({ active, payload, label }: any) => {

@@ -11,20 +11,14 @@ export default function BuilderOverview() {
 
   useGSAP(() => {
     // Stagger in stat cards
-    gsap.from('.stat-card', {
-      y: 40,
-      opacity: 0,
-      duration: 0.6,
+    gsap.fromTo('.stat-card', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6,
       stagger: 0.12,
       ease: 'back.out(1.4)',
       delay: 0.1
     })
 
     // Fade in table
-    gsap.from('.projects-table', {
-      y: 30,
-      opacity: 0,
-      duration: 0.6,
+    gsap.fromTo('.projects-table', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6,
       ease: 'power3.out',
       delay: 0.5
     })
