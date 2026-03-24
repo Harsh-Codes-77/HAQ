@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { 
   Home, FolderKanban, Users, CreditCard, ShieldAlert, Settings, LogOut, 
-  Scale, FileSignature, DollarSign, UserCircle 
+  Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3
 } from 'lucide-react'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +18,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || 'builder'
   const isBuilder = role === 'builder'
+  const isAdmin = role === 'admin'
 
   const builderLinks = [
     { name: 'Overview', href: '/builder', icon: Home },
@@ -38,7 +39,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: 'Settings', href: '/contractor/settings', icon: Settings },
   ]
 
-  const links = isBuilder ? builderLinks : contractorLinks
+  const adminLinks = [
+    { name: 'Overview', href: '/admin', icon: BarChart3 },
+    { name: 'Manage Users', href: '/admin/users', icon: Users },
+    { name: 'Manage Projects', href: '/admin/projects', icon: FolderKanban },
+    { name: 'Disputes', href: '/admin/disputes', icon: Gavel },
+    { name: 'Settings', href: '/admin/settings', icon: Settings },
+  ]
+
+  const links = isAdmin ? adminLinks : isBuilder ? builderLinks : contractorLinks
 
   return (
     <div className="min-h-screen bg-bg text-text flex">
@@ -53,7 +62,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <div className="flex-1 overflow-y-auto py-6 px-4 space-y-1 relative">
           <div className="text-xs font-syne font-semibold text-muted mb-4 uppercase tracking-wider px-2">
-            {isBuilder ? 'Builder Menu' : 'Contractor Menu'}
+            {isAdmin ? 'Admin Menu' : isBuilder ? 'Builder Menu' : 'Contractor Menu'}
           </div>
           {links.map((link) => {
             const Icon = link.icon

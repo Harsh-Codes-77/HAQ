@@ -15,6 +15,7 @@ app.use(morgan('dev'))
 
 import webhookRoutes from './routes/webhookRoutes.js'
 import userRoutes from './routes/userRoutes.js'
+import adminRoutes from './routes/adminRoutes.js'
 
 // Parse JSON config EXCEPT for the webhooks route which needs raw parsing
 app.use((req, res, next) => {
@@ -28,6 +29,7 @@ app.use((req, res, next) => {
 // Routes
 app.use('/api/webhooks', webhookRoutes)
 app.use('/api/users', userRoutes)
+app.use('/api/admin', adminRoutes)
 
 // Health check
 app.get('/api/health', (req, res) => {
