@@ -26,6 +26,8 @@ interface Project {
   contractor: { id: string; full_name: string; email: string } | null
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function AdminProjectsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -54,6 +56,28 @@ export default function AdminProjectsPage() {
     if (!user?.id) return
     setLoading(true)
     try {
+      if (USE_DUMMY_DATA) {
+        const dummyProjects: Project[] = [
+          {
+            id: 'proj_101', title: 'Luxury Villa Construction', description: 'Premium villa with basement parking', city: 'Gurugram',
+            project_type: 'residential', total_amount: 12000000, escrow_amount: 4500000, status: 'in_progress',
+            created_at: new Date(Date.now() - 35 * 86400000).toISOString(),
+            builder: { id: 'usr_001', full_name: 'Rahul Sharma', email: 'rahul.builder@haq.in' },
+            contractor: { id: 'usr_002', full_name: 'BuildIt Contractors', email: 'ops@buildit.in' },
+          },
+          {
+            id: 'proj_102', title: 'Tech Park Fit-out', description: 'Corporate interiors and MEP', city: 'Pune',
+            project_type: 'commercial', total_amount: 8600000, escrow_amount: 2100000, status: 'funded',
+            created_at: new Date(Date.now() - 18 * 86400000).toISOString(),
+            builder: { id: 'usr_004', full_name: 'Urban Spaces LLP', email: 'admin@urbanspaces.in' },
+            contractor: null,
+          },
+        ]
+        setProjects(dummyProjects)
+        setTotal(dummyProjects.length)
+        return
+      }
+
       const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects`, {
         headers: { Authorization: `Bearer ${user.id}` },
         params: { status: statusFilter, search, page, limit }
@@ -80,10 +104,12 @@ export default function AdminProjectsPage() {
     if (!selectedProject) return
     setActionLoading(true)
     try {
-      await axios.delete(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${selectedProject.id}`,
-        { headers: { Authorization: `Bearer ${user?.id}` } }
-      )
+      if (!USE_DUMMY_DATA) {
+        await axios.delete(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${selectedProject.id}`,
+          { headers: { Authorization: `Bearer ${user?.id}` } }
+        )
+      }
       toast.success('Project deleted successfully')
       setDeleteModalOpen(false)
       fetchProjects()

@@ -23,6 +23,8 @@ interface Dispute {
   raised_by_user: { id: string; full_name: string; email: string; role: string } | null
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function AdminDisputesPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -39,10 +41,12 @@ export default function AdminDisputesPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
-        headers: { Authorization: `Bearer ${user.id}` },
-        params: { status: statusFilter, page, limit }
-      })
+      const res = USE_DUMMY_DATA
+        ? { data: { message: 'stub' } }
+        : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
+            headers: { Authorization: `Bearer ${user.id}` },
+            params: { status: statusFilter, page, limit }
+          })
       
       if (res.data.message === 'stub') {
         const dummy: Dispute[] = [

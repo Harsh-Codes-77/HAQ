@@ -21,7 +21,7 @@ export default function Footer() {
             </Link>
             <p className="text-muted text-sm mb-6 max-w-xs">
               Work Done. Payment Secured.<br />
-              India's first escrow-based construction marketplace securing payments and enforcing trust.
+              India&apos;s first escrow-based construction marketplace securing payments and enforcing trust.
             </p>
             <div className="flex gap-4">
               <a href="#" className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center text-muted hover:text-primary hover:border-primary/50 transition-colors">

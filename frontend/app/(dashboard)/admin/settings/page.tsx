@@ -18,6 +18,35 @@ interface PlatformSettings {
   auto_release_escrow: boolean
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
+const DUMMY_SETTINGS_STORAGE_KEY = 'haq_admin_settings_dummy'
+
+const DEFAULT_SETTINGS: PlatformSettings = {
+  id: 'default',
+  platform_fee_percentage: 2.5,
+  minimun_project_value: 50000,
+  dispute_timeout_days: 14,
+  maintenance_mode: false,
+  kyc_required: true,
+  auto_release_escrow: false,
+}
+
+const toSafeNumber = (value: unknown, fallback: number) => {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
+const sanitizeSettings = (raw: Partial<PlatformSettings> | null | undefined): PlatformSettings => ({
+  id: raw?.id || DEFAULT_SETTINGS.id,
+  platform_fee_percentage: toSafeNumber(raw?.platform_fee_percentage, DEFAULT_SETTINGS.platform_fee_percentage),
+  minimun_project_value: Math.max(0, Math.floor(toSafeNumber(raw?.minimun_project_value, DEFAULT_SETTINGS.minimun_project_value))),
+  dispute_timeout_days: Math.max(1, Math.floor(toSafeNumber(raw?.dispute_timeout_days, DEFAULT_SETTINGS.dispute_timeout_days))),
+  maintenance_mode: Boolean(raw?.maintenance_mode),
+  kyc_required: raw?.kyc_required ?? DEFAULT_SETTINGS.kyc_required,
+  auto_release_escrow: raw?.auto_release_escrow ?? DEFAULT_SETTINGS.auto_release_escrow,
+})
+
 export default function AdminSettingsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -27,30 +56,33 @@ export default function AdminSettingsPage() {
   const [saving, setSaving] = useState(false)
 
   // Form State
-  const [formData, setFormData] = useState<PlatformSettings>({
-    id: 'default',
-    platform_fee_percentage: 2.5,
-    minimun_project_value: 50000,
-    dispute_timeout_days: 14,
-    maintenance_mode: false,
-    kyc_required: true,
-    auto_release_escrow: false
-  })
+  const [formData, setFormData] = useState<PlatformSettings>(DEFAULT_SETTINGS)
 
   useEffect(() => {
     const fetchSettings = async () => {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/settings`, {
+        if (USE_DUMMY_DATA) {
+          const cached = localStorage.getItem(DUMMY_SETTINGS_STORAGE_KEY)
+          const parsed = cached ? (JSON.parse(cached) as Partial<PlatformSettings>) : null
+          const safe = sanitizeSettings(parsed)
+          setSettings(safe)
+          setFormData(safe)
+          return
+        }
+
+        const res = await axios.get(`${API_URL}/api/admin/settings`, {
           headers: { Authorization: `Bearer ${user.id}` }
         })
         if (res.data.message === 'stub') {
           // Keep defaults
-          setSettings(formData)
+          setSettings(DEFAULT_SETTINGS)
+          setFormData(DEFAULT_SETTINGS)
         } else {
-          setSettings(res.data.settings)
-          setFormData(res.data.settings)
+          const safe = sanitizeSettings(res.data.settings)
+          setSettings(safe)
+          setFormData(safe)
         }
       } catch (err) {
         toast.error('Failed to load settings')
@@ -70,21 +102,50 @@ export default function AdminSettingsPage() {
     e.preventDefault()
     setSaving(true)
     try {
-      await axios.put(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/settings`, formData, {
-        headers: { Authorization: `Bearer ${user?.id}` }
-      })
+      if (USE_DUMMY_DATA) {
+        localStorage.setItem(DUMMY_SETTINGS_STORAGE_KEY, JSON.stringify(formData))
+      } else {
+        await axios.put(`${API_URL}/api/admin/settings`, formData, {
+          headers: { Authorization: `Bearer ${user?.id}` }
+        })
+      }
       toast.success('Platform settings updated successfully')
       setSettings(formData)
     } catch (err) {
-      toast.error('Failed to update settings')
+      let message = 'Failed to update settings'
+      if (axios.isAxiosError(err)) {
+        message = String(err.response?.data?.error || err.response?.data?.message || err.message)
+      }
+      toast.error(message)
       if (settings) setFormData(settings) // revert on fail
     } finally {
       setSaving(false)
     }
   }
 
-  const handleChange = (key: keyof PlatformSettings, value: any) => {
+  const handleChange = <K extends keyof PlatformSettings>(key: K, value: PlatformSettings[K]) => {
     setFormData(prev => ({ ...prev, [key]: value }))
+  }
+
+  const handleNumberChange = (
+    key: 'platform_fee_percentage' | 'minimun_project_value' | 'dispute_timeout_days',
+    value: string
+  ) => {
+    if (value.trim() === '') return
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed)) return
+
+    if (key === 'platform_fee_percentage') {
+      handleChange(key, parsed)
+      return
+    }
+
+    if (key === 'dispute_timeout_days') {
+      handleChange(key, Math.max(1, Math.floor(parsed)))
+      return
+    }
+
+    handleChange(key, Math.max(0, Math.floor(parsed)))
   }
 
   return (
@@ -135,7 +196,7 @@ export default function AdminSettingsPage() {
                         type="number" 
                         step="0.1"
                         value={formData.platform_fee_percentage}
-                        onChange={(e) => handleChange('platform_fee_percentage', parseFloat(e.target.value))}
+                      onChange={(e) => handleNumberChange('platform_fee_percentage', e.target.value)}
                         className="w-full bg-card border border-border/50 rounded-xl px-4 py-3 text-text focus:outline-none focus:border-primary/50 transition-colors"
                      />
                      <p className="text-[10px] text-muted">Amount deducted from builder deposits before escrow.</p>
@@ -149,7 +210,7 @@ export default function AdminSettingsPage() {
                      <input 
                         type="number" 
                         value={formData.minimun_project_value}
-                        onChange={(e) => handleChange('minimun_project_value', parseInt(e.target.value))}
+                      onChange={(e) => handleNumberChange('minimun_project_value', e.target.value)}
                         className="w-full bg-card border border-border/50 rounded-xl px-4 py-3 text-text focus:outline-none focus:border-primary/50 transition-colors font-mono"
                      />
                      <p className="text-[10px] text-muted">Minimum allowable total amount for new projects.</p>
@@ -163,7 +224,7 @@ export default function AdminSettingsPage() {
                      <input 
                         type="number" 
                         value={formData.dispute_timeout_days}
-                        onChange={(e) => handleChange('dispute_timeout_days', parseInt(e.target.value))}
+                      onChange={(e) => handleNumberChange('dispute_timeout_days', e.target.value)}
                         className="w-full bg-card border border-border/50 rounded-xl px-4 py-3 text-text focus:outline-none focus:border-primary/50 transition-colors"
                      />
                      <p className="text-[10px] text-muted">Days before an unresolved milestone auto-releases to contractor.</p>

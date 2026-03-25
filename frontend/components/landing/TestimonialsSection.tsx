@@ -41,7 +41,7 @@ export default function TestimonialsSection() {
           <Star key={i} className="w-4 h-4 fill-primary text-primary" />
         ))}
       </div>
-      <p className="text-text font-medium text-lg leading-relaxed mb-6 font-syne">"{item.text}"</p>
+      <p className="text-text font-medium text-lg leading-relaxed mb-6 font-syne">&ldquo;{item.text}&rdquo;</p>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center font-bold text-muted">
             {item.author.charAt(0)}
@@ -57,7 +57,7 @@ export default function TestimonialsSection() {
   return (
     <section ref={containerRef} className="py-24 bg-bg overflow-hidden relative border-t border-border/50">
       <div className="max-w-7xl mx-auto px-6 mb-12 text-center md:text-left">
-        <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4 text-text">Trusted by India's builders <br className="hidden md:block"/>and contractors.</h2>
+        <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4 text-text">Trusted by India&apos;s builders <br className="hidden md:block"/>and contractors.</h2>
       </div>
 
       {/* Marquee Row 1 */}

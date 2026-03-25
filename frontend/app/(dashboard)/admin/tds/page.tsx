@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, type ChangeEvent } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
 import { FileStack, Search, Download, Upload, CheckCircle2, AlertTriangle, Filter } from 'lucide-react'
@@ -26,12 +26,17 @@ interface TDSLog {
   created_at: string
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function AdminTDSPage() {
   const containerRef = useRef<HTMLDivElement>(null)
+  const uploadInputRef = useRef<HTMLInputElement>(null)
   const { user } = useUser()
 
   const [logs, setLogs] = useState<TDSLog[]>([])
   const [loading, setLoading] = useState(true)
+  const [uploadingId, setUploadingId] = useState<string | null>(null)
+  const [selectedUploadId, setSelectedUploadId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
 
@@ -40,10 +45,12 @@ export default function AdminTDSPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds`, {
-          headers: { Authorization: `Bearer ${user.id}` },
-          params: { status: statusFilter }
-        })
+        const res = USE_DUMMY_DATA
+          ? { data: { message: 'stub' } }
+          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds`, {
+              headers: { Authorization: `Bearer ${user.id}` },
+              params: { status: statusFilter }
+            })
         
         if (res.data.message === 'stub') {
           setLogs([
@@ -65,7 +72,7 @@ export default function AdminTDSPage() {
         } else {
           setLogs(res.data.logs)
         }
-      } catch (err) {
+      } catch {
         toast.error('Failed to load TDS data')
       } finally {
         setLoading(false)
@@ -91,6 +98,131 @@ export default function AdminTDSPage() {
   const totalPendingTDS = logs.filter(l => l.status === 'pending').reduce((acc, l) => acc + l.tds_amount, 0)
   const depositedTDS = logs.filter(l => l.status === 'deposited').reduce((acc, l) => acc + l.tds_amount, 0)
 
+  const handleDownloadReceipt = (log: TDSLog) => {
+    const content = [
+      'HAQ TDS RECEIPT',
+      `Generated At: ${new Date().toISOString()}`,
+      '',
+      `Entry ID: ${log.id}`,
+      `Project: ${log.project_title} (${log.project_id})`,
+      `Builder: ${log.builder_name} | PAN: ${log.builder_pan}`,
+      `Contractor: ${log.contractor_name} | PAN: ${log.contractor_pan}`,
+      `Base Amount: ₹${log.base_amount.toLocaleString('en-IN')}`,
+      `TDS Amount: ₹${log.tds_amount.toLocaleString('en-IN')}`,
+      `TDS Rate: ${log.tds_rate}%`,
+      `Status: ${log.status}`,
+      `Created At: ${new Date(log.created_at).toISOString()}`,
+    ].join('\n')
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `tds-receipt-${log.id}.txt`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success('Receipt downloaded')
+  }
+
+  const handleGenerateAutoChallan = async () => {
+    if (!user?.id) return
+    try {
+      if (USE_DUMMY_DATA) throw new Error('dummy-mode')
+      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds/export/current`, {
+        headers: { Authorization: `Bearer ${user.id}` },
+        responseType: 'blob',
+      })
+
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `tds-auto-challan-${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Auto challan export generated')
+    } catch {
+      const headers = ['id', 'project', 'builder', 'contractor', 'base_amount', 'tds_amount', 'status', 'created_at']
+      const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+      const rows = logs.map((log) => [
+        log.id,
+        log.project_title,
+        log.builder_name,
+        log.contractor_name,
+        log.base_amount,
+        log.tds_amount,
+        log.status,
+        new Date(log.created_at).toISOString(),
+      ])
+
+      const csv = [headers.join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n')
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `tds-auto-challan-${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Auto challan export generated (local fallback)')
+    }
+  }
+
+  const triggerUploadFor = (logId: string) => {
+    setSelectedUploadId(logId)
+    uploadInputRef.current?.click()
+  }
+
+  const onUploadInputChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    const logId = selectedUploadId
+
+    if (!file || !logId || !user?.id) {
+      e.target.value = ''
+      return
+    }
+
+    setUploadingId(logId)
+    try {
+      if (USE_DUMMY_DATA) throw new Error('dummy-mode')
+      const res = await axios.put(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds/${logId}/mark-deposited`,
+        { challan_file_name: file.name },
+        { headers: { Authorization: `Bearer ${user.id}` } }
+      )
+
+      const challanUrl = res.data?.challan_url || null
+
+      setLogs((prev) =>
+        prev.map((log) =>
+          log.id === logId
+            ? { ...log, status: 'deposited', challan_url: challanUrl }
+            : log
+        )
+      )
+      toast.success('Challan uploaded and marked as deposited')
+    } catch {
+      const fallbackUrl = URL.createObjectURL(file)
+      setLogs((prev) =>
+        prev.map((log) =>
+          log.id === logId
+            ? { ...log, status: 'deposited', challan_url: fallbackUrl }
+            : log
+        )
+      )
+      toast.success('Challan uploaded locally (fallback)')
+    } finally {
+      setUploadingId(null)
+      setSelectedUploadId(null)
+      e.target.value = ''
+    }
+  }
+
   return (
     <AdminGuard allowedRoles={['super_admin', 'finance']}>
       <div ref={containerRef} className="space-y-6">
@@ -106,10 +238,21 @@ export default function AdminTDSPage() {
             <h1 className="font-syne font-bold text-3xl text-text">TDS Management</h1>
             <p className="text-muted text-sm mt-1">Track and manage Tax Deducted at Source for all platform transactions.</p>
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-primary text-bg rounded-xl hover:bg-primary/90 transition-colors text-sm font-bold shadow-sm">
+          <button
+             onClick={handleGenerateAutoChallan}
+             className="flex items-center gap-2 px-4 py-2 bg-primary text-bg rounded-xl hover:bg-primary/90 transition-colors text-sm font-bold shadow-sm"
+          >
              Generate Auto-Challan Zip
           </button>
         </div>
+
+        <input
+          ref={uploadInputRef}
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png"
+          className="hidden"
+          onChange={onUploadInputChange}
+        />
 
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -215,13 +358,20 @@ export default function AdminTDSPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         {log.status === 'pending' ? (
-                           <button className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-500 hover:text-bg hover:bg-blue-500 px-3 py-1.5 rounded-lg border border-blue-500/30 transition-all">
-                              <Upload className="w-3.5 h-3.5" /> Upload Challan
+                          <button
+                            onClick={() => triggerUploadFor(log.id)}
+                            disabled={uploadingId === log.id}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-500 hover:text-bg hover:bg-blue-500 px-3 py-1.5 rounded-lg border border-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <Upload className="w-3.5 h-3.5" /> {uploadingId === log.id ? 'Uploading...' : 'Upload Challan'}
                            </button>
                         ) : (
-                           <a href={log.challan_url || '#'} className="inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-text px-3 py-1.5 rounded-lg border border-border/50 bg-card transition-all">
+                          <button
+                            onClick={() => handleDownloadReceipt(log)}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-text px-3 py-1.5 rounded-lg border border-border/50 bg-card transition-all"
+                          >
                               <Download className="w-3.5 h-3.5" /> Receipt
-                           </a>
+                          </button>
                         )}
                       </td>
                     </tr>

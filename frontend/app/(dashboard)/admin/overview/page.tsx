@@ -37,16 +37,23 @@ const userGrowthData = [
   { week: 'W4', builders: 5, contractors: 9 },
 ]
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function AdminOverviewPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
   const router = useRouter()
   const [loading, setLoading] = useState(true)
-  const [stats, setStats] = useState<any>(null)
+  const [stats, setStats] = useState<Record<string, unknown> | null>(null)
 
   useEffect(() => {
     const fetchOverview = async () => {
       if (!user?.id) return
+      if (USE_DUMMY_DATA) {
+        setStats({ source: 'dummy' })
+        setLoading(false)
+        return
+      }
       try {
         const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/stats`, {
           headers: { Authorization: `Bearer ${user.id}` }

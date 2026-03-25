@@ -230,7 +230,7 @@ export default function CreateProjectPage() {
                 </div>
 
                 <div className="bg-primary/5 border border-primary/10 rounded-lg p-4 text-xs text-muted leading-relaxed">
-                    By clicking "Pay & Deposit", you are securely transferring ₹{totalPayable.toLocaleString('en-IN')} into the HAQ nodal escrow account powered by Razorpay. Funds will not be disbursed to any contractor until you explicitly approve their milestone proofs.
+                  By clicking &quot;Pay &amp; Deposit&quot;, you are securely transferring ₹{totalPayable.toLocaleString('en-IN')} into the HAQ nodal escrow account powered by Razorpay. Funds will not be disbursed to any contractor until you explicitly approve their milestone proofs.
                 </div>
             </div>
           </div>

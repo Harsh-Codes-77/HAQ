@@ -3,7 +3,7 @@
 import { useRef } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { IndianRupee, DownloadCloud, CheckCircle2 } from 'lucide-react'
+import { DownloadCloud, CheckCircle2 } from 'lucide-react'
 import HAQBadge from '@/components/ui/HAQBadge'
 
 // Dummy Chart Data
@@ -23,6 +23,24 @@ const transactions = [
     { id: 'T-83400', date: '2026-01-10', project: 'Warehouse Shed', milestone: 'Roofing', amount: '₹2,80,000', tds: '₹2,800', net: '₹2,77,200', status: 'completed' },
 ]
 
+type ChartTooltipProps = {
+  active?: boolean
+  payload?: Array<{ value: number }>
+  label?: string
+}
+
+function CustomTooltip({ active, payload, label }: ChartTooltipProps) {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-card border border-border/60 p-3 rounded-lg shadow-xl">
+        <p className="text-muted text-xs mb-1 font-medium">{label}</p>
+        <p className="text-primary font-mono font-bold text-lg">₹{payload[0].value.toLocaleString('en-IN')}</p>
+      </div>
+    )
+  }
+  return null
+}
+
 export default function EarningsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -30,18 +48,6 @@ export default function EarningsPage() {
     gsap.fromTo('.chart-card', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out', delay: 0.1 })
     gsap.fromTo('.tx-card', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out', delay: 0.3 })
   }, { scope: containerRef })
-
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-card border border-border/60 p-3 rounded-lg shadow-xl">
-          <p className="text-muted text-xs mb-1 font-medium">{label}</p>
-          <p className="text-primary font-mono font-bold text-lg">₹{payload[0].value.toLocaleString('en-IN')}</p>
-        </div>
-      )
-    }
-    return null
-  }
 
   return (
     <div ref={containerRef} className="space-y-8 pb-12">

@@ -9,7 +9,7 @@ export default function ProblemSection() {
 
   useGSAP(() => {
     // Reveal cards on scroll
-    gsap.utils.toArray('.reveal-row').forEach((row: any, i) => {
+    gsap.utils.toArray<HTMLElement>('.reveal-row').forEach((row) => {
       gsap.from(row.children, {
         scrollTrigger: {
           trigger: row,
@@ -63,7 +63,7 @@ export default function ProblemSection() {
       <div className="max-w-6xl mx-auto px-6">
         <div className="text-center mb-16 problem-header">
           <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4">Construction payments are broken in India.</h2>
-          <p className="text-muted text-lg max-w-2xl mx-auto">See why builders and contractors are ditching the traditional model for HAQ's secure escrow system.</p>
+          <p className="text-muted text-lg max-w-2xl mx-auto">See why builders and contractors are ditching the traditional model for HAQ&apos;s secure escrow system.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-8 relative">

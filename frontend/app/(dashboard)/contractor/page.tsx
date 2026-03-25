@@ -93,7 +93,7 @@ export default function ContractorOverview() {
           <div className="flex-1">
               <div className="flex items-center gap-2 text-primary font-bold text-sm uppercase tracking-wide mb-2"><ShieldAlert className="w-4 h-4" /> Action Required</div>
               <h3 className="text-xl font-syne font-semibold text-text mb-1">Upload milestone proof</h3>
-              <p className="text-muted text-sm max-w-lg">The "Foundation Level" milestone for Sharma Residence is due tomorrow. Please record a short unedited video and upload it to request your ₹4,90,000 release.</p>
+                <p className="text-muted text-sm max-w-lg">The &quot;Foundation Level&quot; milestone for Sharma Residence is due tomorrow. Please record a short unedited video and upload it to request your ₹4,90,000 release.</p>
           </div>
           <Link href="/contractor/milestones" className="bg-text text-bg hover:bg-muted font-bold px-6 py-3 rounded-xl transition-all shadow-[0_4px_15px_rgba(255,255,255,0.05)] whitespace-nowrap text-sm text-center">
               Submit Proof Now

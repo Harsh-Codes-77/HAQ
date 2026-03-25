@@ -1,8 +1,62 @@
 import { Router } from 'express'
 import { supabase } from '../services/supabase.js'
 import { requireAdmin } from '../middleware/adminMiddleware.js'
+import { logAdminAction } from '../services/auditLogger.js'
 
 const router = Router()
+
+const SETTINGS_DEFAULTS = {
+  id: 'default',
+  platform_fee_percentage: 2.5,
+  minimun_project_value: 50000,
+  dispute_timeout_days: 14,
+  maintenance_mode: false,
+  kyc_required: true,
+  auto_release_escrow: false,
+}
+
+const REQUIRED_PLATFORM_SETTINGS = [
+  'platform_fee_percentage',
+  'min_project_value',
+  'dispute_timeout_days',
+  'dispute_sla_hours',
+  'maintenance_mode',
+  'kyc_required',
+  'auto_release_escrow',
+]
+
+const tdsChallanStore = new Map<string, { challanUrl: string; uploadedAt: string }>()
+
+const toNumber = (value: string | null | undefined, fallback: number) => {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
+const toBoolean = (value: string | null | undefined, fallback: boolean) => {
+  if (value === null || value === undefined) return fallback
+  const normalized = value.toLowerCase()
+  if (['true', '1', 'yes', 'on'].includes(normalized)) return true
+  if (['false', '0', 'no', 'off'].includes(normalized)) return false
+  return fallback
+}
+
+const mapPlatformSettings = (rows: Array<{ key: string; value: string }>) => {
+  const map = new Map(rows.map((row) => [row.key, row.value]))
+  const disputeHours = toNumber(map.get('dispute_sla_hours'), SETTINGS_DEFAULTS.dispute_timeout_days * 24)
+
+  return {
+    id: SETTINGS_DEFAULTS.id,
+    platform_fee_percentage: toNumber(map.get('platform_fee_percentage'), SETTINGS_DEFAULTS.platform_fee_percentage),
+    minimun_project_value: toNumber(map.get('min_project_value'), SETTINGS_DEFAULTS.minimun_project_value),
+    dispute_timeout_days: toNumber(
+      map.get('dispute_timeout_days'),
+      Math.max(1, Math.round(disputeHours / 24))
+    ),
+    maintenance_mode: toBoolean(map.get('maintenance_mode'), SETTINGS_DEFAULTS.maintenance_mode),
+    kyc_required: toBoolean(map.get('kyc_required'), SETTINGS_DEFAULTS.kyc_required),
+    auto_release_escrow: toBoolean(map.get('auto_release_escrow'), SETTINGS_DEFAULTS.auto_release_escrow),
+  }
+}
 
 // All routes in this file require admin access
 router.use(requireAdmin)
@@ -342,51 +396,1185 @@ router.put('/disputes/:id/resolve', async (req: any, res: any) => {
 // ─────────────────────────────────────────────
 // OVERVIEW ROUTES
 // ─────────────────────────────────────────────
-router.get('/overview/stats', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.get('/overview/activity-feed', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.get('/overview/action-queue', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/overview/stats', async (req: any, res: any) => {
+  try {
+    const [{ count: totalUsers }, { count: totalProjects }, { count: openDisputes }, { count: pendingKyc }] = await Promise.all([
+      supabase.from('users').select('id', { count: 'exact', head: true }),
+      supabase.from('projects').select('id', { count: 'exact', head: true }),
+      supabase.from('disputes').select('id', { count: 'exact', head: true }).in('status', ['open', 'under_review', 'escalated']),
+      supabase.from('kyc_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ])
+
+    return res.status(200).json({
+      total_users: totalUsers || 0,
+      total_projects: totalProjects || 0,
+      open_disputes: openDisputes || 0,
+      pending_kyc: pendingKyc || 0,
+    })
+  } catch (err) {
+    console.error('Error in /admin/overview/stats GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch overview stats' })
+  }
+})
+router.get('/overview/activity-feed', async (req: any, res: any) => {
+  try {
+    const { data, error } = await supabase
+      .from('audit_log')
+      .select(`
+        id,
+        action_type,
+        target_type,
+        target_id,
+        created_at,
+        admin_users:admin_id (name, role)
+      `)
+      .order('created_at', { ascending: false })
+      .limit(30)
+
+    if (error) {
+      console.error('Overview activity feed error:', error)
+      return res.status(500).json({ error: 'Failed to fetch activity feed' })
+    }
+
+    const feed = (data || []).map((row: any) => ({
+      id: row.id,
+      action: row.action_type,
+      resource_type: row.target_type,
+      resource_id: row.target_id,
+      actor_name: row.admin_users?.name || 'Admin',
+      actor_role: row.admin_users?.role || 'admin',
+      created_at: row.created_at,
+    }))
+
+    return res.status(200).json({ feed })
+  } catch (err) {
+    console.error('Error in /admin/overview/activity-feed GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch activity feed' })
+  }
+})
+router.get('/overview/action-queue', async (req: any, res: any) => {
+  try {
+    const [
+      { count: escalatedDisputes },
+      { count: pendingKyc },
+      { count: staleProjects },
+      { count: frozenTxns },
+    ] = await Promise.all([
+      supabase.from('disputes').select('id', { count: 'exact', head: true }).eq('status', 'escalated'),
+      supabase.from('kyc_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('projects').select('id', { count: 'exact', head: true }).in('status', ['open', 'funded']),
+      supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('status', 'failed'),
+    ])
+
+    return res.status(200).json({
+      urgent: [
+        { key: 'escalated_disputes', count: escalatedDisputes || 0 },
+        { key: 'pending_kyc', count: pendingKyc || 0 },
+      ],
+      normal: [
+        { key: 'stale_projects', count: staleProjects || 0 },
+        { key: 'frozen_transactions', count: frozenTxns || 0 },
+      ],
+    })
+  } catch (err) {
+    console.error('Error in /admin/overview/action-queue GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch action queue' })
+  }
+})
 
 // ─────────────────────────────────────────────
 // USER & KYC ROUTES
 // ─────────────────────────────────────────────
-router.get('/users/:id/full', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/users/:id/kyc', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/users/:id/suspend', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/users/:id/role', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/users/:id/full', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
 
-router.get('/kyc/queue', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/kyc/:userId/approve', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/kyc/:userId/reject', async (req: any, res: any) => res.json({ message: 'stub' }))
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    if (userError || !userData) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    const projectKey = userData.role === 'builder' ? 'builder_id' : 'contractor_id'
+    const { data: userProjects, count: totalProjects } = await supabase
+      .from('projects')
+      .select('id, status, escrow_amount', { count: 'exact' })
+      .eq(projectKey, id)
+
+    const activeProjects = (userProjects || []).filter((p: any) => ['funded', 'in_progress'].includes(p.status)).length
+    const totalEscrowVolume = (userProjects || []).reduce((sum: number, p: any) => sum + Number(p.escrow_amount || 0), 0)
+
+    const projectIds = (userProjects || []).map((p: any) => p.id)
+    let openDisputes = 0
+    if (projectIds.length > 0) {
+      const { count } = await supabase
+        .from('disputes')
+        .select('id', { count: 'exact', head: true })
+        .in('project_id', projectIds)
+        .in('status', ['open', 'under_review', 'escalated'])
+      openDisputes = count || 0
+    }
+
+    const { data: kycLatest } = await supabase
+      .from('kyc_submissions')
+      .select('*')
+      .eq('user_id', id)
+      .order('submitted_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    const mapped = {
+      id: userData.id,
+      clerk_id: userData.clerk_id,
+      full_name: userData.full_name,
+      email: userData.email,
+      role: userData.role,
+      phone: userData.phone || '',
+      city: userData.city || '',
+      state: '',
+      address: '',
+      rating: Number(userData.rating || 0),
+      total_reviews: Number(userData.total_reviews || 0),
+      is_active: Boolean(userData.is_active),
+      created_at: userData.created_at,
+      kyc_status: kycLatest?.status || 'none',
+      kyc_data: kycLatest || null,
+      metrics: {
+        total_projects: totalProjects || 0,
+        active_projects: activeProjects,
+        total_escrow_volume: totalEscrowVolume,
+        open_disputes: openDisputes,
+      },
+    }
+
+    return res.status(200).json({ user: mapped })
+  } catch (err) {
+    console.error('Error in /admin/users/:id/full GET:', err)
+    return res.status(500).json({ error: 'Failed to load user profile' })
+  }
+})
+router.put('/users/:id/kyc', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const status = String(req.body?.status || '').toLowerCase()
+    if (!['approved', 'rejected', 'pending'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Use approved/rejected/pending' })
+    }
+
+    const { data, error } = await supabase
+      .from('kyc_submissions')
+      .update({
+        status,
+        reviewed_by: req.adminUser?.id || null,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('user_id', id)
+      .select('id, status')
+
+    if (error) {
+      console.error('User KYC update error:', error)
+      return res.status(500).json({ error: 'Failed to update KYC status' })
+    }
+
+    await supabase
+      .from('users')
+      .update({ aadhaar_verified: status === 'approved' })
+      .eq('id', id)
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'UPDATE_USER_KYC_STATUS',
+      targetType: 'kyc',
+      targetId: id,
+      newValue: { status },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin updated user KYC status',
+    })
+
+    return res.status(200).json({ success: true, updates: data || [] })
+  } catch (err) {
+    console.error('Error in /admin/users/:id/kyc PUT:', err)
+    return res.status(500).json({ error: 'Failed to update KYC status' })
+  }
+})
+router.put('/users/:id/suspend', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const suspend = req.body?.suspend !== false
+
+    const { data, error } = await supabase
+      .from('users')
+      .update({ is_active: !suspend })
+      .eq('id', id)
+      .select('id, is_active')
+
+    if (error) {
+      console.error('User suspend error:', error)
+      return res.status(500).json({ error: 'Failed to update user suspension' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: suspend ? 'SUSPEND_USER' : 'UNSUSPEND_USER',
+      targetType: 'user',
+      targetId: id,
+      newValue: { is_active: !suspend },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin changed user suspension state',
+    })
+
+    return res.status(200).json({ success: true, user: data[0] })
+  } catch (err) {
+    console.error('Error in /admin/users/:id/suspend PUT:', err)
+    return res.status(500).json({ error: 'Failed to update user suspension' })
+  }
+})
+router.put('/users/:id/role', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const role = String(req.body?.role || '').toLowerCase()
+    if (!['builder', 'contractor', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' })
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .update({ role })
+      .eq('id', id)
+      .select('id, role')
+
+    if (error) {
+      console.error('User role update error:', error)
+      return res.status(500).json({ error: 'Failed to update user role' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'UPDATE_USER_ROLE',
+      targetType: 'user',
+      targetId: id,
+      newValue: { role },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin changed user role',
+    })
+
+    return res.status(200).json({ success: true, user: data[0] })
+  } catch (err) {
+    console.error('Error in /admin/users/:id/role PUT:', err)
+    return res.status(500).json({ error: 'Failed to update user role' })
+  }
+})
+
+router.get('/kyc/queue', async (req: any, res: any) => {
+  try {
+    const { status = 'pending' } = req.query
+    let query = supabase
+      .from('kyc_submissions')
+      .select(`
+        id,
+        user_id,
+        aadhaar_doc_url,
+        pan_doc_url,
+        gst_doc_url,
+        bank_doc_url,
+        status,
+        rejection_reasons,
+        submitted_at,
+        user:user_id (id, full_name, role)
+      `)
+      .order('submitted_at', { ascending: false })
+      .limit(200)
+
+    if (status && status !== 'all') {
+      query = query.eq('status', status)
+    }
+
+    const { data, error } = await query
+    if (error) {
+      console.error('KYC queue fetch error:', error)
+      return res.status(500).json({ error: 'Failed to fetch KYC queue' })
+    }
+
+    const queue = (data || []).map((row: any) => ({
+      id: row.id,
+      user_id: row.user_id,
+      user_name: row.user?.full_name || 'Unknown User',
+      user_role: row.user?.role || 'user',
+      aadhaar_url: row.aadhaar_doc_url,
+      pan_url: row.pan_doc_url,
+      gst_url: row.gst_doc_url,
+      bank_url: row.bank_doc_url,
+      status: row.status,
+      rejection_reasons: row.rejection_reasons || [],
+      submitted_at: row.submitted_at,
+    }))
+
+    return res.status(200).json({ queue })
+  } catch (err) {
+    console.error('Error in /admin/kyc/queue GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch KYC queue' })
+  }
+})
+router.put('/kyc/:userId/approve', async (req: any, res: any) => {
+  try {
+    const { userId } = req.params
+    const reviewedAt = new Date().toISOString()
+
+    const { data, error } = await supabase
+      .from('kyc_submissions')
+      .update({
+        status: 'approved',
+        rejection_reasons: null,
+        reviewed_by: req.adminUser?.id || null,
+        reviewed_at: reviewedAt,
+      })
+      .eq('user_id', userId)
+      .eq('status', 'pending')
+      .select('id, user_id, status')
+
+    if (error) {
+      console.error('KYC approve error:', error)
+      return res.status(500).json({ error: 'Failed to approve KYC' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'No pending KYC found for user' })
+    }
+
+    await supabase
+      .from('users')
+      .update({ aadhaar_verified: true })
+      .eq('id', userId)
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'APPROVE_KYC',
+      targetType: 'kyc',
+      targetId: userId,
+      newValue: { status: 'approved', reviewed_at: reviewedAt },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'KYC approved by admin',
+    })
+
+    return res.status(200).json({ success: true, user_id: userId, status: 'approved' })
+  } catch (err) {
+    console.error('Error in /admin/kyc/:userId/approve PUT:', err)
+    return res.status(500).json({ error: 'Failed to approve KYC' })
+  }
+})
+router.put('/kyc/:userId/reject', async (req: any, res: any) => {
+  try {
+    const { userId } = req.params
+    const reason = String(req.body?.reason || '').trim()
+    if (!reason) {
+      return res.status(400).json({ error: 'Rejection reason is required' })
+    }
+
+    const reviewedAt = new Date().toISOString()
+    const { data, error } = await supabase
+      .from('kyc_submissions')
+      .update({
+        status: 'rejected',
+        rejection_reasons: [reason],
+        reviewed_by: req.adminUser?.id || null,
+        reviewed_at: reviewedAt,
+      })
+      .eq('user_id', userId)
+      .eq('status', 'pending')
+      .select('id, user_id, status')
+
+    if (error) {
+      console.error('KYC reject error:', error)
+      return res.status(500).json({ error: 'Failed to reject KYC' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'No pending KYC found for user' })
+    }
+
+    await supabase
+      .from('users')
+      .update({ aadhaar_verified: false })
+      .eq('id', userId)
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'REJECT_KYC',
+      targetType: 'kyc',
+      targetId: userId,
+      newValue: { status: 'rejected', reason, reviewed_at: reviewedAt },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'KYC rejected by admin',
+    })
+
+    return res.status(200).json({ success: true, user_id: userId, status: 'rejected' })
+  } catch (err) {
+    console.error('Error in /admin/kyc/:userId/reject PUT:', err)
+    return res.status(500).json({ error: 'Failed to reject KYC' })
+  }
+})
 
 // ─────────────────────────────────────────────
 // PROJECT ROUTES
 // ─────────────────────────────────────────────
-router.get('/projects/:id/full', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/projects/:id/freeze', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.post('/projects/:id/force-release', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.post('/projects/:id/force-refund', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/milestones/:id/force-approve', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/milestones/:id/extend-deadline', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/projects/:id/full', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const { data, error } = await supabase
+      .from('projects')
+      .select(`
+        id,
+        title,
+        description,
+        city,
+        project_type,
+        total_amount,
+        escrow_amount,
+        status,
+        created_at,
+        end_date,
+        builder:builder_id (id, full_name, email, phone),
+        contractor:contractor_id (id, full_name, email, phone)
+      `)
+      .eq('id', id)
+      .single()
+
+    if (error || !data) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    const project = {
+      id: data.id,
+      title: data.title,
+      description: data.description || '',
+      address: '',
+      city: data.city || '',
+      state: '',
+      project_type: data.project_type,
+      total_amount: Number(data.total_amount || 0),
+      escrow_amount: Number(data.escrow_amount || 0),
+      status: data.status,
+      created_at: data.created_at,
+      completion_date: data.end_date,
+      builder: data.builder,
+      contractor: data.contractor,
+    }
+
+    return res.status(200).json({ project })
+  } catch (err) {
+    console.error('Error in /admin/projects/:id/full GET:', err)
+    return res.status(500).json({ error: 'Failed to load project details' })
+  }
+})
+router.put('/projects/:id/freeze', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const { data, error } = await supabase
+      .from('projects')
+      .update({ status: 'disputed' })
+      .eq('id', id)
+      .select('id, status')
+
+    if (error) {
+      console.error('Project freeze error:', error)
+      return res.status(500).json({ error: 'Failed to freeze project' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'FREEZE_PROJECT',
+      targetType: 'project',
+      targetId: id,
+      newValue: { status: 'disputed' },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin froze project (mapped to disputed status)',
+    })
+
+    return res.status(200).json({ success: true, project: data[0] })
+  } catch (err) {
+    console.error('Error in /admin/projects/:id/freeze PUT:', err)
+    return res.status(500).json({ error: 'Failed to freeze project' })
+  }
+})
+router.post('/projects/:id/force-release', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const amountInput = Number(req.body?.amount)
+
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select('id, builder_id, contractor_id, escrow_amount')
+      .eq('id', id)
+      .single()
+
+    if (projectError || !project) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    if (!project.contractor_id) {
+      return res.status(400).json({ error: 'No contractor assigned to this project' })
+    }
+
+    const currentEscrow = Number(project.escrow_amount || 0)
+    const releaseAmount = Number.isFinite(amountInput) && amountInput > 0 ? Math.min(amountInput, currentEscrow) : currentEscrow
+    if (releaseAmount <= 0) {
+      return res.status(400).json({ error: 'No escrow amount available to release' })
+    }
+
+    const { error: txnError } = await supabase
+      .from('transactions')
+      .insert({
+        project_id: id,
+        from_user_id: project.builder_id,
+        to_user_id: project.contractor_id,
+        amount: releaseAmount,
+        platform_fee: 0,
+        net_amount: releaseAmount,
+        type: 'milestone_release',
+        status: 'completed',
+      })
+
+    if (txnError) {
+      console.error('Force release transaction error:', txnError)
+      return res.status(500).json({ error: 'Failed to create release transaction' })
+    }
+
+    const nextEscrow = Math.max(0, currentEscrow - releaseAmount)
+    await supabase
+      .from('projects')
+      .update({ escrow_amount: nextEscrow })
+      .eq('id', id)
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'FORCE_RELEASE_ESCROW',
+      targetType: 'project',
+      targetId: id,
+      newValue: { amount: releaseAmount, escrow_after: nextEscrow },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin force-released project escrow',
+    })
+
+    return res.status(200).json({ success: true, amount: releaseAmount, escrow_after: nextEscrow })
+  } catch (err) {
+    console.error('Error in /admin/projects/:id/force-release POST:', err)
+    return res.status(500).json({ error: 'Failed to force release escrow' })
+  }
+})
+router.post('/projects/:id/force-refund', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const amountInput = Number(req.body?.amount)
+
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select('id, builder_id, contractor_id, escrow_amount')
+      .eq('id', id)
+      .single()
+
+    if (projectError || !project) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    const currentEscrow = Number(project.escrow_amount || 0)
+    const refundAmount = Number.isFinite(amountInput) && amountInput > 0 ? Math.min(amountInput, currentEscrow) : currentEscrow
+    if (refundAmount <= 0) {
+      return res.status(400).json({ error: 'No escrow amount available to refund' })
+    }
+
+    const { error: txnError } = await supabase
+      .from('transactions')
+      .insert({
+        project_id: id,
+        from_user_id: project.contractor_id,
+        to_user_id: project.builder_id,
+        amount: refundAmount,
+        platform_fee: 0,
+        net_amount: refundAmount,
+        type: 'refund',
+        status: 'completed',
+      })
+
+    if (txnError) {
+      console.error('Force refund transaction error:', txnError)
+      return res.status(500).json({ error: 'Failed to create refund transaction' })
+    }
+
+    const nextEscrow = Math.max(0, currentEscrow - refundAmount)
+    await supabase
+      .from('projects')
+      .update({ escrow_amount: nextEscrow })
+      .eq('id', id)
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'FORCE_REFUND_ESCROW',
+      targetType: 'project',
+      targetId: id,
+      newValue: { amount: refundAmount, escrow_after: nextEscrow },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin force-refunded project escrow',
+    })
+
+    return res.status(200).json({ success: true, amount: refundAmount, escrow_after: nextEscrow })
+  } catch (err) {
+    console.error('Error in /admin/projects/:id/force-refund POST:', err)
+    return res.status(500).json({ error: 'Failed to force refund escrow' })
+  }
+})
+router.put('/milestones/:id/force-approve', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const { data, error } = await supabase
+      .from('milestones')
+      .update({
+        status: 'approved',
+        approved_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select('id, project_id, status, approved_at')
+
+    if (error) {
+      console.error('Milestone force approve error:', error)
+      return res.status(500).json({ error: 'Failed to force approve milestone' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'Milestone not found' })
+    }
+
+    const milestone = data[0]
+    if (!milestone) {
+      return res.status(404).json({ error: 'Milestone not found' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'FORCE_APPROVE_MILESTONE',
+      targetType: 'project',
+      targetId: milestone.project_id,
+      newValue: { milestone_id: id, status: 'approved' },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin force-approved milestone',
+    })
+
+    return res.status(200).json({ success: true, milestone })
+  } catch (err) {
+    console.error('Error in /admin/milestones/:id/force-approve PUT:', err)
+    return res.status(500).json({ error: 'Failed to force approve milestone' })
+  }
+})
+router.put('/milestones/:id/extend-deadline', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const newDeadline = req.body?.new_deadline
+    if (!newDeadline) {
+      return res.status(400).json({ error: 'new_deadline is required' })
+    }
+
+    const { data, error } = await supabase
+      .from('milestones')
+      .update({ deadline: newDeadline })
+      .eq('id', id)
+      .select('id, project_id, deadline')
+
+    if (error) {
+      console.error('Milestone extend deadline error:', error)
+      return res.status(500).json({ error: 'Failed to extend milestone deadline' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'Milestone not found' })
+    }
+
+    const milestone = data[0]
+    if (!milestone) {
+      return res.status(404).json({ error: 'Milestone not found' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'EXTEND_MILESTONE_DEADLINE',
+      targetType: 'project',
+      targetId: milestone.project_id,
+      newValue: { milestone_id: id, new_deadline: newDeadline },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin extended milestone deadline',
+    })
+
+    return res.status(200).json({ success: true, milestone })
+  } catch (err) {
+    console.error('Error in /admin/milestones/:id/extend-deadline PUT:', err)
+    return res.status(500).json({ error: 'Failed to extend milestone deadline' })
+  }
+})
 
 // ─────────────────────────────────────────────
 // ESCROW & TRANSACTIONS ROUTES
 // ─────────────────────────────────────────────
-router.get('/escrow', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.post('/escrow/transactions/:id/retry', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.post('/escrow/transactions/:id/refund', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.post('/escrow/transactions/:id/flag', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/escrow', async (req: any, res: any) => {
+  try {
+    const { status = 'all' } = req.query
+    const { data, error } = await supabase
+      .from('transactions')
+      .select(`
+        id,
+        project_id,
+        from_user_id,
+        to_user_id,
+        amount,
+        type,
+        status,
+        created_at,
+        project:project_id (id, title),
+        builder:from_user_id (id, full_name),
+        contractor:to_user_id (id, full_name)
+      `)
+      .order('created_at', { ascending: false })
+      .limit(300)
+
+    if (error) {
+      console.error('Escrow fetch error:', error)
+      return res.status(500).json({ error: 'Failed to fetch escrow data' })
+    }
+
+    const mapped = (data || []).map((row: any) => {
+      const mappedStatus = row.status === 'failed'
+        ? 'frozen'
+        : row.type === 'refund'
+          ? 'refunded'
+          : row.type === 'milestone_release' && row.status === 'completed'
+            ? 'released'
+            : 'held'
+
+      const mappedType = row.type === 'escrow_deposit'
+        ? 'milestone_fund'
+        : row.type === 'milestone_release'
+          ? 'milestone_release'
+          : row.type === 'refund'
+            ? 'dispute_refund'
+            : 'admin_override'
+
+      return {
+        id: row.id,
+        project_id: row.project_id,
+        project_title: row.project?.title || 'Unknown Project',
+        builder_id: row.from_user_id || 'unknown-builder',
+        builder_name: row.builder?.full_name || 'Builder',
+        contractor_id: row.to_user_id || 'unknown-contractor',
+        contractor_name: row.contractor?.full_name || 'Contractor',
+        amount: Number(row.amount || 0),
+        status: mappedStatus,
+        type: mappedType,
+        created_at: row.created_at,
+      }
+    })
+
+    const filtered = status === 'all'
+      ? mapped
+      : status === 'admin_override'
+        ? mapped.filter((tx: any) => tx.type === 'admin_override')
+        : mapped.filter((tx: any) => tx.status === status)
+
+    const now = Date.now()
+    const days30 = 30 * 24 * 60 * 60 * 1000
+    const stats = {
+      total_locked: mapped
+        .filter((tx: any) => tx.status === 'held')
+        .reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0),
+      released_30d: mapped
+        .filter((tx: any) => tx.status === 'released' && now - new Date(tx.created_at).getTime() <= days30)
+        .reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0),
+      active_escrows: new Set(mapped.filter((tx: any) => tx.status === 'held').map((tx: any) => tx.project_id)).size,
+      frozen_accounts: mapped.filter((tx: any) => tx.status === 'frozen').length,
+    }
+
+    return res.status(200).json({ stats, transactions: filtered })
+  } catch (err) {
+    console.error('Error in /admin/escrow GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch escrow data' })
+  }
+})
+router.post('/escrow/transactions/:id/retry', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const { data, error } = await supabase
+      .from('transactions')
+      .update({ status: 'processing' })
+      .eq('id', id)
+      .select('id, status')
+
+    if (error) {
+      console.error('Escrow retry error:', error)
+      return res.status(500).json({ error: 'Failed to retry transaction' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'Transaction not found' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'RETRY_TRANSACTION',
+      targetType: 'transaction',
+      targetId: id,
+      newValue: { status: 'processing' },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin retried transaction',
+    })
+
+    return res.status(200).json({ success: true, transaction: data[0] })
+  } catch (err) {
+    console.error('Error in /admin/escrow/transactions/:id/retry POST:', err)
+    return res.status(500).json({ error: 'Failed to retry transaction' })
+  }
+})
+router.post('/escrow/transactions/:id/refund', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const { data: txn, error: txnError } = await supabase
+      .from('transactions')
+      .select('id, project_id, from_user_id, to_user_id, amount')
+      .eq('id', id)
+      .single()
+
+    if (txnError || !txn) {
+      return res.status(404).json({ error: 'Transaction not found' })
+    }
+
+    const amount = Number(txn.amount || 0)
+    const { error: insertError } = await supabase
+      .from('transactions')
+      .insert({
+        project_id: txn.project_id,
+        from_user_id: txn.to_user_id,
+        to_user_id: txn.from_user_id,
+        amount,
+        platform_fee: 0,
+        net_amount: amount,
+        type: 'refund',
+        status: 'completed',
+      })
+
+    if (insertError) {
+      console.error('Escrow transaction refund insert error:', insertError)
+      return res.status(500).json({ error: 'Failed to create refund transaction' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'REFUND_TRANSACTION',
+      targetType: 'transaction',
+      targetId: id,
+      newValue: { refunded_amount: amount },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin refunded transaction',
+    })
+
+    return res.status(200).json({ success: true, refunded_amount: amount })
+  } catch (err) {
+    console.error('Error in /admin/escrow/transactions/:id/refund POST:', err)
+    return res.status(500).json({ error: 'Failed to refund transaction' })
+  }
+})
+router.post('/escrow/transactions/:id/flag', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const reason = String(req.body?.reason || 'Flagged by admin')
+
+    const { data, error } = await supabase
+      .from('transactions')
+      .update({ status: 'failed' })
+      .eq('id', id)
+      .select('id, status')
+
+    if (error) {
+      console.error('Escrow flag error:', error)
+      return res.status(500).json({ error: 'Failed to flag transaction' })
+    }
+
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: 'Transaction not found' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'FLAG_TRANSACTION',
+      targetType: 'transaction',
+      targetId: id,
+      newValue: { status: 'failed', reason },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin flagged transaction',
+    })
+
+    return res.status(200).json({ success: true, transaction: data[0] })
+  } catch (err) {
+    console.error('Error in /admin/escrow/transactions/:id/flag POST:', err)
+    return res.status(500).json({ error: 'Failed to flag transaction' })
+  }
+})
 
 // ─────────────────────────────────────────────
 // TDS ROUTES
 // ─────────────────────────────────────────────
-router.get('/tds', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/tds/:id/mark-deposited', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.get('/tds/export/:quarter', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/tds', async (req: any, res: any) => {
+  try {
+    const { status = 'all' } = req.query
+    const { data, error } = await supabase
+      .from('transactions')
+      .select(`
+        id,
+        project_id,
+        amount,
+        tds_amount,
+        created_at,
+        project:project_id (id, title, builder_id, contractor_id),
+        builder:from_user_id (id, full_name, gst_number),
+        contractor:to_user_id (id, full_name, gst_number)
+      `)
+      .gt('tds_amount', 0)
+      .order('created_at', { ascending: false })
+      .limit(200)
+
+    if (error) {
+      console.error('TDS fetch error:', error)
+      return res.status(500).json({ error: 'Failed to fetch TDS logs' })
+    }
+
+    const logs = (data || []).map((row: any) => {
+      const baseAmount = Number(row.amount || 0)
+      const tdsAmount = Number(row.tds_amount || 0)
+      const uploaded = tdsChallanStore.get(row.id)
+      const tdsRate = baseAmount > 0 ? Number(((tdsAmount / baseAmount) * 100).toFixed(2)) : 1
+
+      return {
+        id: row.id,
+        project_id: row.project?.id || row.project_id,
+        project_title: row.project?.title || 'Unknown Project',
+        builder_id: row.project?.builder_id || row.builder?.id || 'unknown-builder',
+        builder_name: row.builder?.full_name || 'Builder',
+        builder_pan: row.builder?.gst_number || 'PAN-NA',
+        contractor_name: row.contractor?.full_name || 'Contractor',
+        contractor_pan: row.contractor?.gst_number || 'PAN-NA',
+        base_amount: baseAmount,
+        tds_amount: tdsAmount,
+        tds_rate: tdsRate,
+        status: uploaded ? 'deposited' : 'pending',
+        challan_url: uploaded?.challanUrl || null,
+        created_at: row.created_at,
+      }
+    })
+
+    const filtered = status === 'all'
+      ? logs
+      : logs.filter((log: any) => log.status === status)
+
+    return res.status(200).json({ logs: filtered })
+  } catch (err) {
+    console.error('Error in /admin/tds GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch TDS logs' })
+  }
+})
+router.put('/tds/:id/mark-deposited', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const challanFileName = req.body?.challan_file_name || 'challan.pdf'
+    const challanUrl = `uploaded://${encodeURIComponent(String(challanFileName))}`
+
+    tdsChallanStore.set(id, {
+      challanUrl,
+      uploadedAt: new Date().toISOString(),
+    })
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'MARK_TDS_DEPOSITED',
+      targetType: 'transaction',
+      targetId: id,
+      newValue: { challan_url: challanUrl },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'TDS challan marked as deposited',
+    })
+
+    return res.status(200).json({ success: true, id, challan_url: challanUrl, status: 'deposited' })
+  } catch (err) {
+    console.error('Error in /admin/tds/:id/mark-deposited PUT:', err)
+    return res.status(500).json({ error: 'Failed to mark TDS as deposited' })
+  }
+})
+router.get('/tds/export/:quarter', async (req: any, res: any) => {
+  try {
+    const quarterParam = String(req.params.quarter || 'all').toUpperCase()
+    const now = new Date()
+    const currentQuarter = `Q${Math.floor(now.getMonth() / 3) + 1}`
+    const quarterToUse = quarterParam === 'CURRENT' ? currentQuarter : quarterParam
+
+    const { data, error } = await supabase
+      .from('transactions')
+      .select(`
+        id,
+        project_id,
+        amount,
+        tds_amount,
+        created_at,
+        project:project_id (id, title)
+      `)
+      .gt('tds_amount', 0)
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      console.error('TDS export fetch error:', error)
+      return res.status(500).json({ error: 'Failed to export TDS data' })
+    }
+
+    const rows = (data || []).filter((row: any) => {
+      if (quarterToUse === 'ALL') return true
+      const month = new Date(row.created_at).getMonth()
+      const rowQuarter = `Q${Math.floor(month / 3) + 1}`
+      return rowQuarter === quarterToUse
+    })
+
+    const csvHeaders = ['transaction_id', 'project_id', 'project_title', 'base_amount', 'tds_amount', 'status', 'challan_url', 'created_at']
+    const csvEscape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+
+    const csvLines = rows.map((row: any) => {
+      const stored = tdsChallanStore.get(row.id)
+      const values = [
+        row.id,
+        row.project_id,
+        row.project?.title || 'Unknown Project',
+        row.amount,
+        row.tds_amount,
+        stored ? 'deposited' : 'pending',
+        stored?.challanUrl || '',
+        new Date(row.created_at).toISOString(),
+      ]
+      return values.map(csvEscape).join(',')
+    })
+
+    const csv = [csvHeaders.join(','), ...csvLines].join('\n')
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename=tds-${quarterToUse.toLowerCase()}-${now.toISOString().slice(0, 10)}.csv`)
+    return res.status(200).send(csv)
+  } catch (err) {
+    console.error('Error in /admin/tds/export/:quarter GET:', err)
+    return res.status(500).json({ error: 'Failed to export TDS data' })
+  }
+})
 
 // ─────────────────────────────────────────────
 // ANALYTICS, NOTIFICATIONS, SETTINGS, AUDIT
 // ─────────────────────────────────────────────
-router.get('/disputes/:id/full', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/disputes/:id/full', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const { data, error } = await supabase
+      .from('disputes')
+      .select(`
+        id,
+        description,
+        status,
+        resolution_notes,
+        evidence_urls,
+        created_at,
+        resolved_at,
+        project:project_id (
+          id,
+          title,
+          total_amount,
+          escrow_amount,
+          builder:builder_id (id, full_name, email, role),
+          contractor:contractor_id (id, full_name, email, role)
+        ),
+        raised_by_user:raised_by (id, full_name, email, role)
+      `)
+      .eq('id', id)
+      .single()
+
+    if (error || !data) {
+      return res.status(404).json({ error: 'Dispute not found' })
+    }
+
+    const dataAny: any = data
+    const projectRaw = Array.isArray(dataAny.project) ? dataAny.project[0] : dataAny.project
+    const raisedRaw = Array.isArray(dataAny.raised_by_user) ? dataAny.raised_by_user[0] : dataAny.raised_by_user
+    const projectBuilder = Array.isArray(projectRaw?.builder) ? projectRaw.builder[0] : projectRaw?.builder
+    const projectContractor = Array.isArray(projectRaw?.contractor) ? projectRaw.contractor[0] : projectRaw?.contractor
+
+    const createdAt = new Date(dataAny.created_at).getTime()
+    const ageHours = (Date.now() - createdAt) / (1000 * 60 * 60)
+    const priority = dataAny.status === 'escalated' || ageHours > 72 ? 'high' : ageHours > 24 ? 'medium' : 'low'
+
+    const raisedRole = raisedRaw?.role
+    const againstUser = raisedRole === 'builder'
+      ? projectContractor
+      : projectBuilder
+
+    const resolutionWinner = dataAny.status === 'resolved_builder'
+      ? 'builder'
+      : dataAny.status === 'resolved_contractor'
+        ? 'contractor'
+        : null
+
+    const dispute = {
+      id: dataAny.id,
+      description: dataAny.description,
+      status: dataAny.status,
+      priority,
+      resolution_notes: dataAny.resolution_notes,
+      evidence_urls: dataAny.evidence_urls,
+      created_at: dataAny.created_at,
+      resolved_at: dataAny.resolved_at,
+      resolution_amount: projectRaw?.escrow_amount ? Number(projectRaw.escrow_amount) : null,
+      resolution_winner: resolutionWinner,
+      project: {
+        id: projectRaw?.id,
+        title: projectRaw?.title,
+        total_amount: Number(projectRaw?.total_amount || 0),
+        escrow_amount: Number(projectRaw?.escrow_amount || 0),
+        builder: projectBuilder || null,
+        contractor: projectContractor || null,
+      },
+      raised_by_user: raisedRaw || null,
+      against_user: againstUser || null,
+    }
+
+    return res.status(200).json({ dispute })
+  } catch (err) {
+    console.error('Error in /admin/disputes/:id/full GET:', err)
+    return res.status(500).json({ error: 'Failed to load dispute details' })
+  }
+})
 router.get('/analytics', async (req: any, res: any) => {
   try {
     // Generate dummy time-series data to simulate platform growth for the charts
@@ -476,11 +1664,353 @@ router.get('/audit', async (req: any, res: any) => {
     return res.status(500).json({ error: 'Failed to map audit logs' })
   }
 })
-router.get('/notifications', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.post('/notifications', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.get('/settings', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.put('/settings', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.post('/settings/reconcile', async (req: any, res: any) => res.json({ message: 'stub' }))
-router.get('/settings/health', async (req: any, res: any) => res.json({ message: 'stub' }))
+router.get('/notifications', async (req: any, res: any) => {
+  try {
+    const { data, error } = await supabase
+      .from('audit_log')
+      .select(`
+        id,
+        action_type,
+        new_value,
+        created_at,
+        admin_users:admin_id (name)
+      `)
+      .eq('action_type', 'ADMIN_BROADCAST')
+      .order('created_at', { ascending: false })
+      .limit(100)
+
+    if (error) {
+      console.error('Notifications history fetch error:', error)
+      return res.status(500).json({ error: 'Failed to fetch notification logs' })
+    }
+
+    const logs = (data || []).map((row: any) => ({
+      id: row.id,
+      title: row.new_value?.title || 'Untitled broadcast',
+      message: row.new_value?.message || '',
+      target_audience: row.new_value?.target_audience || 'all',
+      type: row.new_value?.type || 'info',
+      sent_by_name: row.admin_users?.name || 'Admin',
+      sent_at: row.created_at,
+    }))
+
+    return res.status(200).json({ logs })
+  } catch (err) {
+    console.error('Error in /admin/notifications GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch notification logs' })
+  }
+})
+router.post('/notifications', async (req: any, res: any) => {
+  try {
+    const title = String(req.body?.title || '').trim()
+    const message = String(req.body?.message || '').trim()
+    const targetAudience = String(req.body?.target_audience || 'all')
+    const type = String(req.body?.type || 'info')
+
+    if (!title || !message) {
+      return res.status(400).json({ error: 'Title and message are required' })
+    }
+
+    const allowedTargets = ['all', 'builders', 'contractors']
+    if (!allowedTargets.includes(targetAudience)) {
+      return res.status(400).json({ error: 'Invalid target_audience' })
+    }
+
+    const { data: users, error: usersError } = await supabase
+      .from('users')
+      .select('id, role, unsubscribed_from_alerts')
+
+    if (usersError) {
+      console.error('Notifications users fetch error:', usersError)
+      return res.status(500).json({ error: 'Failed to resolve audience users' })
+    }
+
+    const recipients = (users || []).filter((u: any) => {
+      if (u.unsubscribed_from_alerts) return false
+      if (targetAudience === 'builders') return u.role === 'builder'
+      if (targetAudience === 'contractors') return u.role === 'contractor'
+      return ['builder', 'contractor'].includes(u.role)
+    })
+
+    if (recipients.length > 0) {
+      const payload = recipients.map((u: any) => ({
+        user_id: u.id,
+        title,
+        message,
+        type: 'system',
+        action_url: null,
+      }))
+
+      const { error: insertError } = await supabase
+        .from('notifications')
+        .insert(payload)
+
+      if (insertError) {
+        console.error('Notifications insert error:', insertError)
+        return res.status(500).json({ error: 'Failed to queue notifications' })
+      }
+    }
+
+    const sentAt = new Date().toISOString()
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'ADMIN_BROADCAST',
+      targetType: 'user',
+      oldValue: null,
+      newValue: {
+        title,
+        message,
+        target_audience: targetAudience,
+        type,
+        recipients: recipients.length,
+        sent_at: sentAt,
+      },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin sent platform broadcast',
+    })
+
+    return res.status(200).json({ success: true, recipients: recipients.length, sent_at: sentAt })
+  } catch (err) {
+    console.error('Error in /admin/notifications POST:', err)
+    return res.status(500).json({ error: 'Failed to send broadcast' })
+  }
+})
+router.get('/settings', async (req: any, res: any) => {
+  try {
+    const { data, error } = await supabase
+      .from('platform_settings')
+      .select('key, value')
+      .in('key', [
+        'platform_fee_percentage',
+        'min_project_value',
+        'dispute_timeout_days',
+        'dispute_sla_hours',
+        'maintenance_mode',
+        'kyc_required',
+        'auto_release_escrow',
+      ])
+
+    if (error) {
+      console.error('Settings fetch error:', error)
+      return res.status(500).json({ error: 'Failed to fetch settings' })
+    }
+
+    const settings = mapPlatformSettings(data || [])
+    return res.status(200).json({ settings })
+  } catch (err) {
+    console.error('Error in /admin/settings GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch settings' })
+  }
+})
+router.put('/settings', async (req: any, res: any) => {
+  try {
+    const {
+      platform_fee_percentage,
+      minimun_project_value,
+      dispute_timeout_days,
+      maintenance_mode,
+      kyc_required,
+      auto_release_escrow,
+    } = req.body || {}
+
+    const normalized = {
+      platform_fee_percentage: Number(platform_fee_percentage),
+      minimun_project_value: Number(minimun_project_value),
+      dispute_timeout_days: Number(dispute_timeout_days),
+      maintenance_mode: Boolean(maintenance_mode),
+      kyc_required: Boolean(kyc_required),
+      auto_release_escrow: Boolean(auto_release_escrow),
+    }
+
+    if (!Number.isFinite(normalized.platform_fee_percentage) || normalized.platform_fee_percentage < 0 || normalized.platform_fee_percentage > 100) {
+      return res.status(400).json({ error: 'Invalid platform_fee_percentage' })
+    }
+    if (!Number.isFinite(normalized.minimun_project_value) || normalized.minimun_project_value < 0) {
+      return res.status(400).json({ error: 'Invalid minimun_project_value' })
+    }
+    if (!Number.isFinite(normalized.dispute_timeout_days) || normalized.dispute_timeout_days < 1 || normalized.dispute_timeout_days > 365) {
+      return res.status(400).json({ error: 'Invalid dispute_timeout_days' })
+    }
+
+    const { data: existingRows, error: existingError } = await supabase
+      .from('platform_settings')
+      .select('key, value')
+      .in('key', [
+        'platform_fee_percentage',
+        'min_project_value',
+        'dispute_timeout_days',
+        'dispute_sla_hours',
+        'maintenance_mode',
+        'kyc_required',
+        'auto_release_escrow',
+      ])
+
+    if (existingError) {
+      console.error('Settings prefetch error:', existingError)
+      return res.status(500).json({ error: 'Failed to update settings' })
+    }
+
+    const payload = [
+      {
+        key: 'platform_fee_percentage',
+        value: String(normalized.platform_fee_percentage),
+        description: 'Commission on each milestone release',
+        updated_by: req.adminUser?.id || null,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        key: 'min_project_value',
+        value: String(normalized.minimun_project_value),
+        description: 'Minimum allowable project value in INR',
+        updated_by: req.adminUser?.id || null,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        key: 'dispute_timeout_days',
+        value: String(normalized.dispute_timeout_days),
+        description: 'Days before dispute timeout actions are triggered',
+        updated_by: req.adminUser?.id || null,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        key: 'dispute_sla_hours',
+        value: String(normalized.dispute_timeout_days * 24),
+        description: 'Hours before dispute auto-escalates',
+        updated_by: req.adminUser?.id || null,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        key: 'maintenance_mode',
+        value: String(normalized.maintenance_mode),
+        description: 'Whether platform is in maintenance lock mode',
+        updated_by: req.adminUser?.id || null,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        key: 'kyc_required',
+        value: String(normalized.kyc_required),
+        description: 'Whether KYC is required to operate',
+        updated_by: req.adminUser?.id || null,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        key: 'auto_release_escrow',
+        value: String(normalized.auto_release_escrow),
+        description: 'Whether milestone escrow is auto-released',
+        updated_by: req.adminUser?.id || null,
+        updated_at: new Date().toISOString(),
+      },
+    ]
+
+    const { error } = await supabase
+      .from('platform_settings')
+      .upsert(payload, { onConflict: 'key' })
+
+    if (error) {
+      console.error('Settings update error:', error)
+      return res.status(500).json({ error: 'Failed to update settings' })
+    }
+
+    const oldSettings = mapPlatformSettings(existingRows || [])
+    const newSettings = {
+      id: SETTINGS_DEFAULTS.id,
+      ...normalized,
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'UPDATE_PLATFORM_SETTINGS',
+      targetType: 'settings',
+      oldValue: oldSettings,
+      newValue: newSettings,
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin updated platform settings from dashboard',
+    })
+
+    return res.status(200).json({ success: true, settings: newSettings })
+  } catch (err) {
+    console.error('Error in /admin/settings PUT:', err)
+    return res.status(500).json({ error: 'Failed to update settings' })
+  }
+})
+router.post('/settings/reconcile', async (req: any, res: any) => {
+  try {
+    const now = new Date().toISOString()
+    const defaults: Record<string, string> = {
+      platform_fee_percentage: String(SETTINGS_DEFAULTS.platform_fee_percentage),
+      min_project_value: String(SETTINGS_DEFAULTS.minimun_project_value),
+      dispute_timeout_days: String(SETTINGS_DEFAULTS.dispute_timeout_days),
+      dispute_sla_hours: String(SETTINGS_DEFAULTS.dispute_timeout_days * 24),
+      maintenance_mode: String(SETTINGS_DEFAULTS.maintenance_mode),
+      kyc_required: String(SETTINGS_DEFAULTS.kyc_required),
+      auto_release_escrow: String(SETTINGS_DEFAULTS.auto_release_escrow),
+    }
+
+    const payload = REQUIRED_PLATFORM_SETTINGS.map((key) => ({
+      key,
+      value: defaults[key],
+      updated_by: req.adminUser?.id || null,
+      updated_at: now,
+      description: `Auto-reconciled setting: ${key}`,
+    }))
+
+    const { error } = await supabase
+      .from('platform_settings')
+      .upsert(payload, { onConflict: 'key' })
+
+    if (error) {
+      console.error('Settings reconcile error:', error)
+      return res.status(500).json({ error: 'Failed to reconcile settings' })
+    }
+
+    await logAdminAction({
+      adminId: req.adminUser?.id,
+      actionType: 'RECONCILE_PLATFORM_SETTINGS',
+      targetType: 'settings',
+      newValue: { reconciled_keys: REQUIRED_PLATFORM_SETTINGS, at: now },
+      ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
+      userAgent: req.headers['user-agent'],
+      notes: 'Admin reconciled platform settings',
+    })
+
+    return res.status(200).json({ success: true, reconciled_keys: REQUIRED_PLATFORM_SETTINGS })
+  } catch (err) {
+    console.error('Error in /admin/settings/reconcile POST:', err)
+    return res.status(500).json({ error: 'Failed to reconcile settings' })
+  }
+})
+router.get('/settings/health', async (req: any, res: any) => {
+  try {
+    const { data, error } = await supabase
+      .from('platform_settings')
+      .select('key, value, updated_at')
+
+    if (error) {
+      console.error('Settings health fetch error:', error)
+      return res.status(500).json({ error: 'Failed to fetch settings health' })
+    }
+
+    const found = new Set((data || []).map((row: any) => row.key))
+    const missing = REQUIRED_PLATFORM_SETTINGS.filter((k) => !found.has(k))
+    const latestUpdatedAt = (data || []).reduce((acc: string | null, row: any) => {
+      if (!acc) return row.updated_at || null
+      if (!row.updated_at) return acc
+      return new Date(row.updated_at).getTime() > new Date(acc).getTime() ? row.updated_at : acc
+    }, null)
+
+    return res.status(200).json({
+      ok: missing.length === 0,
+      total_settings: (data || []).length,
+      required_settings: REQUIRED_PLATFORM_SETTINGS.length,
+      missing,
+      last_updated_at: latestUpdatedAt,
+    })
+  } catch (err) {
+    console.error('Error in /admin/settings/health GET:', err)
+    return res.status(500).json({ error: 'Failed to fetch settings health' })
+  }
+})
 
 export default router

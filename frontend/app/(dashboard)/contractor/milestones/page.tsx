@@ -43,7 +43,7 @@ export default function SubmitMilestonePage() {
         <AlertCircle className="w-6 h-6 text-primary shrink-0 mt-0.5" />
         <div>
             <h4 className="font-medium text-text text-sm mb-1">Before you upload:</h4>
-            <p className="text-muted text-xs leading-relaxed">Ensure photos and videos clearly show the completed work as per the milestone description. Blurry or manipulated evidence will result in immediate dispute and potential delay of '₹' release.</p>
+                        <p className="text-muted text-xs leading-relaxed">Ensure photos and videos clearly show the completed work as per the milestone description. Blurry or manipulated evidence will result in immediate dispute and potential delay of ₹ release.</p>
         </div>
       </div>
 
