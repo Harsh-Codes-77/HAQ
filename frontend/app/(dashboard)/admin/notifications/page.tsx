@@ -97,21 +97,23 @@ export default function AdminNotificationsPage() {
       <div ref={containerRef} className="max-w-6xl mx-auto space-y-6">
         
         {/* Header */}
-        <div className="border-b border-border/50 pb-6">
-          <div className="flex items-center gap-3 mb-1">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-              <Bell className="w-4 h-4 text-primary" />
+        <div className="border-b border-border/50 pb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3 mb-1">
+              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                <Bell className="w-4 h-4 text-primary" />
+              </div>
+              <span className="text-xs font-mono font-semibold text-primary uppercase tracking-widest">Communications</span>
             </div>
-            <span className="text-xs font-mono font-semibold text-primary uppercase tracking-widest">Communications</span>
+            <h1 className="font-syne font-bold text-3xl text-text">Notifications Center</h1>
+            <p className="text-muted text-sm mt-1">Broadcast important platform updates, alerts, and maintenance info to users.</p>
           </div>
-          <h1 className="font-syne font-bold text-3xl text-text">Notifications Center</h1>
-          <p className="text-muted text-sm mt-1">Broadcast important platform updates, alerts, and maintenance info to users.</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           
           {/* Broadcaster Form */}
-          <div className="panel lg:col-span-2 bg-surface border border-border/60 rounded-2xl p-6 h-max sticky top-6">
+          <div className="panel lg:col-span-2 bg-surface border border-border/60 rounded-2xl p-6 h-max lg:sticky lg:top-24">
              <div className="flex items-center gap-2 mb-6">
                 <Send className="w-5 h-5 text-text" />
                 <h2 className="font-syne font-bold text-xl text-text">Compose Broadcast</h2>

@@ -146,7 +146,7 @@ export default function AdminKycPage() {
     <AdminGuard allowedRoles={['super_admin', 'kyc_reviewer']}>
       <div ref={containerRef} className="space-y-6">
         {/* Header */}
-        <div className="border-b border-border/50 pb-6 flex justify-between items-end">
+        <div className="border-b border-border/50 pb-6 flex flex-col md:flex-row md:justify-between md:items-end gap-4">
           <div>
             <div className="flex items-center gap-3 mb-1">
               <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center">
@@ -157,7 +157,7 @@ export default function AdminKycPage() {
             <h1 className="font-syne font-bold text-3xl text-text">KYC Verification Queue</h1>
             <p className="text-muted text-sm mt-1">Review and approve user compliance documents.</p>
           </div>
-          <div className="bg-surface border border-border/50 rounded-xl px-4 py-2 flex items-center gap-3 shadow-sm">
+          <div className="bg-surface border border-border/50 rounded-xl px-4 py-2 flex items-center gap-3 shadow-sm self-start md:self-auto">
             <span className="text-xs text-muted font-mono uppercase">Pending</span>
             <span className="text-xl font-bold font-syne text-orange-500">{submissions.length}</span>
           </div>
@@ -254,11 +254,11 @@ export default function AdminKycPage() {
 
         {/* Split-Screen Verification Modal */}
         {selectedKyc && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-            <div className="bg-surface border border-border/60 rounded-2xl w-full max-w-6xl h-[85vh] shadow-2xl flex overflow-hidden lg:flex-row flex-col">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 md:p-4 animate-in fade-in duration-200">
+            <div className="bg-surface border border-border/60 rounded-2xl w-full max-w-6xl h-[90vh] md:h-[85vh] shadow-2xl flex overflow-hidden lg:flex-row flex-col">
               
               {/* Left Side: Document Viewer */}
-              <div className="lg:w-2/3 w-full bg-black/50 border-r border-border/50 flex flex-col h-full">
+              <div className="lg:w-2/3 w-full bg-black/50 border-r border-border/50 flex flex-col h-[45%] lg:h-full">
                 <div className="h-14 border-b border-border/50 flex items-center px-2 overflow-x-auto bg-card/30">
                   <button onClick={()=>setActiveDocTab('aadhaar')} className={`px-4 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeDocTab==='aadhaar'?'border-primary text-primary':'border-transparent text-muted hover:text-text'}`}>Aadhaar Card</button>
                   <button onClick={()=>setActiveDocTab('pan')} className={`px-4 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeDocTab==='pan'?'border-primary text-primary':'border-transparent text-muted hover:text-text'}`}>PAN Card</button>
@@ -281,7 +281,7 @@ export default function AdminKycPage() {
               </div>
 
               {/* Right Side: Verification Panel */}
-              <div className="lg:w-1/3 w-full bg-surface flex flex-col h-full relative">
+              <div className="lg:w-1/3 w-full bg-surface flex flex-col flex-1 lg:h-full relative overflow-hidden">
                 <div className="p-6 border-b border-border/50 flex justify-between items-start">
                   <div>
                     <h3 className="font-syne font-bold text-xl text-text">Verify Documents</h3>

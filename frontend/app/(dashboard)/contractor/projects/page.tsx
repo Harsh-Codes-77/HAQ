@@ -30,9 +30,11 @@ export default function BrowseProjectsPage() {
 
   return (
     <div ref={containerRef} className="space-y-8 pb-12">
-      <div className="mb-8 border-b border-border/50 pb-6">
-        <h1 className="font-syne font-bold text-3xl text-text">Browse Projects</h1>
-        <p className="text-muted text-sm mt-1">Find high-value escrow-secured projects matching your expertise.</p>
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8 border-b border-border/50 pb-6">
+        <div>
+          <h1 className="font-syne font-bold text-3xl text-text">Browse Projects</h1>
+          <p className="text-muted text-sm mt-1">Find high-value escrow-secured projects matching your expertise.</p>
+        </div>
       </div>
 
       {/* Filter Bar */}

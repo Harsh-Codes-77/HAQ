@@ -30,13 +30,13 @@ export default function ContractorOverview() {
   return (
     <div ref={containerRef} className="space-y-8">
       
-      <div className="flex justify-between items-end mb-8 border-b border-border/50 pb-6">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-6 mb-8 border-b border-border/50 pb-6">
         <div>
           <h1 className="font-syne font-bold text-3xl text-text">Welcome Back</h1>
           <p className="text-muted text-sm mt-1">Here is your earnings and active project summary.</p>
         </div>
         <div className="flex gap-4">
-            <Link href="/contractor/projects" className="hidden md:flex items-center gap-2 bg-card hover:bg-surface border border-border/60 hover:border-primary/50 text-text transition-colors px-5 py-2.5 rounded-xl font-medium text-sm">
+            <Link href="/contractor/projects" className="flex items-center gap-2 bg-card hover:bg-surface border border-border/60 hover:border-primary/50 text-text transition-colors px-5 py-2.5 rounded-xl font-medium text-sm self-start md:self-auto">
                 Browse New Projects <ArrowRight className="w-4 h-4 ml-1" />
             </Link>
         </div>
