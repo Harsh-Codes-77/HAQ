@@ -111,15 +111,17 @@ export default function AdminProjectsPage() {
   return (
     <div ref={containerRef} className="space-y-6">
       {/* Header */}
-      <div className="border-b border-border/50 pb-6">
-        <div className="flex items-center gap-3 mb-1">
-          <div className="w-8 h-8 rounded-full bg-red/10 flex items-center justify-center">
-            <Shield className="w-4 h-4 text-red" />
+      <div className="border-b border-border/50 pb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3 mb-1">
+            <div className="w-8 h-8 rounded-full bg-red/10 flex items-center justify-center">
+              <Shield className="w-4 h-4 text-red" />
+            </div>
+            <span className="text-xs font-mono font-semibold text-red uppercase tracking-widest">Admin Panel</span>
           </div>
-          <span className="text-xs font-mono font-semibold text-red uppercase tracking-widest">Admin Panel</span>
+          <h1 className="font-syne font-bold text-3xl text-text">Manage Projects</h1>
+          <p className="text-muted text-sm mt-1">View all builder projects. Monitor risks and manage escrow disputes.</p>
         </div>
-        <h1 className="font-syne font-bold text-3xl text-text">Manage Projects</h1>
-        <p className="text-muted text-sm mt-1">View all builder projects. Monitor risks and manage escrow disputes.</p>
       </div>
 
       {/* Filters */}

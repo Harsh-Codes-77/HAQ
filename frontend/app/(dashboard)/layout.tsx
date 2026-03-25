@@ -8,7 +8,7 @@ import axios from 'axios'
 import { 
   Home, FolderKanban, Users, CreditCard, ShieldAlert, Settings, LogOut, 
   Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
-  Receipt, LineChart, Bell, ClipboardList
+  Receipt, LineChart, Bell, ClipboardList, Menu, X
 } from 'lucide-react'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +18,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Badges state
   const [badges, setBadges] = useState({ disputes: 0, kyc: 0 })
   const [activeOverride, setActiveOverride] = useState<string | null>(null)
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
 
   useEffect(() => {
     // In a real app we'd fetch actual counts here
@@ -28,6 +29,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     // Reset override once navigation completes and pathname updates
     setActiveOverride(null)
+    setIsMobileSidebarOpen(false)
   }, [pathname])
 
   if (!isLoaded) {
@@ -79,8 +81,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-bg text-text flex">
+      {/* Mobile Sidebar Overlay */}
+      <div 
+        className={`md:hidden fixed inset-0 bg-bg/80 backdrop-blur-sm z-30 transition-opacity duration-300 ${
+          isMobileSidebarOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
+        }`}
+        onClick={() => setIsMobileSidebarOpen(false)}
+      />
+
       {/* Sidebar */}
-      <aside className="w-64 border-r border-border/50 bg-surface flex flex-col fixed inset-y-0 left-0 z-20">
+      <aside className={`w-64 border-r border-border/50 bg-surface flex flex-col fixed inset-y-0 left-0 z-40 transform transition-transform duration-300 md:translate-x-0 ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="h-20 flex items-center px-6 border-b border-border/50">
           <Link href="/" className="flex items-center gap-2 group">
             <Scale className="w-6 h-6 text-primary group-hover:scale-110 transition-transform" />
@@ -147,11 +157,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 pl-64 w-full">
+      <main className="flex-1 md:pl-64 w-full flex flex-col min-h-screen">
         {/* Top Header Mobile (Hidden on Desktop) */}
-        {/* Not implementing full mobile sidebar toggle for brevity, but would go here */}
+        <div className="md:hidden sticky top-0 bg-surface/80 backdrop-blur-md border-b border-border/50 h-16 flex items-center justify-between px-4 z-20">
+          <div className="flex items-center gap-2">
+            <Scale className="w-6 h-6 text-primary" />
+            <span className="font-syne font-bold text-lg text-primary tracking-tight">HAQ</span>
+          </div>
+          <button 
+            onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+            className="p-2 text-text hover:text-primary transition-colors focus:outline-none"
+            aria-label="Toggle Sidebar"
+          >
+            {isMobileSidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
         
-        <div className="max-w-6xl mx-auto p-8 relative min-h-screen">
+        <div className="max-w-6xl mx-auto p-4 md:p-8 relative flex-1 w-full flex flex-col">
           <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[100px] pointer-events-none -z-10" />
           {children}
         </div>

@@ -35,13 +35,13 @@ export default function BuilderOverview() {
   return (
     <div ref={containerRef} className="space-y-8">
       
-      <div className="flex justify-between items-end mb-8 border-b border-border/50 pb-6">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-6 mb-8 border-b border-border/50 pb-6">
         <div>
           <h1 className="font-syne font-bold text-3xl text-text">Dashboard</h1>
           <p className="text-muted text-sm mt-1">Welcome back. Here is what's happening today.</p>
         </div>
         <div className="flex gap-4">
-            <Link href="/builder/projects/new" className="hidden md:flex items-center gap-2 bg-primary hover:bg-primary-dark text-bg px-5 py-2.5 rounded-xl font-bold text-sm transition-colors shadow-[0_4px_15px_rgba(245,166,35,0.2)]">
+            <Link href="/builder/projects/new" className="bg-primary hover:bg-primary-dark text-bg px-5 py-2.5 rounded-xl font-bold text-sm transition-colors shadow-[0_4px_15px_rgba(245,166,35,0.2)] flex items-center gap-2 self-start md:self-auto">
                 <Plus className="w-4 h-4" /> Post New Project
             </Link>
         </div>

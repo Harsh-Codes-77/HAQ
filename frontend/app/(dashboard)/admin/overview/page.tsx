@@ -195,7 +195,7 @@ export default function AdminOverviewPage() {
 
   return (
     <div ref={containerRef} className="space-y-6">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
         <div>
           <h1 className="font-syne font-bold text-3xl text-text">Platform Overview</h1>
           <p className="text-muted text-sm mt-1">Live metrics and actionable insights.</p>
