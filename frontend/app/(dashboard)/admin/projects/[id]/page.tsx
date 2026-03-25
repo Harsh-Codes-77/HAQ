@@ -33,6 +33,8 @@ interface ProjectDetail {
   contractor: { id: string; full_name: string; email: string; phone: string } | null
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function ProjectDeepProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const projectId = resolvedParams.id
@@ -49,7 +51,7 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
   const [modalAction, setModalAction] = useState<'freeze' | 'force_release' | 'force_refund'>('freeze')
   const [actionLoading, setActionLoading] = useState(false)
 
-  const tabs = [
+  const tabs: Array<{ id: 'overview' | 'escrow' | 'audit'; label: string; icon: typeof Info }> = [
     { id: 'overview', label: 'Overview', icon: Info },
     { id: 'escrow', label: 'Escrow Tracker', icon: Wallet },
     { id: 'audit', label: 'Disputes & Audit', icon: ShieldAlert },
@@ -59,9 +61,11 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
     const fetchProject = async () => {
       if (!user?.id) return
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${projectId}/full`, {
-          headers: { Authorization: `Bearer ${user.id}` }
-        })
+        const res = USE_DUMMY_DATA
+          ? { data: { message: 'stub' } }
+          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${projectId}/full`, {
+              headers: { Authorization: `Bearer ${user.id}` }
+            })
         
         if (res.data.message === 'stub') {
           // Dummy data for stubbed
@@ -191,7 +195,7 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 px-6 py-4 text-sm font-medium border-b-2 transition-all ${
                 isActive ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-text hover:bg-card/30'
               }`}

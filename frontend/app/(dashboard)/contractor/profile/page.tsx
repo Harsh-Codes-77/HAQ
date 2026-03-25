@@ -24,6 +24,8 @@ const AVAILABLE_CATEGORIES = [
   "Waterproofing",
 ]
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function ContractorProfilePage() {
   const { user, isLoaded } = useUser()
   const { getToken } = useAuth()
@@ -35,6 +37,17 @@ export default function ContractorProfilePage() {
   useEffect(() => {
     const fetchProfile = async () => {
       if (!user) return
+
+      if (USE_DUMMY_DATA) {
+        setSelectedCategories([
+          'Building Construction',
+          'Electrical Wiring',
+          'Plumbing',
+          'Tiling & Flooring',
+        ])
+        return
+      }
+
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
         const response = await fetch(`${apiUrl}/api/users/me`, {
@@ -74,6 +87,11 @@ export default function ContractorProfilePage() {
     if (!user) return
     setIsSaving(true)
     try {
+      if (USE_DUMMY_DATA) {
+        toast.success('Profile categories updated successfully! (dummy mode)')
+        return
+      }
+
       // 1. Update Clerk metadata for UI persistence
       await user.update({
         unsafeMetadata: {
@@ -192,7 +210,7 @@ export default function ContractorProfilePage() {
             )
           }) : (
             <div className="w-full h-full flex items-center justify-center py-8 text-muted text-sm border border-dashed border-border/60 rounded-xl bg-card/50">
-              No categories found matching "{searchQuery}"
+              No categories found matching &quot;{searchQuery}&quot;
             </div>
           )}
         </div>

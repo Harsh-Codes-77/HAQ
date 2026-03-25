@@ -35,6 +35,8 @@ const CONTRACTOR_CATEGORIES = [
   "Waterproofing",
 ]
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function OnboardingPage() {
   const { user, isLoaded } = useUser()
   const { getToken } = useAuth()
@@ -106,19 +108,21 @@ export default function OnboardingPage() {
       // 2. Fetch JWT from Clerk to authenticate the backend request
       const token = await getToken()
       
-      // 3. Send Categories to the custom Backend API for database synchronization
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
-      const response = await fetch(`${apiUrl}/api/users/categories`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${user.id}`
-        },
-        body: JSON.stringify({ categories: selectedCategories })
-      })
+      // 3. Send Categories to backend (skip while in dummy mode)
+      if (!USE_DUMMY_DATA) {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
+        const response = await fetch(`${apiUrl}/api/users/categories`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${user.id}`
+          },
+          body: JSON.stringify({ categories: selectedCategories })
+        })
 
-      if (!response.ok) {
-        console.error('Backend sync failed, but proceeding since Clerk state updated')
+        if (!response.ok) {
+          console.error('Backend sync failed, but proceeding since Clerk state updated')
+        }
       }
 
       toast.success('Setup complete! Redirecting to your dashboard...')
@@ -159,7 +163,7 @@ export default function OnboardingPage() {
                         <div className="w-16 h-16 rounded-full bg-card border border-border flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-primary/10 transition-all">
                             <Building2 className="w-8 h-8 text-primary" />
                         </div>
-                        <h3 className="font-syne font-bold text-xl text-text mb-2">I'm a Builder</h3>
+                        <h3 className="font-syne font-bold text-xl text-text mb-2">I&apos;m a Builder</h3>
                         <p className="text-sm text-muted">I want to post projects, hire contractors, and secure payments in escrow.</p>
                     </button>
 
@@ -171,7 +175,7 @@ export default function OnboardingPage() {
                         <div className="w-16 h-16 rounded-full bg-card border border-border flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-primary/10 transition-all">
                             <HardHat className="w-8 h-8 text-text" />
                         </div>
-                        <h3 className="font-syne font-bold text-xl text-text mb-2">I'm a Contractor</h3>
+                        <h3 className="font-syne font-bold text-xl text-text mb-2">I&apos;m a Contractor</h3>
                         <p className="text-sm text-muted">I want to find projects, submit milestones, and get guaranteed payouts.</p>
                     </button>
                 </div>
@@ -227,7 +231,7 @@ export default function OnboardingPage() {
                     )
                   }) : (
                     <div className="w-full h-full flex flex-col items-center justify-center py-8 text-muted text-sm border border-dashed border-border/60 rounded-xl bg-card/50">
-                      <p>No matches found for "{searchQuery}"</p>
+                      <p>No matches found for &quot;{searchQuery}&quot;</p>
                     </div>
                   )}
                 </div>

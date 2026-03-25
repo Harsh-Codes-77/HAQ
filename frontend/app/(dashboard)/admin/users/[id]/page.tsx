@@ -29,7 +29,7 @@ interface UserProfile {
   is_active: boolean
   created_at: string
   kyc_status: 'pending' | 'approved' | 'rejected' | 'none'
-  kyc_data?: any
+  kyc_data?: Record<string, unknown> | null
   metrics: {
     total_projects: number
     active_projects: number
@@ -37,6 +37,8 @@ interface UserProfile {
     open_disputes: number
   }
 }
+
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 
 export default function UserDeepProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
@@ -67,9 +69,11 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
     const fetchProfile = async () => {
       if (!user?.id) return
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${userId}/full`, {
-          headers: { Authorization: `Bearer ${user.id}` }
-        })
+        const res = USE_DUMMY_DATA
+          ? { data: { message: 'stub' } }
+          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${userId}/full`, {
+              headers: { Authorization: `Bearer ${user.id}` }
+            })
         
         // Mock data if stub returned
         if (res.data.message === 'stub') {

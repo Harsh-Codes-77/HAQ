@@ -3,34 +3,29 @@
 import { useUser, SignOutButton } from '@clerk/nextjs'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import axios from 'axios'
+import { useState } from 'react'
 import { 
   Home, FolderKanban, Users, CreditCard, ShieldAlert, Settings, LogOut, 
   Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+
+type BadgeType = 'disputes' | 'kyc'
+
+type NavLink = {
+  name: string
+  href: string
+  icon: LucideIcon
+  badgeType?: BadgeType
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoaded } = useUser()
   const pathname = usePathname()
 
-  // Badges state
-  const [badges, setBadges] = useState({ disputes: 0, kyc: 0 })
-  const [activeOverride, setActiveOverride] = useState<string | null>(null)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
-
-  useEffect(() => {
-    // In a real app we'd fetch actual counts here
-    // For now, this just proves the UI can support badges
-    setBadges({ disputes: 3, kyc: 8 })
-  }, [])
-
-  useEffect(() => {
-    // Reset override once navigation completes and pathname updates
-    setActiveOverride(null)
-    setIsMobileSidebarOpen(false)
-  }, [pathname])
+  const badges = { disputes: 3, kyc: 8 }
 
   if (!isLoaded) {
     return <div className="min-h-screen bg-bg flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" /></div>
@@ -41,10 +36,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Backwards compatibility for role string
   const mappedRole = role === 'admin' ? 'super_admin' : role
   const isBuilder = mappedRole === 'builder'
-  const isContractor = mappedRole === 'contractor'
   const isAdmin = ['super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(mappedRole)
 
-  const builderLinks = [
+  const builderLinks: NavLink[] = [
     { name: 'Overview', href: '/builder', icon: Home },
     { name: 'My Projects', href: '/builder/projects', icon: FolderKanban },
     { name: 'Browse Contractors', href: '/builder/contractors', icon: Users },
@@ -53,7 +47,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: 'Settings', href: '/builder/settings', icon: Settings },
   ]
 
-  const contractorLinks = [
+  const contractorLinks: NavLink[] = [
     { name: 'Overview', href: '/contractor', icon: Home },
     { name: 'Browse Projects', href: '/contractor/projects', icon: FolderKanban },
     { name: 'My Active Projects', href: '/contractor/active-projects', icon: FileSignature },
@@ -63,7 +57,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: 'Settings', href: '/contractor/settings', icon: Settings },
   ]
 
-  const adminLinks = [
+  const adminLinks: NavLink[] = [
     { name: 'Overview', href: '/admin/overview', icon: BarChart3 },
     { name: 'User Management', href: '/admin/users', icon: Users },
     { name: 'Project Management', href: '/admin/projects', icon: FolderKanban },
@@ -105,16 +99,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {links.map((link) => {
             const Icon = link.icon
             const isPathActive = pathname === link.href || pathname.startsWith(link.href + '/')
-            const isOverrideActive = activeOverride === link.href || (activeOverride && activeOverride.startsWith(link.href + '/'))
-            const isActive = activeOverride ? isOverrideActive : isPathActive
-            
-            const badgeCount = (link as any).badgeType ? badges[(link as any).badgeType as keyof typeof badges] : 0
+            const isActive = isPathActive
+
+            const badgeCount = link.badgeType ? badges[link.badgeType] : 0
             
             return (
               <Link
                 key={link.name}
                 href={link.href}
-                onClick={() => setActiveOverride(link.href)}
+                onClick={() => setIsMobileSidebarOpen(false)}
                 className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   isActive 
                     ? 'bg-primary/10 text-primary border border-primary/20' 
@@ -127,7 +120,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
                 {badgeCount > 0 && (
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                    (link as any).badgeType === 'disputes' ? 'bg-red/20 text-red' : 'bg-primary/20 text-primary'
+                    link.badgeType === 'disputes' ? 'bg-red/20 text-red' : 'bg-primary/20 text-primary'
                   }`}>
                     {badgeCount}
                   </span>

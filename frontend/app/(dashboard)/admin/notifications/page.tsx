@@ -18,6 +18,8 @@ interface BroadcastLog {
   sent_at: string
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function AdminNotificationsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -36,9 +38,11 @@ export default function AdminNotificationsPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
-        headers: { Authorization: `Bearer ${user.id}` }
-      })
+      const res = USE_DUMMY_DATA
+        ? { data: { message: 'stub' } }
+        : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
+            headers: { Authorization: `Bearer ${user.id}` }
+          })
       if (res.data.message === 'stub') {
         setLogs([
           {
@@ -71,9 +75,11 @@ export default function AdminNotificationsPage() {
      if (!title.trim() || !message.trim()) return toast.error('Title and Message are required')
      setSending(true)
      try {
-       await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
-         title, message, target_audience: target, type
-       }, { headers: { Authorization: `Bearer ${user?.id}` } })
+       if (!USE_DUMMY_DATA) {
+         await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
+           title, message, target_audience: target, type
+         }, { headers: { Authorization: `Bearer ${user?.id}` } })
+       }
        
        toast.success('Broadcast sent successfully')
        // fake append for stub

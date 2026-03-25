@@ -46,7 +46,7 @@ export function AdminActionModal({
           {requireConfirmationText && (
             <div className="mb-6">
               <label className="block text-xs text-muted font-mono uppercase tracking-wider mb-2">
-                Type "{confirmationPhrase}" to confirm
+                Type &quot;{confirmationPhrase}&quot; to confirm
               </label>
               <input
                 type="text"

@@ -2,22 +2,29 @@
 
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react'
+
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 
 function UnsubscribeContent() {
   const searchParams = useSearchParams()
   const email = searchParams.get('email')
   
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
+  const [status, setStatus] = useState<'loading' | 'success' | 'error'>(email ? 'loading' : 'error')
 
   useEffect(() => {
     if (!email) {
-      setStatus('error')
       return
     }
 
     const unSubscribe = async () => {
       try {
+        if (USE_DUMMY_DATA) {
+          setStatus('success')
+          return
+        }
+
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
         const response = await fetch(`${apiUrl}/api/users/unsubscribe?email=${encodeURIComponent(email)}`)
         
@@ -26,7 +33,7 @@ function UnsubscribeContent() {
         } else {
           setStatus('error')
         }
-      } catch (error) {
+      } catch {
         setStatus('error')
       }
     }
@@ -54,9 +61,9 @@ function UnsubscribeContent() {
             You will no longer receive login alerts or marketing emails at <strong className="text-text">{email}</strong>. 
             You will still receive important security verification codes.
           </p>
-          <a href="/" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
+          <Link href="/" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
             Return to Homepage
-          </a>
+          </Link>
         </div>
       )}
 
@@ -67,11 +74,11 @@ function UnsubscribeContent() {
           </div>
           <h1 className="font-syne font-bold text-3xl md:text-4xl text-text">Something went wrong</h1>
           <p className="text-muted max-w-md">
-            We couldn't process your unsubscription request. The link might be invalid or missing the email parameter.
+            We could not process your unsubscription request. The link might be invalid or missing the email parameter.
           </p>
-          <a href="/" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
+          <Link href="/" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
             Return to Homepage
-          </a>
+          </Link>
         </div>
       )}
     </div>

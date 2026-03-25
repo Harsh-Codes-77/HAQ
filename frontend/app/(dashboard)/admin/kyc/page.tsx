@@ -22,6 +22,8 @@ interface KycSubmission {
   submitted_at: string
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function AdminKycPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -43,10 +45,12 @@ export default function AdminKycPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/kyc/queue`, {
-          headers: { Authorization: `Bearer ${user.id}` },
-          params: { status: statusFilter }
-        })
+        const res = USE_DUMMY_DATA
+          ? { data: { message: 'stub' } }
+          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/kyc/queue`, {
+              headers: { Authorization: `Bearer ${user.id}` },
+              params: { status: statusFilter }
+            })
         
         if (res.data.message === 'stub') {
           // Dummy data for stubbed endpoint
@@ -298,7 +302,7 @@ export default function AdminKycPage() {
                       <input type="checkbox" checked={checks.matchName} onChange={(e) => setChecks(c => ({...c, matchName: e.target.checked}))} className="mt-0.5 accent-primary w-4 h-4" />
                       <div>
                         <p className="text-sm font-medium text-text">Name Matches Profile</p>
-                        <p className="text-xs text-muted mt-0.5">The name on the document exactly matches "{selectedKyc.user_name}".</p>
+                        <p className="text-xs text-muted mt-0.5">The name on the document exactly matches &quot;{selectedKyc.user_name}&quot;.</p>
                       </div>
                     </label>
 

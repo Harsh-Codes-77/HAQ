@@ -24,10 +24,19 @@ interface DisputeDetail {
   resolved_at: string | null
   resolution_amount: number | null
   resolution_winner: 'builder' | 'contractor' | null
-  project: { id: string; title: string; total_amount: number; escrow_amount: number } | null
+  project: {
+    id: string
+    title: string
+    total_amount: number
+    escrow_amount: number
+    builder?: { full_name?: string | null } | null
+    contractor?: { full_name?: string | null } | null
+  } | null
   raised_by_user: { id: string; full_name: string; email: string; role: string } | null
   against_user: { id: string; full_name: string; email: string; role: string } | null
 }
+
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 
 export default function DisputeResolutionPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
@@ -52,9 +61,11 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
     const fetchDispute = async () => {
       if (!user?.id) return
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${disputeId}/full`, {
-          headers: { Authorization: `Bearer ${user.id}` }
-        })
+        const res = USE_DUMMY_DATA
+          ? { data: { message: 'stub' } }
+          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${disputeId}/full`, {
+              headers: { Authorization: `Bearer ${user.id}` }
+            })
         
         if (res.data.message === 'stub') {
           // Dummy data

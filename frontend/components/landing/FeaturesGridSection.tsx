@@ -2,13 +2,13 @@
 
 import { useRef } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
-import { ShieldCheck, Receipt, MessageCircle, FileCheck2, Camera, Star } from 'lucide-react'
+import { ShieldCheck, Receipt, MessageCircle, Camera, Star } from 'lucide-react'
 
 export default function FeaturesGridSection() {
   const containerRef = useRef<HTMLElement>(null)
 
   useGSAP(() => {
-    gsap.utils.toArray('.bento-card').forEach((card: any, i) => {
+    gsap.utils.toArray<HTMLElement>('.bento-card').forEach((card, i) => {
       gsap.from(card, {
         scrollTrigger: {
           trigger: card,
@@ -130,14 +130,14 @@ export default function FeaturesGridSection() {
             <div className="md:w-1/2 w-full space-y-3 relative">
                 <div className="absolute -left-12 -right-4 top-0 bottom-0 bg-gradient-to-r from-card via-transparent to-transparent z-10 pointer-events-none" />
                 <div className="bg-surface border border-border/50 rounded-xl p-4 opacity-70 translate-x-8">
-                    <p className="text-xs text-text italic">"Completed foundation perfectly on time."</p>
+                  <p className="text-xs text-text italic">&ldquo;Completed foundation perfectly on time.&rdquo;</p>
                 </div>
                 <div className="bg-surface border border-primary/20 rounded-xl p-4 shadow-lg scale-105 z-20 relative">
-                    <p className="text-sm text-text font-medium mb-1">"Best finish quality I've seen in Pune."</p>
+                  <p className="text-sm text-text font-medium mb-1">&ldquo;Best finish quality I&apos;ve seen in Pune.&rdquo;</p>
                     <p className="text-xs text-muted">— Builder ID: #4829</p>
                 </div>
                 <div className="bg-surface border border-border/50 rounded-xl p-4 opacity-70 translate-x-4">
-                    <p className="text-xs text-text italic">"Very professional electrical work."</p>
+                  <p className="text-xs text-text italic">&ldquo;Very professional electrical work.&rdquo;</p>
                 </div>
             </div>
           </div>

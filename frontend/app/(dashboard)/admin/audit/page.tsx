@@ -3,7 +3,7 @@
 import { useRef, useState, useEffect } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
-import { Search, ShieldAlert, Filter, Download, Server, Clock } from 'lucide-react'
+import { Search, ShieldAlert, Download, Server, Clock } from 'lucide-react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { AdminGuard } from '@/components/ui/AdminGuard'
@@ -16,10 +16,12 @@ interface AuditLog {
   action: string
   resource_type: string
   resource_id: string
-  details: any
+  details: Record<string, unknown>
   ip_address: string
   created_at: string
 }
+
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 
 export default function AdminAuditPage() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -35,10 +37,12 @@ export default function AdminAuditPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
-          headers: { Authorization: `Bearer ${user.id}` },
-          params: { resource_type: resourceFilter }
-        })
+        const res = USE_DUMMY_DATA
+          ? { data: { message: 'stub' } }
+          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
+              headers: { Authorization: `Bearer ${user.id}` },
+              params: { resource_type: resourceFilter }
+            })
         
         if (res.data.message === 'stub') {
           // Dummy data for stub
@@ -65,7 +69,7 @@ export default function AdminAuditPage() {
         } else {
           setLogs(res.data.logs)
         }
-      } catch (err) {
+      } catch {
         toast.error('Failed to load audit logs')
       } finally {
         setLoading(false)
@@ -91,6 +95,42 @@ export default function AdminAuditPage() {
     return 'text-blue-500 bg-blue-500/10 border-blue-500/20'
   }
 
+  const handleExportCsv = () => {
+    if (filteredLogs.length === 0) {
+      toast.error('No logs to export')
+      return
+    }
+
+    const escapeCsv = (value: unknown) => {
+      const stringified = typeof value === 'string' ? value : JSON.stringify(value ?? '')
+      return `"${stringified.replace(/"/g, '""')}"`
+    }
+
+    const headers = ['timestamp', 'admin_name', 'admin_role', 'action', 'resource_type', 'resource_id', 'ip_address', 'details']
+    const rows = filteredLogs.map((log) => [
+      new Date(log.created_at).toISOString(),
+      log.admin_name,
+      log.admin_role,
+      log.action,
+      log.resource_type,
+      log.resource_id,
+      log.ip_address,
+      JSON.stringify(log.details ?? {}),
+    ])
+
+    const csv = [headers.join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `admin-audit-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success('Audit CSV exported')
+  }
+
   return (
     <AdminGuard allowedRoles={['super_admin']}>
       <div ref={containerRef} className="space-y-6">
@@ -106,7 +146,11 @@ export default function AdminAuditPage() {
             <h1 className="font-syne font-bold text-3xl text-text">Tamper-Proof Audit Log</h1>
             <p className="text-muted text-sm mt-1">Immutable record of all administrative actions performed on the platform.</p>
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-card border border-border/50 rounded-xl hover:bg-card/80 transition-colors text-sm font-semibold">
+          <button
+            onClick={handleExportCsv}
+            disabled={filteredLogs.length === 0}
+            className="flex items-center gap-2 px-4 py-2 bg-card border border-border/50 rounded-xl hover:bg-card/80 transition-colors text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          >
             <Download className="w-4 h-4" /> Export CSV
           </button>
         </div>

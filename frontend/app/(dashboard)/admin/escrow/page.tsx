@@ -31,6 +31,8 @@ interface EscrowStats {
   frozen_accounts: number
 }
 
+const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+
 export default function AdminEscrowPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -46,10 +48,12 @@ export default function AdminEscrowPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/escrow`, {
-          headers: { Authorization: `Bearer ${user.id}` },
-          params: { status: statusFilter }
-        })
+        const res = USE_DUMMY_DATA
+          ? { data: { message: 'stub' } }
+          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/escrow`, {
+              headers: { Authorization: `Bearer ${user.id}` },
+              params: { status: statusFilter }
+            })
         
         if (res.data.message === 'stub') {
           // Dummy data for stubbed endpoint
@@ -109,6 +113,79 @@ export default function AdminEscrowPage() {
     t.project_title.toLowerCase().includes(search.toLowerCase())
   )
 
+  const handleExportLedgerCsv = () => {
+    if (filteredTxns.length === 0) {
+      toast.error('No transactions to export')
+      return
+    }
+
+    const headers = [
+      'transaction_id',
+      'project_id',
+      'project_title',
+      'builder_id',
+      'builder_name',
+      'contractor_id',
+      'contractor_name',
+      'amount',
+      'status',
+      'type',
+      'created_at',
+    ]
+    const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+    const rows = filteredTxns.map((txn) => [
+      txn.id,
+      txn.project_id,
+      txn.project_title,
+      txn.builder_id,
+      txn.builder_name,
+      txn.contractor_id,
+      txn.contractor_name,
+      txn.amount,
+      txn.status,
+      txn.type,
+      new Date(txn.created_at).toISOString(),
+    ])
+
+    const csv = [headers.join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `escrow-ledger-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success('Escrow ledger exported')
+  }
+
+  const handleDownloadReceipt = (txn: EscrowTransaction) => {
+    const lines = [
+      'HAQ ESCROW RECEIPT',
+      `Receipt generated at: ${new Date().toISOString()}`,
+      '',
+      `Transaction ID: ${txn.id}`,
+      `Project: ${txn.project_title} (${txn.project_id})`,
+      `Builder: ${txn.builder_name} (${txn.builder_id})`,
+      `Contractor: ${txn.contractor_name} (${txn.contractor_id})`,
+      `Type: ${txn.type}`,
+      `Status: ${txn.status}`,
+      `Amount: ${formatAmount(txn.amount)}`,
+      `Created At: ${new Date(txn.created_at).toISOString()}`,
+    ].join('\n')
+
+    const blob = new Blob([lines], { type: 'text/plain;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `escrow-receipt-${txn.id}.txt`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <AdminGuard allowedRoles={['super_admin', 'finance']}>
       <div ref={containerRef} className="space-y-6">
@@ -125,7 +202,11 @@ export default function AdminEscrowPage() {
             <h1 className="font-syne font-bold text-3xl text-text">Escrow Health Dashboard</h1>
             <p className="text-muted text-sm mt-1">Monitor platform liquidity, fund routing, and override history.</p>
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-card border border-border/50 rounded-xl hover:bg-card/80 transition-colors text-sm font-semibold">
+          <button
+            onClick={handleExportLedgerCsv}
+            disabled={filteredTxns.length === 0}
+            className="flex items-center gap-2 px-4 py-2 bg-card border border-border/50 rounded-xl hover:bg-card/80 transition-colors text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          >
             <Download className="w-4 h-4" /> Export Ledger CSV
           </button>
         </div>
@@ -263,7 +344,11 @@ export default function AdminEscrowPage() {
                       </td>
 
                       <td className="px-6 py-4 text-right">
-                        <button className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-card border border-border/50 text-muted hover:text-text hover:border-primary/50 transition-colors">
+                        <button
+                          onClick={() => handleDownloadReceipt(t)}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-card border border-border/50 text-muted hover:text-text hover:border-primary/50 transition-colors"
+                          title="Download receipt"
+                        >
                           <FileText className="w-4 h-4" />
                         </button>
                       </td>
