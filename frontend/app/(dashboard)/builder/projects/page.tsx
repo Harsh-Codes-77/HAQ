@@ -82,9 +82,9 @@ const sortOptions = [
 ]
 
 const statusStyles: Record<ProjectStatus, string> = {
-  open: 'bg-[rgba(59,130,246,0.12)] text-[#3B82F6] border border-[rgba(59,130,246,0.3)]',
-  funded: 'bg-[rgba(245,166,35,0.12)] text-[#F5A623] border border-[rgba(245,166,35,0.3)]',
-  in_progress: 'bg-[rgba(139,92,246,0.12)] text-[#8B5CF6] border border-[rgba(139,92,246,0.3)]',
+  open: 'bg-white/5 text-muted border border-border',
+  funded: 'bg-[rgba(63,185,80,0.12)] text-[#3FB950] border border-[rgba(63,185,80,0.35)]',
+  in_progress: 'bg-white/5 text-[#9BA3AF] border border-border',
   completed: 'bg-[rgba(34,197,94,0.12)] text-[#22C55E] border border-[rgba(34,197,94,0.3)]',
   disputed: 'bg-[rgba(239,68,68,0.12)] text-[#EF4444] border border-[rgba(239,68,68,0.3)]',
   cancelled: 'bg-[rgba(107,114,128,0.12)] text-[#6B7280] border border-[rgba(107,114,128,0.3)]',
@@ -146,7 +146,7 @@ export default function BuilderProjectsPage() {
   const [type, setType] = useState('all')
   const [sort, setSort] = useState<SortMode>('newest')
   const [page, setPage] = useState(1)
-  const [viewMode, setViewMode] = useState<ViewMode>('card')
+  const [viewMode, setViewMode] = useState<ViewMode>('table')
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
 
   const [projects, setProjects] = useState<Project[]>([])
@@ -350,7 +350,7 @@ export default function BuilderProjectsPage() {
         <button
           type="button"
           onClick={() => router.push('/builder/payments')}
-          className="rounded-lg bg-[#F5A623] px-3 py-2 text-sm font-semibold text-black transition hover:brightness-105"
+          className="btn-primary w-full rounded-xl px-3 py-2 text-sm"
         >
           💰 Fund Escrow
         </button>
@@ -362,7 +362,7 @@ export default function BuilderProjectsPage() {
         <button
           type="button"
           onClick={() => router.push('/builder/contractors')}
-          className="rounded-lg border border-[#3B82F6] px-3 py-2 text-sm font-semibold text-[#3B82F6]"
+          className="w-full rounded-xl border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10"
         >
           🔍 Browse Contractors
         </button>
@@ -375,7 +375,7 @@ export default function BuilderProjectsPage() {
           <button
             type="button"
             onClick={() => router.push(`/builder/projects/${project.id}`)}
-            className="rounded-lg bg-[#F5A623] px-3 py-2 text-sm font-semibold text-black transition hover:brightness-105"
+            className="btn-primary w-full rounded-xl px-3 py-2 text-sm"
           >
             ✅ Review {pending} Milestone{pending > 1 ? 's' : ''}
           </button>
@@ -386,7 +386,7 @@ export default function BuilderProjectsPage() {
         <button
           type="button"
           onClick={() => router.push(`/builder/projects/${project.id}`)}
-          className="rounded-lg border border-[#2A2A2A] px-3 py-2 text-sm font-semibold text-[#D6D6D6]"
+          className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text hover:bg-card"
         >
           📋 View Milestones
         </button>
@@ -398,7 +398,7 @@ export default function BuilderProjectsPage() {
         <button
           type="button"
           onClick={() => router.push(`/builder/projects/${project.id}`)}
-          className="rounded-lg border border-[#4A4A4A] px-3 py-2 text-sm font-semibold text-[#C4C4C4]"
+          className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text hover:bg-card"
         >
           📊 View Report
         </button>
@@ -410,7 +410,7 @@ export default function BuilderProjectsPage() {
         <button
           type="button"
           onClick={() => router.push(`/builder/disputes?project=${project.id}`)}
-          className="rounded-lg border border-[rgba(239,68,68,0.45)] px-3 py-2 text-sm font-semibold text-[#EF4444]"
+          className="w-full rounded-xl border border-[rgba(239,68,68,0.45)] px-3 py-2 text-sm font-semibold text-[#EF4444] hover:bg-[rgba(239,68,68,0.08)]"
         >
           ⚠️ View Dispute
         </button>
@@ -421,7 +421,7 @@ export default function BuilderProjectsPage() {
       <button
         type="button"
         onClick={() => router.push(`/builder/projects/${project.id}`)}
-        className="rounded-lg border border-[#4A4A4A] px-3 py-2 text-sm font-semibold text-[#C4C4C4]"
+        className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text hover:bg-card"
       >
         📁 View Details
       </button>
@@ -431,38 +431,50 @@ export default function BuilderProjectsPage() {
   const pageNumbers = useMemo(() => Array.from({ length: totalPages }, (_, index) => index + 1), [totalPages])
 
   return (
-    <div ref={rootRef} className="page-content space-y-5 pb-8">
+    <div ref={rootRef} className="page-content space-y-6 pb-8">
       <section className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="font-syne text-[28px] font-bold text-white">My Projects</h1>
-          <p className="mt-1 text-sm text-[#888888]">Manage and track all your construction projects</p>
+          <h1 className="font-syne text-[28px] font-bold text-text">My Projects</h1>
+          <p className="mt-1 text-sm text-muted">Manage and track all your construction projects</p>
         </div>
 
         <button
           type="button"
           onClick={() => router.push('/builder/projects/new')}
-          className="inline-flex items-center rounded-lg bg-[#F5A623] px-4 py-2.5 text-sm font-semibold text-black"
+          className="btn-primary inline-flex items-center px-4 py-2.5 text-sm"
         >
           + Post New Project
         </button>
       </section>
 
-      <section className="rounded-xl border border-[#2A2A2A] bg-[#1A1A1A] p-4">
+      <section className="py-2 border-b border-border/70 pb-6">
+        <p className="text-sm text-muted">Welcome back</p>
+        <h2 className="mt-1 max-w-xl text-2xl font-semibold text-text">Keep your projects on track with cleaner visibility and faster actions.</h2>
+        <button
+          type="button"
+          onClick={() => router.push('/builder/projects/new')}
+          className="btn-primary mt-4 px-4 py-2 text-sm"
+        >
+          Start a new project
+        </button>
+      </section>
+
+      <section className="border-b border-border/70 py-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#888888]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               value={rawSearch}
               onChange={(event) => setSearchValue(event.target.value)}
               placeholder="Search by project name or ID..."
-              className="h-10 w-full rounded-lg border border-[#2A2A2A] bg-[#111111] pl-9 pr-3 text-sm text-white outline-none transition focus:border-[#F5A623]"
+              className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm text-text outline-none transition focus:border-primary"
             />
           </div>
 
           <select
             value={status}
             onChange={(event) => setStatusFilter(event.target.value)}
-            className="h-10 min-w-[140px] rounded-lg border border-[#2A2A2A] bg-[#111111] px-3 text-sm text-white outline-none focus:border-[#F5A623]"
+            className="h-10 min-w-[140px] rounded-xl border border-border bg-card px-3 text-sm text-text outline-none focus:border-primary"
           >
             {statusOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -474,7 +486,7 @@ export default function BuilderProjectsPage() {
           <select
             value={type}
             onChange={(event) => setTypeFilter(event.target.value)}
-            className="h-10 min-w-[130px] rounded-lg border border-[#2A2A2A] bg-[#111111] px-3 text-sm text-white outline-none focus:border-[#F5A623]"
+            className="h-10 min-w-[130px] rounded-xl border border-border bg-card px-3 text-sm text-text outline-none focus:border-primary"
           >
             {typeOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -486,7 +498,7 @@ export default function BuilderProjectsPage() {
           <select
             value={sort}
             onChange={(event) => setSortFilter(event.target.value as SortMode)}
-            className="h-10 min-w-[140px] rounded-lg border border-[#2A2A2A] bg-[#111111] px-3 text-sm text-white outline-none focus:border-[#F5A623]"
+            className="h-10 min-w-[140px] rounded-xl border border-border bg-card px-3 text-sm text-text outline-none focus:border-primary"
           >
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -499,8 +511,8 @@ export default function BuilderProjectsPage() {
             <button
               type="button"
               onClick={() => setViewMode('card')}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#2A2A2A] transition ${
-                viewMode === 'card' ? 'bg-[#F5A623] text-black' : 'bg-[#2A2A2A] text-[#D6D6D6]'
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border transition ${
+                viewMode === 'card' ? 'bg-primary text-[#0A0F1A]' : 'bg-card text-muted'
               }`}
               aria-label="Card view"
             >
@@ -509,8 +521,8 @@ export default function BuilderProjectsPage() {
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#2A2A2A] transition ${
-                viewMode === 'table' ? 'bg-[#F5A623] text-black' : 'bg-[#2A2A2A] text-[#D6D6D6]'
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border transition ${
+                viewMode === 'table' ? 'bg-primary text-[#0A0F1A]' : 'bg-card text-muted'
               }`}
               aria-label="Table view"
             >
@@ -531,51 +543,51 @@ export default function BuilderProjectsPage() {
           viewMode === 'card' ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="rounded-xl border border-[#2A2A2A] bg-[#1A1A1A] p-4">
-                  <div className="pulse h-6 w-24 rounded-full bg-[#2A2A2A]" />
-                  <div className="pulse mt-4 h-5 w-2/3 rounded bg-[#2A2A2A]" />
-                  <div className="pulse mt-2 h-4 w-3/4 rounded bg-[#2A2A2A]" />
-                  <div className="pulse mt-4 h-10 w-1/2 rounded bg-[#2A2A2A]" />
-                  <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[#2A2A2A] pt-4">
-                    <div className="pulse h-12 rounded bg-[#2A2A2A]" />
-                    <div className="pulse h-12 rounded bg-[#2A2A2A]" />
-                    <div className="pulse h-12 rounded bg-[#2A2A2A]" />
+                <div key={idx} className="rounded-[20px] border border-border bg-card p-4">
+                  <div className="pulse h-6 w-24 rounded-full bg-border" />
+                  <div className="pulse mt-4 h-5 w-2/3 rounded bg-border" />
+                  <div className="pulse mt-2 h-4 w-3/4 rounded bg-border" />
+                  <div className="pulse mt-4 h-10 w-1/2 rounded bg-border" />
+                  <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4">
+                    <div className="pulse h-12 rounded bg-border" />
+                    <div className="pulse h-12 rounded bg-border" />
+                    <div className="pulse h-12 rounded bg-border" />
                   </div>
-                  <div className="pulse mt-5 h-9 w-full rounded-lg bg-[#2A2A2A]" />
+                  <div className="pulse mt-5 h-9 w-full rounded-lg bg-border" />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-[#2A2A2A]">
-              <div className="space-y-1 bg-[#1A1A1A] p-3">
+            <div className="overflow-hidden rounded-xl border border-border">
+              <div className="space-y-1 bg-card p-3">
                 {Array.from({ length: 6 }).map((_, idx) => (
-                  <div key={idx} className="pulse h-12 rounded bg-[#2A2A2A]" />
+                  <div key={idx} className="pulse h-12 rounded bg-border" />
                 ))}
               </div>
             </div>
           )
         ) : !hasAnyProjects ? (
-          <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-[#2A2A2A] bg-[#1A1A1A] px-6 text-center">
+          <div className="flex min-h-[300px] flex-col items-center justify-center py-12 text-center">
             <div className="text-5xl">🏗️</div>
-            <p className="mt-4 font-syne text-[20px] font-bold text-white">No projects yet</p>
-            <p className="mt-2 text-sm text-[#888888]">Post your first project and connect with verified contractors.</p>
+            <p className="mt-4 font-syne text-[20px] font-bold text-text">No projects yet</p>
+            <p className="mt-2 text-sm text-muted">Post your first project and connect with verified contractors.</p>
             <button
               type="button"
               onClick={() => router.push('/builder/projects/new')}
-              className="mt-5 rounded-lg bg-[#F5A623] px-4 py-2 text-sm font-semibold text-black"
+              className="btn-primary mt-5 px-4 py-2 text-sm"
             >
               + Post New Project
             </button>
           </div>
         ) : projects.length === 0 ? (
-          <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-[#2A2A2A] bg-[#1A1A1A] px-6 text-center">
+          <div className="flex min-h-[300px] flex-col items-center justify-center py-12 text-center">
             <div className="text-5xl">🔍</div>
-            <p className="mt-4 font-syne text-[20px] font-bold text-white">No projects match your filters</p>
-            <p className="mt-2 text-sm text-[#888888]">Try adjusting your search or filters.</p>
+            <p className="mt-4 font-syne text-[20px] font-bold text-text">No projects match your filters</p>
+            <p className="mt-2 text-sm text-muted">Try adjusting your search or filters.</p>
             <button
               type="button"
               onClick={clearAllFilters}
-              className="mt-5 rounded-lg border border-[rgba(245,166,35,0.45)] px-4 py-2 text-sm font-semibold text-[#F5A623]"
+              className="mt-5 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-muted"
             >
               Clear All Filters
             </button>
@@ -594,7 +606,7 @@ export default function BuilderProjectsPage() {
               return (
                 <article
                   key={project.id}
-                  className="project-card rounded-xl border border-[#2A2A2A] bg-[#1A1A1A] p-4 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[rgba(245,166,35,0.3)]"
+                  className="project-card rounded-xl border border-border/80 bg-card p-4 transition-colors duration-150 hover:border-border"
                 >
                   <div className="flex items-start justify-between gap-2">
                     {renderStatusPill(project.status)}
@@ -603,21 +615,21 @@ export default function BuilderProjectsPage() {
                       <button
                         type="button"
                         onClick={() => setOpenMenuId((prev) => (prev === project.id ? null : project.id))}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#2A2A2A] text-[#A5A5A5] hover:text-white"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted hover:text-text"
                         aria-label="Open actions"
                       >
                         <MoreVertical className="h-4 w-4" />
                       </button>
 
                       {openMenuId === project.id ? (
-                        <div className="absolute right-0 top-9 z-10 w-48 rounded-lg border border-[#2A2A2A] bg-[#1A1A1A] p-1 shadow-lg shadow-black/30">
+                        <div className="absolute right-0 top-9 z-10 w-48 rounded-xl border border-border bg-surface p-1">
                           <button
                             type="button"
                             onClick={() => {
                               router.push(`/builder/projects/${project.id}`)
                               setOpenMenuId(null)
                             }}
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-[#E6E6E6] hover:bg-[#242424]"
+                            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-text hover:bg-card"
                           >
                             <Eye className="h-4 w-4" /> View Details
                           </button>
@@ -625,7 +637,7 @@ export default function BuilderProjectsPage() {
                           <button
                             type="button"
                             onClick={() => triggerComingSoon('Download Report')}
-                            className="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-[#666666]"
+                            className="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-muted"
                           >
                             <FileText className="h-4 w-4" /> Download Report
                           </button>
@@ -635,7 +647,7 @@ export default function BuilderProjectsPage() {
                               <button
                                 type="button"
                                 onClick={() => triggerComingSoon('Edit Project')}
-                                className="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-[#666666]"
+                                className="flex w-full cursor-not-allowed items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-muted"
                               >
                                 <Pencil className="h-4 w-4" /> Edit Project
                               </button>
@@ -667,8 +679,8 @@ export default function BuilderProjectsPage() {
                   </div>
 
                   <div className="pt-3">
-                    <h3 className="truncate font-syne text-[17px] font-bold text-white">{project.title}</h3>
-                    <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-[#8D8D8D]">
+                    <h3 className="truncate font-syne text-[17px] font-bold text-text">{project.title}</h3>
+                    <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-muted">
                       <span>#{project.friendly_id || project.id.slice(0, 8)}</span>
                       <span>•</span>
                       <TypeIcon className="h-3.5 w-3.5" />
@@ -690,39 +702,39 @@ export default function BuilderProjectsPage() {
                             className="h-7 w-7 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2A2A2A] text-xs text-[#BBBBBB]">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-surface text-xs text-muted border border-border">
                             {(project.contractor_name || '?').charAt(0).toUpperCase()}
                           </div>
                         )}
-                        <p className="text-sm text-[#E4E4E4]">
+                        <p className="text-sm text-text">
                           {project.contractor_name}{' '}
-                          <span className="font-semibold text-[#F5A623]">⭐{(project.contractor_rating || 0).toFixed(1)}</span>
+                          <span className="font-semibold text-muted">⭐{(project.contractor_rating || 0).toFixed(1)}</span>
                         </p>
                       </div>
                     ) : (
-                      <p className="text-sm italic text-[#888888]">👷 Not Assigned</p>
+                      <p className="text-sm italic text-muted">👷 Not Assigned</p>
                     )}
                   </div>
 
-                  <div className="mt-3 grid grid-cols-3 gap-3 border-t border-[#2A2A2A] pt-4">
+                  <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-4">
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.08em] text-[#888888]">Escrow Locked</p>
-                      <p className="mt-1 text-[15px] font-bold text-[#F5A623]">{formatINR(project.escrow_amount || 0)}</p>
+                      <p className="text-[10px] uppercase tracking-[0.08em] text-muted">Escrow Locked</p>
+                      <p className="mt-1 text-[15px] font-semibold text-[#E5E7EB]">{formatINR(project.escrow_amount || 0)}</p>
                     </div>
 
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.08em] text-[#888888]">Milestones</p>
-                      <p className="mt-1 text-[15px] font-bold text-white">
+                      <p className="text-[10px] uppercase tracking-[0.08em] text-muted">Milestones</p>
+                      <p className="mt-1 text-[15px] font-bold text-text">
                         {project.completed_milestones}/{project.total_milestones}
                       </p>
-                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#2A2A2A]">
-                        <div className="h-full rounded-full bg-[#F5A623]" style={{ width: `${milestonePercent}%` }} />
+                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-border">
+                        <div className="h-full rounded-full bg-[#30363D]" style={{ width: `${milestonePercent}%` }} />
                       </div>
                     </div>
 
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.08em] text-[#888888]">Deadline</p>
-                      <p className="mt-1 text-[15px] font-bold text-white">{formatDate(project.end_date)}</p>
+                      <p className="text-[10px] uppercase tracking-[0.08em] text-muted">Deadline</p>
+                      <p className="mt-1 text-[15px] font-bold text-text">{formatDate(project.end_date)}</p>
                       <p className={`mt-1 text-xs ${deadlineTone.className}`}>{deadlineTone.text}</p>
                     </div>
                   </div>
@@ -732,7 +744,7 @@ export default function BuilderProjectsPage() {
                     <button
                       type="button"
                       onClick={() => router.push(`/builder/projects/${project.id}`)}
-                      className="text-sm font-semibold text-[#999999] hover:text-[#D0D0D0]"
+                      className="text-sm font-semibold text-muted hover:text-text"
                     >
                       View Details →
                     </button>
@@ -742,10 +754,10 @@ export default function BuilderProjectsPage() {
             })}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-[#2A2A2A]">
+            <div className="overflow-x-auto border-y border-border/70 bg-transparent mt-2">
             <table className="w-full min-w-[980px] overflow-hidden">
               <thead>
-                <tr className="bg-[#111111] text-left text-[11px] uppercase tracking-[0.1em] text-[#888888]">
+                <tr className="text-left text-[11px] uppercase tracking-[0.1em] text-muted border-b border-border/70">
                   <th className="w-10 px-4 py-3">#</th>
                   <th className="min-w-[200px] px-4 py-3">Project Name</th>
                   <th className="w-[100px] px-4 py-3">Type</th>
@@ -769,24 +781,24 @@ export default function BuilderProjectsPage() {
                   return (
                     <tr
                       key={project.id}
-                      className={`border-b border-[#1E1E1E] ${index % 2 === 0 ? 'bg-[#1A1A1A]' : 'bg-[#161616]'} hover:bg-[#212121]`}
+                      className={`border-b border-border/70 hover:bg-card/40`}
                     >
-                      <td className="px-4 py-3 text-sm text-[#888888]">{rowNo}</td>
+                      <td className="px-4 py-3 text-sm text-muted">{rowNo}</td>
                       <td className="px-4 py-3">
-                        <p className="text-sm text-white">{project.title}</p>
-                        <p className="mt-0.5 text-xs text-[#888888]">#{project.friendly_id || project.id.slice(0, 8)}</p>
+                        <p className="text-sm text-text">{project.title}</p>
+                        <p className="mt-0.5 text-xs text-muted">#{project.friendly_id || project.id.slice(0, 8)}</p>
                       </td>
-                      <td className="px-4 py-3 text-sm text-[#888888]">
+                      <td className="px-4 py-3 text-sm text-muted">
                         <div className="flex items-center gap-1.5">
                           <TypeIcon className="h-3.5 w-3.5" /> {projectType.label}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-[#888888]">
+                      <td className="px-4 py-3 text-sm text-muted">
                         <div className="flex items-center gap-1.5">
                           <MapPin className="h-3.5 w-3.5" /> {project.city || '—'}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-[#DCDCDC]">
+                      <td className="px-4 py-3 text-sm text-text">
                         {project.contractor_name ? (
                           <div className="flex items-center gap-2">
                             {project.contractor_photo ? (
@@ -797,29 +809,29 @@ export default function BuilderProjectsPage() {
                                 className="h-6 w-6 rounded-full object-cover"
                               />
                             ) : (
-                              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2A2A2A] text-[11px] text-[#BBBBBB]">
+                              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-surface text-[11px] text-muted border border-border">
                                 {(project.contractor_name || '?').charAt(0).toUpperCase()}
                               </div>
                             )}
                             <span>{project.contractor_name}</span>
                           </div>
                         ) : (
-                          <span className="italic text-[#888888]">Not Assigned</span>
+                          <span className="italic text-muted">Not Assigned</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-center text-sm text-white">
+                      <td className="px-4 py-3 text-center text-sm text-text">
                         <div>{project.completed_milestones}/{project.total_milestones}</div>
-                        <div className="mx-auto mt-1 h-1 w-16 overflow-hidden rounded-full bg-[#2A2A2A]">
-                          <div className="h-full rounded-full bg-[#F5A623]" style={{ width: `${milestonePercent}%` }} />
+                        <div className="mx-auto mt-1 h-1 w-16 overflow-hidden rounded-full bg-border/80">
+                          <div className="h-full rounded-full bg-[#30363D]" style={{ width: `${milestonePercent}%` }} />
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm font-semibold text-[#F5A623]">{formatINR(project.escrow_amount || 0)}</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-text">{formatINR(project.escrow_amount || 0)}</td>
                       <td className="px-4 py-3">{renderStatusPill(project.status)}</td>
                       <td className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() => router.push(`/builder/projects/${project.id}`)}
-                          className="rounded-md border border-[rgba(245,166,35,0.45)] px-2.5 py-1 text-xs font-semibold text-[#F5A623]"
+                          className="rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-muted"
                         >
                           Manage →
                         </button>
@@ -834,15 +846,15 @@ export default function BuilderProjectsPage() {
       </section>
 
       {totalPages > 1 ? (
-        <section className="flex flex-wrap items-center gap-2">
+        <section className="flex flex-wrap items-center gap-2 pt-4">
           <button
             type="button"
             disabled={page === 1}
             onClick={() => changePage(page - 1)}
             className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${
               page === 1
-                ? 'cursor-not-allowed border-[#2A2A2A] bg-[#1A1A1A] text-[#666666]'
-                : 'border-[#2A2A2A] bg-[#1A1A1A] text-[#D6D6D6] hover:border-[#3A3A3A]'
+                ? 'cursor-not-allowed border-border bg-surface text-muted/60'
+                : 'border-border bg-surface text-text hover:border-primary/60'
             }`}
           >
             <ChevronLeft className="h-4 w-4" /> Prev
@@ -855,8 +867,8 @@ export default function BuilderProjectsPage() {
               onClick={() => changePage(number)}
               className={`h-9 min-w-9 rounded-lg border px-2 text-sm font-semibold ${
                 number === page
-                  ? 'border-transparent bg-[#F5A623] text-black'
-                  : 'border-[#2A2A2A] bg-[#1A1A1A] text-[#D6D6D6]'
+                      ? 'border-transparent bg-primary text-[#0A0F1A]'
+                    : 'border-border bg-surface text-text'
               }`}
             >
               {number}
@@ -869,8 +881,8 @@ export default function BuilderProjectsPage() {
             onClick={() => changePage(page + 1)}
             className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm ${
               page === totalPages
-                ? 'cursor-not-allowed border-[#2A2A2A] bg-[#1A1A1A] text-[#666666]'
-                : 'border-[#2A2A2A] bg-[#1A1A1A] text-[#D6D6D6] hover:border-[#3A3A3A]'
+                ? 'cursor-not-allowed border-border bg-surface text-muted/60'
+                : 'border-border bg-surface text-text hover:border-primary/60'
             }`}
           >
             Next <ChevronRight className="h-4 w-4" />

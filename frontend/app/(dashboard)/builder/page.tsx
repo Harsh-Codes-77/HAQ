@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { useUser } from '@clerk/nextjs'
-import { AlertCircle, FolderKanban, Hourglass, IndianRupee, Lock, TriangleAlert } from 'lucide-react'
+import { FolderKanban, Hourglass, IndianRupee, Lock, TriangleAlert } from 'lucide-react'
 import { gsap } from '@/lib/gsap'
 import { useBuilderSummary } from '@/hooks/useBuilderSummary'
 import { useActionItems } from '@/hooks/useActionItems'
@@ -12,9 +12,9 @@ import { useRecentProjects } from '@/hooks/useRecentProjects'
 const formatINR = (value: number) => `₹${(value || 0).toLocaleString('en-IN')}`
 
 const statusStyles: Record<string, string> = {
-  open: 'text-[#3B82F6] bg-[rgba(59,130,246,0.12)] border border-[rgba(59,130,246,0.3)]',
-  funded: 'text-[#F5A623] bg-[rgba(245,166,35,0.12)] border border-[rgba(245,166,35,0.3)]',
-  in_progress: 'text-[#8B5CF6] bg-[rgba(139,92,246,0.12)] border border-[rgba(139,92,246,0.3)]',
+  open: 'text-muted bg-white/5 border border-border',
+  funded: 'text-[#3FB950] bg-[rgba(63,185,80,0.12)] border border-[rgba(63,185,80,0.35)]',
+  in_progress: 'text-[#9BA3AF] bg-white/5 border border-border',
   completed: 'text-[#22C55E] bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.3)]',
   disputed: 'text-[#EF4444] bg-[rgba(239,68,68,0.12)] border border-[rgba(239,68,68,0.3)]',
 }
@@ -94,15 +94,15 @@ export default function BuilderOverview() {
     <div className="page-content space-y-6">
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="font-syne text-3xl font-bold text-[#F0F0F0]">
+          <h2 className="font-syne text-3xl font-bold text-text">
             {greeting}, {user?.firstName || 'Builder'}! 👋
           </h2>
-          <p className="mt-1 text-sm text-[#888888]">Here&apos;s what needs your attention today.</p>
+          <p className="mt-1 text-sm text-muted">Here&apos;s what needs your attention today.</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {pendingMilestoneQuickCount > 0 ? (
-            <Link href="/builder" className="rounded-lg bg-[#F5A623] px-3 py-2 text-sm font-semibold text-black">
+            <Link href="/builder" className="btn-primary rounded-xl px-3 py-2 text-sm">
               Review {pendingMilestoneQuickCount} Pending Milestones
             </Link>
           ) : null}
@@ -119,52 +119,57 @@ export default function BuilderOverview() {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="py-2">
+        <p className="text-sm text-muted">Welcome back</p>
+        <h3 className="mt-1 max-w-xl text-2xl font-semibold text-text">Your workspace, streamlined for speed and clarity.</h3>
+        <p className="mt-2 max-w-xl text-sm text-muted">Track projects, milestones, escrow, and action items from one place.</p>
+      </section>
+
+      <section className="border-y border-border/70 py-6">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4 xl:gap-0">
         {loading
           ? Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="rounded-xl border border-[#2A2A2A] bg-[#1A1A1A] p-6">
-                <div className="h-3 w-24 animate-pulse rounded bg-[#2A2A2A]" />
-                <div className="mt-4 h-9 w-20 animate-pulse rounded bg-[#2A2A2A]" />
-                <div className="mt-4 h-3 w-36 animate-pulse rounded bg-[#2A2A2A]" />
+              <div key={i} className="px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
+                <div className="h-3 w-24 animate-pulse rounded bg-border" />
+                <div className="mt-4 h-9 w-20 animate-pulse rounded bg-border" />
+                <div className="mt-4 h-3 w-36 animate-pulse rounded bg-border" />
               </div>
             ))
           : (
             <>
-              <div className="stat-card rounded-xl border border-[#2A2A2A] border-l-[3px] border-l-[#F5A623] bg-[#1A1A1A] p-6 transition-colors hover:border-[rgba(245,166,35,0.4)]">
+              <div className="stat-card px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-[#888888]">Total Projects</p>
-                  <FolderKanban className="h-4 w-4 text-[#F5A623]" />
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Total Projects</p>
+                  <FolderKanban className="h-4 w-4 text-muted/80" />
                 </div>
-                <p className="mt-3 font-syne text-4xl font-bold text-[#F0F0F0]">{summary?.total_projects || 0}</p>
+                <p className="mt-3 font-syne text-4xl font-bold text-text">{summary?.total_projects || 0}</p>
                 <div className="mt-3 text-xs">
                   <span className="text-[#22C55E]">{summary?.active_count || 0} active</span>
-                  <span className="mx-2 text-[#555555]">|</span>
-                  <span className="text-[#888888]">+ {summary?.this_month_projects || 0} this month</span>
+                  <span className="mx-2 text-muted/60">|</span>
+                  <span className="text-muted">+ {summary?.this_month_projects || 0} this month</span>
                 </div>
               </div>
 
-              <div className="stat-card rounded-xl border border-[#2A2A2A] border-l-[3px] border-l-[#F5A623] bg-[#1A1A1A] p-6 transition-colors hover:border-[rgba(245,166,35,0.4)]">
+              <div className="stat-card px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-[#888888]">Active Escrow</p>
-                  <Lock className="h-4 w-4 text-[#F5A623]" />
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Active Escrow</p>
+                  <Lock className="h-4 w-4 text-muted/80" />
                 </div>
-                <p className="mt-3 font-syne text-4xl font-bold text-[#F0F0F0]">{formatINR(summary?.active_escrow || 0)}</p>
-                <div className="mt-3 text-xs text-[#888888]">
+                <p className="mt-3 font-syne text-4xl font-bold text-text">{formatINR(summary?.active_escrow || 0)}</p>
+                <div className="mt-3 text-xs text-muted">
                   across {summary?.projects_with_escrow || 0} projects
-                  <span className="mx-2 text-[#555555]">|</span>
-                  <span className="text-[#F5A623]">₹0 pending release</span>
+                  <span className="mx-2 text-muted/60">|</span>
+                  <span className="text-muted">₹0 pending release</span>
                 </div>
               </div>
 
-              <div className={`stat-card rounded-xl border border-[#2A2A2A] border-l-[3px] bg-[#1A1A1A] p-6 transition-colors hover:border-[rgba(245,166,35,0.4)] ${
-                (summary?.pending_milestones || 0) > 0 ? 'border-l-[#EF4444]' : 'border-l-[#F5A623]'
-              }`}>
+              <div className="stat-card px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-[#888888]">Pending Review</p>
-                  <Hourglass className="h-4 w-4 text-[#F5A623]" />
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Pending Review</p>
+                  <Hourglass className="h-4 w-4 text-muted/80" />
                 </div>
-                <p className="mt-3 font-syne text-4xl font-bold text-[#F0F0F0]">{summary?.pending_milestones || 0}</p>
-                <div className="mt-3 flex items-center gap-2 text-xs text-[#888888]">
+                <p className="mt-3 font-syne text-4xl font-bold text-text">{summary?.pending_milestones || 0}</p>
+                <div className="mt-3 flex items-center gap-2 text-xs text-muted">
                   <span>milestones awaiting review</span>
                   {(summary?.pending_milestones || 0) > 0 ? (
                     <span className="rounded-full border border-[rgba(239,68,68,0.35)] bg-[rgba(239,68,68,0.14)] px-2 py-0.5 text-[10px] font-semibold text-[#EF4444]">
@@ -174,31 +179,32 @@ export default function BuilderOverview() {
                 </div>
               </div>
 
-              <div className="stat-card rounded-xl border border-[#2A2A2A] border-l-[3px] border-l-[#22C55E] bg-[#1A1A1A] p-6 transition-colors hover:border-[rgba(245,166,35,0.4)]">
+              <div className="stat-card px-1 xl:px-6">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-[#888888]">Total Released</p>
-                  <IndianRupee className="h-4 w-4 text-[#22C55E]" />
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Total Released</p>
+                  <IndianRupee className="h-4 w-4 text-muted/80" />
                 </div>
-                <p className="mt-3 font-syne text-4xl font-bold text-[#F0F0F0]">{formatINR(summary?.total_released || 0)}</p>
+                <p className="mt-3 font-syne text-4xl font-bold text-text">{formatINR(summary?.total_released || 0)}</p>
                 <div className="mt-3 text-xs">
-                  <span className="text-[#888888]">paid to contractors</span>
-                  <span className="mx-2 text-[#555555]">|</span>
+                  <span className="text-muted">paid to contractors</span>
+                  <span className="mx-2 text-muted/60">|</span>
                   <span className="text-[#22C55E]">+{formatINR(summary?.this_month_released || 0)} this month</span>
                 </div>
               </div>
             </>
           )}
+        </div>
       </section>
 
       {actionItems.length > 0 ? (
-        <section className="action-panel rounded-xl border border-[rgba(245,166,35,0.4)] bg-[rgba(245,166,35,0.05)] p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#F5A623]">
+        <section className="action-panel border-y border-border/70 py-6">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-text">
             <TriangleAlert className="h-4 w-4" /> ACTION REQUIRED
           </div>
-          <div className="divide-y divide-[#2A2A2A]">
+          <div className="divide-y divide-border">
             {actionItems.map((item, index) => (
               <div key={`${item.type}-${index}`} className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
-                <p className="text-sm text-[#F0F0F0]">{item.message}</p>
+                <p className="text-sm text-text">{item.message}</p>
                 <Link
                   href={item.action_url}
                   className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
@@ -206,7 +212,7 @@ export default function BuilderOverview() {
                       ? 'border-[rgba(239,68,68,0.45)] text-[#EF4444]'
                       : item.type === 'fund_escrow'
                         ? 'border-[rgba(249,115,22,0.45)] text-[#F97316]'
-                        : 'border-[rgba(245,166,35,0.45)] text-[#F5A623]'
+                        : 'border-border text-muted'
                   }`}
                 >
                   Action →
@@ -217,30 +223,30 @@ export default function BuilderOverview() {
         </section>
       ) : null}
 
-      <section className="rounded-xl border border-[#2A2A2A] bg-[#1A1A1A]">
-        <div className="flex items-center justify-between border-b border-[#2A2A2A] px-5 py-4">
-          <h3 className="font-syne text-xl font-semibold text-[#F0F0F0]">Recent Projects</h3>
-          <Link href="/builder" className="text-sm font-semibold text-[#F5A623]">View All →</Link>
+      <section className="py-2">
+        <div className="flex items-center justify-between pb-3 border-b border-border/70">
+          <h3 className="text-xl font-semibold text-text">Recent Projects</h3>
+          <Link href="/builder" className="text-sm font-semibold text-muted">View All →</Link>
         </div>
 
         {loading ? (
-          <div className="space-y-3 p-5">
+          <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="h-12 animate-pulse rounded bg-[#2A2A2A]" />
+              <div key={idx} className="h-12 animate-pulse rounded bg-border" />
             ))}
           </div>
         ) : projects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
+          <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="text-4xl text-[#555555]">🏗️</div>
-            <p className="mt-3 font-syne text-lg text-[#F0F0F0]">No projects yet</p>
-            <p className="mt-1 text-sm text-[#888888]">Post your first project to get started.</p>
-            <Link href="/builder/projects/new" className="mt-4 rounded-lg bg-[#F5A623] px-4 py-2 text-sm font-semibold text-black">+ Post New Project</Link>
+            <p className="mt-3 font-syne text-lg text-text">No projects yet</p>
+            <p className="mt-1 text-sm text-muted">Post your first project to get started.</p>
+            <Link href="/builder/projects/new" className="btn-primary mt-4 px-4 py-2 text-sm">+ Post New Project</Link>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto mt-2">
             <table className="w-full min-w-[900px] text-left">
               <thead>
-                <tr className="bg-[#111111] text-[11px] uppercase tracking-[0.12em] text-[#888888]">
+                <tr className="text-[11px] uppercase tracking-[0.12em] text-muted border-b border-border/70">
                   <th className="px-5 py-4">Project Name</th>
                   <th className="px-5 py-4">Contractor</th>
                   <th className="px-5 py-4">Milestones</th>
@@ -254,23 +260,23 @@ export default function BuilderOverview() {
                   const progress = project.total_milestones > 0 ? Math.round((project.completed_milestones / project.total_milestones) * 100) : 0
 
                   return (
-                    <tr key={project.id} className="project-row border-t border-[#2A2A2A] bg-[#1A1A1A] transition-colors hover:bg-[#212121]">
-                      <td className="px-5 py-4 text-sm text-[#F0F0F0]">{project.title}</td>
-                      <td className="px-5 py-4 text-sm text-[#888888]">{project.contractor_name || 'Not assigned'}</td>
-                      <td className="px-5 py-4 text-sm text-[#F0F0F0]">
+                    <tr key={project.id} className="project-row border-b border-border/70 transition-colors hover:bg-card/40">
+                      <td className="px-5 py-4 text-sm text-text">{project.title}</td>
+                      <td className="px-5 py-4 text-sm text-muted">{project.contractor_name || 'Not assigned'}</td>
+                      <td className="px-5 py-4 text-sm text-text">
                         <div>{project.completed_milestones}/{project.total_milestones}</div>
-                        <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-[#2A2A2A]">
-                          <div className="h-full rounded-full bg-[#F5A623]" style={{ width: `${progress}%` }} />
+                        <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-border">
+                          <div className="h-full rounded-full bg-[#30363D]" style={{ width: `${progress}%` }} />
                         </div>
                       </td>
-                      <td className="px-5 py-4 text-sm text-[#F0F0F0]">{formatINR(project.escrow_amount || 0)}</td>
+                      <td className="px-5 py-4 text-sm text-text">{formatINR(project.escrow_amount || 0)}</td>
                       <td className="px-5 py-4">
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[project.status] || 'text-[#888888] border border-[#2A2A2A]'}`}>
                           {project.status.replaceAll('_', ' ')}
                         </span>
                       </td>
                       <td className="px-5 py-4">
-                        <Link href="/builder" className="rounded-md border border-[rgba(245,166,35,0.45)] px-2.5 py-1.5 text-xs font-semibold text-[#F5A623]">
+                        <Link href="/builder" className="rounded-md border border-[#84CC16]/40 px-2.5 py-1.5 text-xs font-semibold text-[#84CC16]">
                           Manage →
                         </Link>
                       </td>
@@ -283,11 +289,11 @@ export default function BuilderOverview() {
         )}
       </section>
 
-      <section className="rounded-xl border border-[#2A2A2A] bg-[#1A1A1A] p-5">
-        <h3 className="font-syne text-lg font-semibold text-[#F0F0F0]">Upcoming Milestone Deadlines</h3>
+      <section className="border-t border-border/70 pt-6">
+        <h3 className="text-lg font-semibold text-text">Upcoming Milestone Deadlines</h3>
 
         {deadlines.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[#888888]">🎉 No upcoming deadlines</p>
+          <p className="py-6 text-center text-sm text-muted">🎉 No upcoming deadlines</p>
         ) : (
           <div className="mt-3 space-y-2">
             {deadlines.slice(0, 5).map((deadline) => {
@@ -317,11 +323,11 @@ export default function BuilderOverview() {
               }
 
               return (
-                <div key={deadline.id} className="flex items-center justify-between gap-3 rounded-lg border border-[#2A2A2A] px-3 py-2">
+                <div key={deadline.id} className="flex items-center justify-between gap-3 border-b border-border/60 px-2 py-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dotClass}`} />
-                    <p className="truncate text-sm text-[#F0F0F0]">
-                      {deadline.title} — <span className="text-[#888888]">{deadline.project_name}</span>
+                    <p className="truncate text-sm text-text">
+                      {deadline.title} — <span className="text-muted">{deadline.project_name}</span>
                     </p>
                   </div>
                   <p className={`text-xs font-semibold ${statusClass}`}>{statusText}</p>

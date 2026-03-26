@@ -30,8 +30,19 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en" className={`${syne.variable} ${dmSans.variable}`}>
-        <body className="font-sans bg-bg text-text antialiased selection:bg-primary/30 selection:text-primary">
-          <Toaster position="top-center" toastOptions={{ style: { background: '#111110', color: '#fff', border: '1px solid rgba(255,255,255,0.1)' } }} />
+        <body className="organic-dot-grid font-sans bg-bg text-text antialiased selection:bg-primary/30 selection:text-primary">
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              style: {
+                background: 'var(--surface)',
+                color: 'var(--text)',
+                border: '1px solid var(--border)',
+                borderRadius: '14px',
+                boxShadow: 'var(--shadow-md)',
+              },
+            }}
+          />
           <Providers>
             {children}
           </Providers>
