@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { 
-  Home, FolderKanban, Users, CreditCard, ShieldAlert, Settings, LogOut,
+  Home, FolderKanban, Users, ShieldAlert, Settings, LogOut,
   Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X, PlusCircle,
   ChevronDown
@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useDashboardStore } from '@/lib/dashboardStore'
+import { useBuilderSummary } from '@/hooks/useBuilderSummary'
 
 type BadgeType = 'disputes' | 'kyc'
 
@@ -23,6 +24,12 @@ type NavLink = {
   badgeType?: BadgeType
 }
 
+const getMostSpecificActiveHref = (pathname: string, hrefs: string[]) => {
+  const matches = hrefs.filter((href) => pathname === href || pathname.startsWith(`${href}/`))
+  if (matches.length === 0) return null
+  return matches.sort((a, b) => b.length - a.length)[0]
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoaded } = useUser()
   const pathname = usePathname()
@@ -30,7 +37,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const badges = { disputes: 3, kyc: 8 }
-  const { unreadNotifications, openDisputes, myProjectsCount } = useDashboardStore()
+  const { unreadNotifications, openDisputes } = useDashboardStore()
+  const { data: builderSummary } = useBuilderSummary()
 
   const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || 'builder'
   
@@ -41,6 +49,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const builderPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/builder', icon: Home },
+    { name: 'My Projects', href: '/builder/projects', icon: ClipboardList },
     { name: 'Post New Project', href: '/builder/projects/new', icon: PlusCircle },
   ]
 
@@ -73,6 +82,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   ]
 
   const links = isAdmin ? adminLinks : isBuilder ? [...builderPrimaryLinks, ...builderFinancialLinks, ...builderSupportLinks] : contractorLinks
+  const builderPrimaryActiveHref = getMostSpecificActiveHref(pathname, builderPrimaryLinks.map((link) => link.href))
+  const builderFinancialActiveHref = getMostSpecificActiveHref(pathname, builderFinancialLinks.map((link) => link.href))
+  const builderSupportActiveHref = getMostSpecificActiveHref(pathname, builderSupportLinks.map((link) => link.href))
+  const generalActiveHref = getMostSpecificActiveHref(pathname, links.map((link) => link.href))
   const userMenuLabel = user?.firstName || (isAdmin ? 'Admin' : isBuilder ? 'Builder' : 'Contractor')
   const accountSettingsHref = isAdmin ? '/admin/settings' : isBuilder ? '/builder' : '/contractor/settings'
   const helpHref = isAdmin ? '/admin/overview' : isBuilder ? '/builder' : '/contractor'
@@ -81,6 +94,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pageMeta = useMemo(() => {
     const map: Record<string, { title: string; subtitle: string }> = {
       '/builder': { title: 'Overview', subtitle: 'Live metrics and project actions' },
+      '/builder/projects': { title: 'My Projects', subtitle: 'Manage and track all your construction projects' },
       '/builder/projects/new': { title: 'Post New Project', subtitle: 'Create project and define milestones' },
     }
 
@@ -131,8 +145,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
               {builderPrimaryLinks.map((link) => {
                 const Icon = link.icon
-                const isPathActive = pathname === link.href || pathname.startsWith(link.href + '/')
-                const badgeCount = link.href === '/builder/projects' ? myProjectsCount : 0
+                const isPathActive = builderPrimaryActiveHref === link.href
+                const badgeCount = link.href === '/builder/projects' ? Math.max(0, builderSummary?.total_projects || 0) : 0
 
                 return (
                   <Link
@@ -150,7 +164,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       {link.name}
                     </span>
                     {badgeCount > 0 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-primary/20 text-primary">{badgeCount}</span>
+                      <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#F5A623] px-1.5 text-[11px] font-bold text-black">
+                        {badgeCount}
+                      </span>
                     )}
                   </Link>
                 )
@@ -159,7 +175,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {builderFinancialLinks.length > 0 ? <p className="text-[10px] font-syne font-semibold text-muted mb-3 uppercase tracking-[0.2em] px-2">Financials</p> : null}
               {builderFinancialLinks.map((link) => {
                 const Icon = link.icon
-                const isPathActive = pathname === link.href || pathname.startsWith(link.href + '/')
+                const isPathActive = builderFinancialActiveHref === link.href
 
                 return (
                   <Link
@@ -183,7 +199,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {builderSupportLinks.length > 0 ? <p className="text-[10px] font-syne font-semibold text-muted mb-3 mt-5 uppercase tracking-[0.2em] px-2">Support</p> : null}
               {builderSupportLinks.map((link) => {
                 const Icon = link.icon
-                const isPathActive = pathname === link.href || pathname.startsWith(link.href + '/')
+                const isPathActive = builderSupportActiveHref === link.href
                 const badgeCount = link.href === '/builder/disputes' ? openDisputes : link.href === '/builder/notifications' ? unreadNotifications : 0
 
                 return (
@@ -217,7 +233,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
               {links.map((link) => {
                 const Icon = link.icon
-                const isPathActive = pathname === link.href || pathname.startsWith(link.href + '/')
+                const isPathActive = generalActiveHref === link.href
                 const isActive = isPathActive
 
                 const badgeCount = link.badgeType ? badges[link.badgeType] : 0
