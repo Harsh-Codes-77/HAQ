@@ -1,5 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
+import { clerkClient } from '@clerk/clerk-sdk-node'
 import { supabase } from '../services/supabase.js'
+import { getDbUserId } from '../services/supabase.service.js'
 
 type AuthedRequest = Request & { clerkId?: string }
 
@@ -17,15 +19,45 @@ const toNumber = (value: unknown, fallback = 0) => {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-const getUserByClerkId = async (clerkId: string) => {
+const getUserById = async (userId: string) => {
   const { data, error } = await supabase
     .from('users')
     .select('id, clerk_id, full_name, email, role')
-    .eq('clerk_id', clerkId)
+    .eq('id', userId)
     .single()
 
   if (error || !data) return null
   return data
+}
+
+const syncUserFromClerkIfMissing = async (clerkId: string) => {
+  try {
+    const clerkUser = await clerkClient.users.getUser(clerkId)
+    const email = clerkUser.emailAddresses?.[0]?.emailAddress || `${clerkId}@placeholder.local`
+    const fullName = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || 'User'
+    const metadataRole = (clerkUser.unsafeMetadata?.role as string) || (clerkUser.publicMetadata?.role as string) || 'builder'
+    const role = ['builder', 'contractor', 'admin'].includes(metadataRole) ? metadataRole : 'builder'
+
+    const { data, error } = await supabase
+      .from('users')
+      .upsert(
+        {
+          clerk_id: clerkId,
+          email,
+          full_name: fullName,
+          role,
+          is_active: true,
+        },
+        { onConflict: 'clerk_id' }
+      )
+      .select('id, clerk_id, full_name, email, role')
+      .single()
+
+    if (error || !data) return null
+    return data
+  } catch {
+    return null
+  }
 }
 
 const ensureBuilder = async (req: AuthedRequest, res: Response) => {
@@ -34,7 +66,13 @@ const ensureBuilder = async (req: AuthedRequest, res: Response) => {
     return null
   }
 
-  const user = await getUserByClerkId(req.clerkId)
+  const dbUserId = await getDbUserId(req.clerkId)
+  let user = dbUserId ? await getUserById(dbUserId) : null
+
+  if (!user) {
+    user = await syncUserFromClerkIfMissing(req.clerkId)
+  }
+
   if (!user) {
     res.status(404).json({ error: 'User not found' })
     return null
@@ -52,6 +90,7 @@ router.get('/projects/my', requireClerkId, async (req: AuthedRequest, res: Respo
   const builder = await ensureBuilder(req, res)
   if (!builder) return
 
+  const sort = String(req.query.sort || 'created_at')
   const status = String(req.query.status || 'all')
   const city = String(req.query.city || '').trim()
   const search = String(req.query.search || '').trim().toLowerCase()
@@ -83,7 +122,7 @@ router.get('/projects/my', requireClerkId, async (req: AuthedRequest, res: Respo
   const contractorIds = filtered.map((p) => p.contractor_id).filter(Boolean)
 
   const { data: milestones } = projectIds.length
-    ? await supabase.from('milestones').select('id, project_id, status').in('project_id', projectIds)
+    ? await supabase.from('milestones').select('id, project_id, title, status, deadline').in('project_id', projectIds)
     : { data: [] }
 
   const { data: contractors } = contractorIds.length
@@ -110,14 +149,98 @@ router.get('/projects/my', requireClerkId, async (req: AuthedRequest, res: Respo
       contractor: contractor
         ? { id: contractor.id, full_name: contractor.full_name, rating: toNumber(contractor.rating, 0) }
         : null,
+      contractor_name: contractor?.full_name || null,
+      contractor_rating: contractor ? toNumber(contractor.rating, 0) : null,
       milestones_total: stats.total,
       milestones_completed: stats.completed,
+      total_milestones: stats.total,
+      completed_milestones: stats.completed,
       milestones_text: `${stats.completed}/${stats.total}`,
       remaining_escrow: Math.max(0, toNumber(p.total_amount) - toNumber(p.escrow_amount)),
     }
   })
 
+  const upcomingDeadlines = (milestones || [])
+    .filter((m) => Boolean(m.deadline))
+    .map((m) => {
+      const dueDate = new Date(m.deadline)
+      const now = new Date()
+      const daysRemaining = Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+      const project = filtered.find((p) => p.id === m.project_id)
+
+      return {
+        id: m.id,
+        title: String(m.title || 'Milestone'),
+        project_name: String(project?.title || 'Project'),
+        days_remaining: Number.isFinite(daysRemaining) ? daysRemaining : 0,
+        completed: ['approved', 'paid'].includes(String(m.status)),
+      }
+    })
+    .sort((a, b) => a.days_remaining - b.days_remaining)
+    .slice(0, Math.max(5, limit))
+
+  if (sort === 'updated_at') {
+    const sorted = [...formatted].sort((a, b) => {
+      const aTime = new Date(a.updated_at || a.created_at || 0).getTime()
+      const bTime = new Date(b.updated_at || b.created_at || 0).getTime()
+      return bTime - aTime
+    })
+
+    return res.status(200).json({ projects: sorted.slice(0, limit), deadlines: upcomingDeadlines.slice(0, 5) })
+  }
+
   return res.status(200).json({ projects: formatted, total: count || formatted.length, page, limit })
+})
+
+router.get('/builder/action-items', requireClerkId, async (req: AuthedRequest, res: Response) => {
+  const builder = await ensureBuilder(req, res)
+  if (!builder) return
+
+  const { data: projects } = await supabase.from('projects').select('id, status, escrow_amount').eq('builder_id', builder.id)
+  const projectIds = (projects || []).map((p) => p.id)
+
+  const { data: milestones } = projectIds.length
+    ? await supabase.from('milestones').select('id, project_id, status').in('project_id', projectIds)
+    : { data: [] }
+
+  const { data: disputes } = projectIds.length
+    ? await supabase.from('disputes').select('id, status').in('project_id', projectIds)
+    : { data: [] }
+
+  const pendingMilestones = (milestones || []).filter((m) => String(m.status) === 'submitted').length
+  const openDisputes = (disputes || []).filter((d) => ['open', 'under_review', 'escalated'].includes(String(d.status))).length
+  const unfundedProjects = (projects || []).filter((p) => String(p.status) === 'open' || toNumber(p.escrow_amount) <= 0).length
+
+  const items: Array<{ type: 'milestone_review' | 'dispute' | 'fund_escrow'; message: string; action_url: string; urgency: 'high' | 'medium' }> = []
+
+  if (pendingMilestones > 0) {
+    items.push({
+      type: 'milestone_review',
+      message: `${pendingMilestones} milestone${pendingMilestones > 1 ? 's are' : ' is'} awaiting your review`,
+      action_url: '/builder',
+      urgency: 'high',
+    })
+  }
+
+  if (openDisputes > 0) {
+    items.push({
+      type: 'dispute',
+      message: `${openDisputes} dispute${openDisputes > 1 ? 's need' : ' needs'} your response`,
+      action_url: '/builder',
+      urgency: 'high',
+    })
+  }
+
+  if (unfundedProjects > 0) {
+    items.push({
+      type: 'fund_escrow',
+      message: `${unfundedProjects} project${unfundedProjects > 1 ? 's require' : ' requires'} escrow funding`,
+      action_url: '/builder',
+      urgency: 'medium',
+    })
+  }
+
+  return res.status(200).json({ items })
 })
 
 router.post('/projects', requireClerkId, async (req: AuthedRequest, res: Response) => {
@@ -623,19 +746,50 @@ router.get('/analytics/builder/summary', requireClerkId, async (req: AuthedReque
     ? await supabase.from('milestones').select('id, status').in('project_id', projectIds)
     : { data: [] }
 
+  const { data: transactions } = projectIds.length
+    ? await supabase.from('transactions').select('type, amount, net_amount, created_at').in('project_id', projectIds)
+    : { data: [] }
+
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const currentMonth = now.getMonth()
+
   const totalProjects = (projects || []).length
-  const activeProjects = (projects || []).filter((p) => ['funded', 'in_progress'].includes(String(p.status))).length
-  const pendingReview = (milestones || []).filter((m) => m.status === 'submitted').length
+  const activeCount = (projects || []).filter((p) => ['open', 'funded', 'in_progress'].includes(String(p.status))).length
+  const thisMonthProjects = (projects || []).filter((p) => {
+    const created = new Date(p.created_at)
+    return created.getFullYear() === currentYear && created.getMonth() === currentMonth
+  }).length
+  const projectsWithEscrow = (projects || []).filter((p) => toNumber(p.escrow_amount) > 0).length
+  const unfundedProjects = (projects || []).filter((p) => String(p.status) === 'open' || toNumber(p.escrow_amount) <= 0).length
+
+  const pendingMilestones = (milestones || []).filter((m) => String(m.status) === 'submitted').length
   const openDisputes = (disputes || []).filter((d) => ['open', 'under_review', 'escalated'].includes(String(d.status))).length
 
-  const totalEscrow = (projects || []).reduce((sum, p) => sum + toNumber(p.escrow_amount), 0)
+  const activeEscrow = (projects || [])
+    .filter((p) => ['open', 'funded', 'in_progress'].includes(String(p.status)))
+    .reduce((sum, p) => sum + toNumber(p.escrow_amount), 0)
+
+  const releaseTransactions = (transactions || []).filter((t) => String(t.type) === 'milestone_release')
+  const totalReleased = releaseTransactions.reduce((sum, t) => sum + toNumber(t.net_amount || t.amount), 0)
+  const thisMonthReleased = releaseTransactions
+    .filter((t) => {
+      const created = new Date(t.created_at)
+      return created.getFullYear() === currentYear && created.getMonth() === currentMonth
+    })
+    .reduce((sum, t) => sum + toNumber(t.net_amount || t.amount), 0)
 
   return res.status(200).json({
     total_projects: totalProjects,
-    active_projects: activeProjects,
-    pending_review: pendingReview,
+    active_count: activeCount,
+    this_month_projects: thisMonthProjects,
+    active_escrow: activeEscrow,
+    projects_with_escrow: projectsWithEscrow,
+    pending_milestones: pendingMilestones,
+    total_released: totalReleased,
+    this_month_released: thisMonthReleased,
     open_disputes: openDisputes,
-    total_escrow_locked: totalEscrow,
+    unfunded_projects: unfundedProjects,
   })
 })
 

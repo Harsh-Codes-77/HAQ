@@ -8,7 +8,7 @@ import {
   Home, FolderKanban, Users, CreditCard, ShieldAlert, Settings, LogOut,
   Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X, PlusCircle,
-  Search, FileText, Star, HelpCircle, ChevronDown
+  ChevronDown
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
@@ -41,24 +41,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const builderPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/builder', icon: Home },
-    { name: 'My Projects', href: '/builder/projects', icon: FolderKanban },
-    { name: 'Browse Contractors', href: '/builder/contractors', icon: Search },
-    { name: 'My Contractors', href: '/builder/my-contractors', icon: Users },
+    { name: 'Post New Project', href: '/builder/projects/new', icon: PlusCircle },
   ]
 
-  const builderFinancialLinks: NavLink[] = [
-    { name: 'Payments & Escrow', href: '/builder/payments', icon: CreditCard },
-    { name: 'Analytics', href: '/builder/analytics', icon: LineChart },
-    { name: 'Invoices & TDS', href: '/builder/invoices', icon: FileText },
-  ]
+  const builderFinancialLinks: NavLink[] = []
 
-  const builderSupportLinks: NavLink[] = [
-    { name: 'Disputes', href: '/builder/disputes', icon: ShieldAlert },
-    { name: 'Notifications', href: '/builder/notifications', icon: Bell },
-    { name: 'Reviews Given', href: '/builder/reviews', icon: Star },
-    { name: 'Settings', href: '/builder/settings', icon: Settings },
-    { name: 'Help & Support', href: '/builder/help', icon: HelpCircle },
-  ]
+  const builderSupportLinks: NavLink[] = []
 
   const contractorLinks: NavLink[] = [
     { name: 'Overview', href: '/contractor', icon: Home },
@@ -85,22 +73,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   ]
 
   const links = isAdmin ? adminLinks : isBuilder ? [...builderPrimaryLinks, ...builderFinancialLinks, ...builderSupportLinks] : contractorLinks
+  const userMenuLabel = user?.firstName || (isAdmin ? 'Admin' : isBuilder ? 'Builder' : 'Contractor')
+  const accountSettingsHref = isAdmin ? '/admin/settings' : isBuilder ? '/builder' : '/contractor/settings'
+  const helpHref = isAdmin ? '/admin/overview' : isBuilder ? '/builder' : '/contractor'
+  const notificationsHref = isAdmin ? '/admin/notifications' : '/builder'
 
   const pageMeta = useMemo(() => {
     const map: Record<string, { title: string; subtitle: string }> = {
       '/builder': { title: 'Overview', subtitle: 'Live metrics and project actions' },
-      '/builder/projects': { title: 'My Projects', subtitle: 'Manage milestones, escrow, and delivery' },
       '/builder/projects/new': { title: 'Post New Project', subtitle: 'Create project and define milestones' },
-      '/builder/contractors': { title: 'Browse Contractors', subtitle: 'Find and invite verified contractors' },
-      '/builder/my-contractors': { title: 'My Contractors', subtitle: 'Contractors you have worked with' },
-      '/builder/payments': { title: 'Payments & Escrow', subtitle: 'Track funds, releases, and balances' },
-      '/builder/analytics': { title: 'Analytics', subtitle: 'Spending and project performance insights' },
-      '/builder/invoices': { title: 'Invoices & TDS', subtitle: 'Download invoices and tax records' },
-      '/builder/disputes': { title: 'Disputes', subtitle: 'Resolve project conflicts and track progress' },
-      '/builder/notifications': { title: 'Notifications', subtitle: 'Milestones, disputes, and system alerts' },
-      '/builder/reviews': { title: 'Reviews Given', subtitle: 'Your contractor feedback history' },
-      '/builder/settings': { title: 'Settings', subtitle: 'Manage profile, security, and billing preferences' },
-      '/builder/help': { title: 'Help & Support', subtitle: 'Guides, FAQs, and contact support' },
     }
 
     for (const key of Object.keys(map)) {
@@ -175,16 +156,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 )
               })}
 
-              <Link
-                href="/builder/projects/new"
-                onClick={() => setIsMobileSidebarOpen(false)}
-                className="mt-2 mb-5 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-primary text-bg hover:bg-primary-dark transition-colors"
-              >
-                <PlusCircle className="w-4 h-4" />
-                Post New Project
-              </Link>
-
-              <p className="text-[10px] font-syne font-semibold text-muted mb-3 uppercase tracking-[0.2em] px-2">Financials</p>
+              {builderFinancialLinks.length > 0 ? <p className="text-[10px] font-syne font-semibold text-muted mb-3 uppercase tracking-[0.2em] px-2">Financials</p> : null}
               {builderFinancialLinks.map((link) => {
                 const Icon = link.icon
                 const isPathActive = pathname === link.href || pathname.startsWith(link.href + '/')
@@ -208,7 +180,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 )
               })}
 
-              <p className="text-[10px] font-syne font-semibold text-muted mb-3 mt-5 uppercase tracking-[0.2em] px-2">Support</p>
+              {builderSupportLinks.length > 0 ? <p className="text-[10px] font-syne font-semibold text-muted mb-3 mt-5 uppercase tracking-[0.2em] px-2">Support</p> : null}
               {builderSupportLinks.map((link) => {
                 const Icon = link.icon
                 const isPathActive = pathname === link.href || pathname.startsWith(link.href + '/')
@@ -336,7 +308,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3">
-                <button
+                <Link
+                  href={notificationsHref}
                   className="relative w-10 h-10 rounded-xl border border-border/60 bg-surface hover:bg-card transition-colors flex items-center justify-center"
                   aria-label="Open notifications"
                 >
@@ -346,7 +319,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       {unreadNotifications}
                     </span>
                   )}
-                </button>
+                </Link>
 
                 <div className="relative">
                   <button
@@ -354,14 +327,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     className="h-10 px-3 rounded-xl border border-border/60 bg-surface hover:bg-card transition-colors flex items-center gap-2"
                     aria-label="Open user menu"
                   >
-                    <span className="text-sm font-medium truncate max-w-[120px]">{user?.firstName || 'Builder'}</span>
+                    <span className="text-sm font-medium truncate max-w-[120px]">{userMenuLabel}</span>
                     <ChevronDown className="w-4 h-4 text-muted" />
                   </button>
 
                   {isUserMenuOpen && (
                     <div className="absolute right-0 mt-2 w-52 rounded-xl border border-border/60 bg-surface shadow-xl overflow-hidden">
-                      <Link href={isBuilder ? '/builder/settings' : '/contractor/settings'} className="block px-4 py-2.5 text-sm hover:bg-card">Account Settings</Link>
-                      <Link href={isBuilder ? '/builder/help' : '/contractor'} className="block px-4 py-2.5 text-sm hover:bg-card">Help</Link>
+                      <Link href={accountSettingsHref} className="block px-4 py-2.5 text-sm hover:bg-card">Account Settings</Link>
+                      <Link href={helpHref} className="block px-4 py-2.5 text-sm hover:bg-card">Help</Link>
                       <Link href="/" className="block px-4 py-2.5 text-sm hover:bg-card">Back to Landing</Link>
                       <div className="border-t border-border/50" />
                       <SignOutButton>
