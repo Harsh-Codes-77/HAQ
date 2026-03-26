@@ -3,14 +3,29 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { gsap, useGSAP } from '@/lib/gsap'
-import { Scale, Menu, X } from 'lucide-react'
+import { Scale, Menu, X, Sun, Moon } from 'lucide-react'
 import { useUser } from '@clerk/nextjs'
 
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'dark'
+    const storedTheme = localStorage.getItem('haq-theme')
+    if (storedTheme === 'dark' || storedTheme === 'light') return storedTheme
+    return document.documentElement.classList.contains('light') ? 'light' : 'dark'
+  })
   const navRef = useRef<HTMLElement>(null)
   const itemsRef = useRef<HTMLDivElement>(null)
   const { isSignedIn } = useUser()
+
+  const toggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    const root = document.documentElement
+    root.classList.toggle('light', nextTheme === 'light')
+    root.style.colorScheme = nextTheme
+    localStorage.setItem('haq-theme', nextTheme)
+    setTheme(nextTheme)
+  }
 
   useGSAP(() => {
     // Entrance animation
@@ -71,6 +86,15 @@ export default function Navbar() {
 
           {/* CTAs */}
           <div className="hidden md:flex items-center gap-4 ml-auto">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="h-10 w-10 rounded-xl border border-border bg-surface hover:bg-card text-muted hover:text-text flex items-center justify-center"
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
             {!isSignedIn ? (
               <>
                 <Link 
@@ -113,6 +137,14 @@ export default function Navbar() {
       <div 
         className={`md:hidden fixed inset-0 top-[80px] bg-bg/95 backdrop-blur-xl z-40 flex flex-col items-center justify-start pt-12 gap-8 transition-all duration-300 ease-in-out border-t border-border/30 h-[calc(100vh-80px)] overflow-y-auto ${isMobileMenuOpen ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible -translate-y-4'}`}
       >
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="rounded-xl border border-border bg-surface hover:bg-card text-muted hover:text-text px-4 py-2 text-sm font-medium"
+        >
+          {theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
+        </button>
+
         <div className="flex flex-col items-center gap-4 text-lg font-medium text-text w-full px-6">
           <Link href="#how-it-works" onClick={() => setIsMobileMenuOpen(false)} className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">How It Works</Link>
           <Link href="#for-builders" onClick={() => setIsMobileMenuOpen(false)} className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">For Builders</Link>

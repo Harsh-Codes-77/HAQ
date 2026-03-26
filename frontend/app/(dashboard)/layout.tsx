@@ -8,7 +8,7 @@ import {
   Home, FolderKanban, Users, ShieldAlert, Settings, LogOut,
   Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X, PlusCircle,
-  ChevronDown
+  ChevronDown, Search, Sun, Moon
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
@@ -36,6 +36,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light'
+    const storedTheme = localStorage.getItem('haq-theme')
+    if (storedTheme === 'dark' || storedTheme === 'light') return storedTheme
+    return 'dark'
+  })
   const badges = { disputes: 3, kyc: 8 }
   const { unreadNotifications, openDisputes } = useDashboardStore()
   const { data: builderSummary } = useBuilderSummary()
@@ -115,6 +121,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return crumbs
   }, [pathname])
 
+  const toggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    const root = document.documentElement
+    root.classList.toggle('light', nextTheme === 'light')
+    root.style.colorScheme = nextTheme
+    localStorage.setItem('haq-theme', nextTheme)
+    setTheme(nextTheme)
+  }
+
   if (!isLoaded) {
     return <div className="min-h-screen bg-bg flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" /></div>
   }
@@ -123,25 +138,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen bg-bg text-text flex">
       {/* Mobile Sidebar Overlay */}
       <div 
-        className={`md:hidden fixed inset-0 bg-bg/80 backdrop-blur-sm z-30 transition-opacity duration-300 ${
+        className={`md:hidden fixed inset-0 bg-black/40 backdrop-blur-sm z-30 transition-opacity duration-200 ${
           isMobileSidebarOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
         }`}
         onClick={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* Sidebar */}
-      <aside className={`w-64 border-r border-border/50 bg-surface flex flex-col fixed inset-y-0 left-0 z-40 transform transition-transform duration-300 md:translate-x-0 ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="h-20 flex items-center px-6 border-b border-border/50">
+      <aside className={`w-72 md:w-[18.5rem] bg-surface flex flex-col fixed inset-y-0 left-0 z-40 transform transition-transform duration-200 md:translate-x-0 border-r border-border ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="h-16 flex items-center px-5 border-b border-border bg-surface">
           <Link href="/" className="flex items-center gap-2 group">
-            <Scale className="w-6 h-6 text-primary group-hover:scale-110 transition-transform" />
-            <span className="font-syne font-bold text-xl text-primary tracking-tight">HAQ</span>
+            <Scale className="w-5 h-5 text-muted" />
+            <span className="font-semibold text-lg text-text tracking-tight">HAQ</span>
           </Link>
         </div>
 
         <div className="flex-1 overflow-y-auto py-6 px-4 space-y-1 relative">
           {isBuilder ? (
             <>
-              <p className="text-[10px] font-syne font-semibold text-muted mb-3 uppercase tracking-[0.2em] px-2">Builder Menu</p>
+              <p className="text-[10px] font-semibold text-muted mb-3 uppercase tracking-[0.14em] px-2">Builder Menu</p>
 
               {builderPrimaryLinks.map((link) => {
                 const Icon = link.icon
@@ -153,10 +168,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     key={link.name}
                     href={link.href}
                     onClick={() => setIsMobileSidebarOpen(false)}
-                    className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all border ${
+                    className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 border ${
                       isPathActive
-                        ? 'text-primary border-primary/40 bg-primary/10 shadow-[inset_2px_0_0_0_#F5A623]'
-                        : 'text-muted border-transparent hover:text-text hover:bg-card'
+                        ? 'text-text border-border bg-card'
+                        : 'text-muted border-transparent hover:text-text hover:bg-card/60'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -164,7 +179,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       {link.name}
                     </span>
                     {badgeCount > 0 && (
-                      <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#F5A623] px-1.5 text-[11px] font-bold text-black">
+                      <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-[#0A0F1A]">
                         {badgeCount}
                       </span>
                     )}
@@ -184,8 +199,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     onClick={() => setIsMobileSidebarOpen(false)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
                       isPathActive
-                        ? 'text-primary border-primary/30 bg-primary/10'
-                        : 'text-muted border-transparent hover:text-text hover:bg-card'
+                        ? 'text-text border-border bg-card'
+                        : 'text-muted border-transparent hover:text-text hover:bg-card/60'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -209,8 +224,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     onClick={() => setIsMobileSidebarOpen(false)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
                       isPathActive
-                        ? 'text-primary border-primary/30 bg-primary/10'
-                        : 'text-muted border-transparent hover:text-text hover:bg-card'
+                        ? 'text-text border-border bg-card'
+                        : 'text-muted border-transparent hover:text-text hover:bg-card/60'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -218,7 +233,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       {link.name}
                     </span>
                     {badgeCount > 0 && (
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${link.href === '/builder/disputes' ? 'bg-red/20 text-red' : 'bg-primary/20 text-primary'}`}>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${link.href === '/builder/disputes' ? 'bg-red/15 text-red' : 'bg-card text-muted'}`}>
                         {badgeCount}
                       </span>
                     )}
@@ -228,7 +243,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </>
           ) : (
             <>
-              <div className="text-xs font-syne font-semibold text-muted mb-4 uppercase tracking-wider px-2">
+              <div className="text-xs font-semibold text-muted mb-4 uppercase tracking-[0.14em] px-2">
                 {isAdmin ? 'Admin Menu' : 'Contractor Menu'}
               </div>
               {links.map((link) => {
@@ -245,8 +260,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     onClick={() => setIsMobileSidebarOpen(false)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-primary/10 text-primary border border-primary/20'
-                        : 'text-muted hover:text-text hover:bg-card border border-transparent'
+                        ? 'bg-card text-text border border-border'
+                        : 'text-muted hover:text-text hover:bg-card/60 border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -255,7 +270,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </div>
                     {badgeCount > 0 && (
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                        link.badgeType === 'disputes' ? 'bg-red/20 text-red' : 'bg-primary/20 text-primary'
+                        link.badgeType === 'disputes' ? 'bg-red/15 text-red' : 'bg-card text-muted'
                       }`}>
                         {badgeCount}
                       </span>
@@ -267,9 +282,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           )}
         </div>
 
-        <div className="p-4 border-t border-border/50">
+        <div className="p-4 border-t border-border bg-surface">
           <div className="mb-4 px-2 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-card border border-border overflow-hidden">
+            <div className="w-10 h-10 rounded-full bg-card border border-border overflow-hidden shadow-sm">
               {user?.imageUrl ? (
                 <Image src={user.imageUrl} alt="Profile" width={40} height={40} className="w-full h-full object-cover" />
               ) : null}
@@ -289,12 +304,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 md:pl-64 w-full flex flex-col min-h-screen">
+      <main className="flex-1 md:pl-[18.5rem] w-full flex flex-col min-h-screen">
         {/* Top Header Mobile (Hidden on Desktop) */}
-        <div className="md:hidden sticky top-0 bg-surface/80 backdrop-blur-md border-b border-border/50 h-16 flex items-center justify-between px-4 z-20">
+        <div className="md:hidden sticky top-0 bg-surface/95 backdrop-blur-md border-b border-border h-16 flex items-center justify-between px-4 z-20">
           <div className="flex items-center gap-2">
-            <Scale className="w-6 h-6 text-primary" />
-            <span className="font-syne font-bold text-lg text-primary tracking-tight">HAQ</span>
+            <Scale className="w-5 h-5 text-muted" />
+            <span className="font-semibold text-lg text-text tracking-tight">HAQ</span>
           </div>
           <button 
             onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
@@ -305,28 +320,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </button>
         </div>
         
-        <div className="max-w-7xl mx-auto p-4 md:p-8 relative flex-1 w-full flex flex-col">
-          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[100px] pointer-events-none -z-10" />
+        <div className="max-w-7xl mx-auto p-4 md:p-8 relative flex-1 w-full flex flex-col fade-up">
 
-          <header className="sticky top-0 z-20 bg-bg/80 backdrop-blur-md border-b border-border/50 mb-6 -mx-4 md:-mx-8 px-4 md:px-8 py-4">
-            <div className="flex items-start justify-between gap-4">
+          <header className="sticky top-0 z-20 bg-bg/92 backdrop-blur-md border-b border-border mb-6 -mx-4 md:-mx-8 px-4 md:px-8 py-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
-                <h1 className="font-syne font-bold text-2xl md:text-3xl text-text truncate">{pageMeta.title}</h1>
+                <h1 className="font-semibold text-2xl md:text-3xl text-text truncate">{pageMeta.title}</h1>
                 <p className="text-muted text-sm mt-1">{pageMeta.subtitle}</p>
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted overflow-x-auto whitespace-nowrap">
                   {breadcrumb.map((crumb, index) => (
                     <span key={crumb.href} className="inline-flex items-center gap-2">
                       {index > 0 && <span>/</span>}
-                      <Link href={crumb.href} className="hover:text-primary transition-colors">{crumb.title}</Link>
+                      <Link href={crumb.href} className="hover:text-text transition-colors">{crumb.title}</Link>
                     </span>
                   ))}
                 </div>
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3">
+                <div className="hidden md:flex items-center gap-2 h-10 min-w-[240px] rounded-xl border border-border bg-surface px-3">
+                  <Search className="h-4 w-4 text-muted" />
+                  <input
+                    type="text"
+                    placeholder="Search anything..."
+                    className="w-full bg-transparent text-sm text-text placeholder:text-muted outline-none"
+                  />
+                </div>
                 <Link
                   href={notificationsHref}
-                  className="relative w-10 h-10 rounded-xl border border-border/60 bg-surface hover:bg-card transition-colors flex items-center justify-center"
+                  className="relative w-10 h-10 rounded-xl border border-border bg-surface hover:bg-card transition-colors flex items-center justify-center"
                   aria-label="Open notifications"
                 >
                   <Bell className="w-4 h-4" />
@@ -337,10 +359,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   )}
                 </Link>
 
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="h-10 w-10 rounded-xl border border-border bg-surface hover:bg-card transition-colors flex items-center justify-center"
+                  aria-label="Toggle theme"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4 text-muted" /> : <Moon className="w-4 h-4 text-muted" />}
+                </button>
+
                 <div className="relative">
                   <button
                     onClick={() => setIsUserMenuOpen((v) => !v)}
-                    className="h-10 px-3 rounded-xl border border-border/60 bg-surface hover:bg-card transition-colors flex items-center gap-2"
+                    className="h-10 px-3 rounded-xl border border-border bg-surface hover:bg-card transition-colors flex items-center gap-2"
                     aria-label="Open user menu"
                   >
                     <span className="text-sm font-medium truncate max-w-[120px]">{userMenuLabel}</span>
@@ -348,7 +379,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </button>
 
                   {isUserMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-52 rounded-xl border border-border/60 bg-surface shadow-xl overflow-hidden">
+                    <div className="absolute right-0 mt-2 w-52 rounded-xl border border-border bg-surface overflow-hidden fade-up">
                       <Link href={accountSettingsHref} className="block px-4 py-2.5 text-sm hover:bg-card">Account Settings</Link>
                       <Link href={helpHref} className="block px-4 py-2.5 text-sm hover:bg-card">Help</Link>
                       <Link href="/" className="block px-4 py-2.5 text-sm hover:bg-card">Back to Landing</Link>
