@@ -55,6 +55,7 @@ const resolveApiBase = () => {
 
 const API_BASE = resolveApiBase()
 const authHeaders = (clerkId?: string | null) => (clerkId ? { Authorization: `Bearer ${clerkId}` } : {})
+const PROJECTS_REFRESH_KEY = 'haq_builder_projects_force_refresh'
 
 const statusOptions = [
   { label: 'All Status', value: 'all' },
@@ -201,6 +202,7 @@ export default function BuilderProjectsPage() {
       setProjects(res.data.projects || [])
       setTotalPages(res.data.total_pages || 0)
     } catch (err: unknown) {
+      console.error('useProjects error:', axios.isAxiosError(err) ? err.response?.data || err.message : err)
       const message = axios.isAxiosError(err)
         ? err.response?.data?.error || err.message
         : err instanceof Error
@@ -215,6 +217,19 @@ export default function BuilderProjectsPage() {
   }, [debouncedSearch, isLoaded, page, sort, status, type, user?.id])
 
   useEffect(() => {
+    fetchProjects()
+  }, [fetchProjects])
+
+  useEffect(() => {
+    console.log('Projects state:', { projects, loading, error, total: totalPages })
+  }, [projects, loading, error, totalPages])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const shouldForceRefresh = sessionStorage.getItem(PROJECTS_REFRESH_KEY) === '1'
+    if (!shouldForceRefresh) return
+
+    sessionStorage.removeItem(PROJECTS_REFRESH_KEY)
     fetchProjects()
   }, [fetchProjects])
 
@@ -321,7 +336,7 @@ export default function BuilderProjectsPage() {
     setSort('newest')
     setPage(1)
   }
-  const hasAnyProjects = (summary?.total_projects || 0) > 0
+  const hasAnyProjects = (summary?.total_projects || 0) > 0 || projects.length > 0
 
   const renderStatusPill = (projectStatus: ProjectStatus) => (
     <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${statusStyles[projectStatus]}`}>
@@ -533,8 +548,11 @@ export default function BuilderProjectsPage() {
       </section>
 
       {error ? (
-        <section className="rounded-xl border border-[rgba(239,68,68,0.35)] bg-[rgba(239,68,68,0.08)] p-4 text-sm text-[#EF4444]">
-          {error}
+        <section className="mb-4 rounded-xl border p-4 text-sm" style={{ background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.3)', color: '#EF4444' }}>
+          ⚠️ {error} —{' '}
+          <button type="button" onClick={() => fetchProjects()} className="font-semibold underline">
+            Retry
+          </button>
         </section>
       ) : null}
 

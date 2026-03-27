@@ -170,3 +170,75 @@ INSERT INTO platform_settings (key, value, description, updated_by, updated_at) 
   ('dispute_sla_hours', '72', 'Hours before dispute auto-escalates', NULL, now()),
   ('max_escrow_per_project', '50000000', 'Max escrow in paise', NULL, now()),
   ('min_project_value', '100000', 'Min project value in paise', NULL, now());
+
+-- ---------------------------------------------------------------------------
+-- Incremental migration for New Project 4-step flow
+-- Run in Supabase SQL Editor (safe with IF NOT EXISTS)
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS requirements JSONB DEFAULT '{}';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS visibility TEXT DEFAULT 'public'
+  CHECK (visibility IN ('public', 'private'));
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS note_to_contractors TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS special_requirements TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS site_address TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS pincode TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS state TEXT;
+
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS sequence_order INTEGER DEFAULT 1;
+
+CREATE INDEX IF NOT EXISTS idx_projects_builder_status
+  ON projects(builder_id, status);
+
+ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'projects'
+      AND policyname = 'builders_own_projects'
+  ) THEN
+    CREATE POLICY "builders_own_projects" ON projects
+      FOR ALL USING (
+        builder_id = (
+          SELECT id FROM users WHERE clerk_id = auth.jwt()->>'sub'
+        )
+      );
+  END IF;
+END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Incremental migration for Project Detail milestone
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS proof_url TEXT;
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS proof_description TEXT;
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ;
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+ALTER TABLE milestones ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS builder_notes TEXT;
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+  milestone_id UUID REFERENCES milestones(id),
+  from_user_id UUID REFERENCES users(id),
+  to_user_id UUID REFERENCES users(id),
+  amount DECIMAL(15,2) NOT NULL,
+  platform_fee DECIMAL(15,2) DEFAULT 0,
+  net_amount DECIMAL(15,2) NOT NULL,
+  tds_amount DECIMAL(15,2) DEFAULT 0,
+  type TEXT NOT NULL CHECK (type IN ('escrow_deposit','milestone_release','refund','platform_fee')),
+  status TEXT DEFAULT 'pending' CHECK (status IN ('pending','processing','completed','failed')),
+  razorpay_id TEXT,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_project_id ON transactions(project_id);
