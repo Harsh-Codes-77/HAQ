@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { Scale, Menu, X, Sun, Moon } from 'lucide-react'
@@ -8,15 +8,20 @@ import { useUser } from '@clerk/nextjs'
 
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    if (typeof window === 'undefined') return 'dark'
-    const storedTheme = localStorage.getItem('haq-theme')
-    if (storedTheme === 'dark' || storedTheme === 'light') return storedTheme
-    return document.documentElement.classList.contains('light') ? 'light' : 'dark'
-  })
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark')
   const navRef = useRef<HTMLElement>(null)
   const itemsRef = useRef<HTMLDivElement>(null)
   const { isSignedIn } = useUser()
+
+  useEffect(() => {
+    const storedTheme = localStorage.getItem('haq-theme')
+    if (storedTheme === 'dark' || storedTheme === 'light') {
+      setTheme(storedTheme)
+      return
+    }
+
+    setTheme(document.documentElement.classList.contains('light') ? 'light' : 'dark')
+  }, [])
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark'

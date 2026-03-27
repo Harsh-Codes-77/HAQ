@@ -1,17 +1,17 @@
 import type { Metadata } from 'next'
-import { Syne, DM_Sans } from 'next/font/google'
+import { Manrope } from 'next/font/google'
 import './globals.css'
 import { ClerkProvider } from '@clerk/nextjs'
 import { Toaster } from 'react-hot-toast'
 import { Providers } from './providers'
 
-const syne = Syne({ 
+const syne = Manrope({ 
   subsets: ['latin'],
   variable: '--font-syne',
   display: 'swap',
 })
 
-const dmSans = DM_Sans({ 
+const dmSans = Manrope({ 
   subsets: ['latin'],
   variable: '--font-dm-sans',
   display: 'swap',
@@ -30,7 +30,7 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en" className={`${syne.variable} ${dmSans.variable}`}>
-        <body className="organic-dot-grid font-sans bg-bg text-text antialiased selection:bg-primary/30 selection:text-primary">
+        <body className="font-sans bg-bg text-text antialiased selection:bg-primary/30 selection:text-primary">
           <Toaster
             position="top-center"
             toastOptions={{

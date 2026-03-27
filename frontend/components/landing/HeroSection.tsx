@@ -1,12 +1,24 @@
 'use client'
 
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useState } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
+import { defaultLandingStats, fetchLandingStats } from '@/lib/landingStats'
 
 export default function HeroSection() {
   const sectionRef = useRef<HTMLDivElement>(null)
+  const [disputesResolved, setDisputesResolved] = useState(defaultLandingStats.disputes_resolved)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetchLandingStats(controller.signal).then((data) => {
+      setDisputesResolved(data.disputes_resolved)
+    })
+
+    return () => controller.abort()
+  }, [])
   
   useGSAP(() => {
     // Word-by-word animation
@@ -144,7 +156,7 @@ export default function HeroSection() {
           <div className="flex flex-wrap items-center gap-x-8 gap-y-4 pt-8 border-t border-border/50 w-full">
             <div className="hero-stat flex flex-col">
               <span className="text-2xl font-bold text-text flex items-center">
-                <span>₹</span><span className="stat-counter" data-target="0">0</span>
+                <span>{disputesResolved.toLocaleString('en-IN')}</span>
               </span>
               <span className="text-sm text-muted">Disputes Resolved</span>
             </div>

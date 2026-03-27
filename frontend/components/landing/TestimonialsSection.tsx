@@ -17,31 +17,22 @@ export default function TestimonialsSection() {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useGSAP(() => {
-    // Row 1 scroll left
-    gsap.to('.marquee-row-1', {
+    gsap.to('.marquee-row', {
       xPercent: -50,
-      duration: 35,
+      duration: 42,
       ease: 'none',
-      repeat: -1
-    })
-    
-    // Row 2 scroll right (start offset)
-    gsap.to('.marquee-row-2', {
-      xPercent: 50,
-      duration: 40,
-      ease: 'none',
-      repeat: -1
+      repeat: -1,
     })
   }, { scope: containerRef })
 
   const TestimonialCard = ({ item }: { item: typeof testimonials[0] }) => (
-    <div className="w-[350px] md:w-[450px] shrink-0 bg-surface border border-border/60 rounded-2xl p-6 mr-6 hover:border-primary/30 hover:bg-surface/80 transition-all">
+    <div className="w-[360px] md:w-[430px] shrink-0 bg-surface border border-border rounded-2xl p-6 mr-6 hover:border-primary/25 transition-all duration-200">
       <div className="flex gap-1 mb-4">
         {[...Array(5)].map((_, i) => (
           <Star key={i} className="w-4 h-4 fill-primary text-primary" />
         ))}
       </div>
-      <p className="text-text font-medium text-lg leading-relaxed mb-6 font-syne">&ldquo;{item.text}&rdquo;</p>
+      <p className="text-text font-medium text-[16px] leading-relaxed mb-6">&ldquo;{item.text}&rdquo;</p>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center font-bold text-muted">
             {item.author.charAt(0)}
@@ -55,31 +46,19 @@ export default function TestimonialsSection() {
   )
 
   return (
-    <section ref={containerRef} className="py-24 bg-bg overflow-hidden relative border-t border-border/50">
+    <section ref={containerRef} className="py-24 bg-bg overflow-hidden relative border-t border-border/60">
       <div className="max-w-7xl mx-auto px-6 mb-12 text-center md:text-left">
-        <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4 text-text">Trusted by India&apos;s builders <br className="hidden md:block"/>and contractors.</h2>
+        <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4 text-text">Trusted by India&apos;s builders and contractors.</h2>
       </div>
 
-      {/* Marquee Row 1 */}
-      <div className="relative w-full flex mb-6">
-        <div className="marquee-row-1 flex w-fit flex-nowrap shrink-0 pr-6">
+      <div className="relative w-full flex">
+        <div className="marquee-row flex w-fit flex-nowrap shrink-0 pr-6">
           {testimonials.map((item, idx) => <TestimonialCard key={idx} item={item} />)}
-          {/* Duplicate for infinite effect */}
           {testimonials.map((item, idx) => <TestimonialCard key={`dup-${idx}`} item={item} />)}
         </div>
       </div>
-
-      {/* Marquee Row 2 (offset and reverse) */}
-      <div className="relative w-full flex justify-end">
-         <div className="marquee-row-2 flex w-fit flex-nowrap shrink-0 pr-6 translate-x-[-50%]">
-          {[...testimonials].reverse().map((item, idx) => <TestimonialCard key={idx} item={item} />)}
-          {[...testimonials].reverse().map((item, idx) => <TestimonialCard key={`dup2-${idx}`} item={item} />)}
-        </div>
-      </div>
-
-      {/* Edge Gradients for smooth fade */}
-      <div className="absolute left-0 top-0 bottom-0 w-32 bg-gradient-to-r from-bg to-transparent z-10 pointer-events-none" />
-      <div className="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-bg to-transparent z-10 pointer-events-none" />
+      <div className="absolute left-0 top-0 bottom-0 w-20 bg-gradient-to-r from-bg to-transparent z-10 pointer-events-none" />
+      <div className="absolute right-0 top-0 bottom-0 w-20 bg-gradient-to-l from-bg to-transparent z-10 pointer-events-none" />
     </section>
   )
 }
