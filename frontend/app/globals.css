@@ -145,10 +145,6 @@
       background-size: 16px 16px;
     }
 
-    .bg-bg {
-      background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--muted), transparent 72%) 1px, transparent 0);
-      background-size: 16px 16px;
-    }
 }
 
 @keyframes fadeUp {

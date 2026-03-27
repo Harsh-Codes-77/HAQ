@@ -243,63 +243,6 @@ router.get('/builder/action-items', requireClerkId, async (req: AuthedRequest, r
   return res.status(200).json({ items })
 })
 
-router.post('/projects', requireClerkId, async (req: AuthedRequest, res: Response) => {
-  const builder = await ensureBuilder(req, res)
-  if (!builder) return
-
-  const {
-    title,
-    description,
-    city,
-    project_type,
-    total_amount,
-    start_date,
-    end_date,
-    milestones,
-  } = req.body || {}
-
-  if (!title || !city || !project_type || !Number.isFinite(Number(total_amount))) {
-    return res.status(400).json({ error: 'title, city, project_type and total_amount are required' })
-  }
-
-  const { data: created, error } = await supabase
-    .from('projects')
-    .insert({
-      title,
-      description: description || null,
-      city,
-      project_type,
-      total_amount: Number(total_amount),
-      escrow_amount: 0,
-      builder_id: builder.id,
-      status: 'open',
-      start_date: start_date || null,
-      end_date: end_date || null,
-    })
-    .select('*')
-    .single()
-
-  if (error || !created) {
-    return res.status(500).json({ error: 'Failed to create project' })
-  }
-
-  if (Array.isArray(milestones) && milestones.length > 0) {
-    const rows = milestones.map((m: any, index: number) => ({
-      project_id: created.id,
-      title: String(m.title || `Milestone ${index + 1}`),
-      description: m.description ? String(m.description) : null,
-      amount: Number(m.amount || 0),
-      sequence_order: index + 1,
-      deadline: m.deadline || null,
-      status: 'pending',
-    }))
-
-    await supabase.from('milestones').insert(rows)
-  }
-
-  return res.status(201).json({ project: created })
-})
-
 router.get('/projects/:id', requireClerkId, async (req: AuthedRequest, res: Response) => {
   const builder = await ensureBuilder(req, res)
   if (!builder) return
