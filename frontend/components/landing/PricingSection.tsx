@@ -13,27 +13,27 @@ export default function PricingSection() {
       scrollTrigger: {
         trigger: containerRef.current,
         start: 'top 80%',
+        once: true,
       },
-      y: 50,
-      opacity: 0,
-      duration: 0.8,
-      stagger: 0.2,
-      ease: 'power3.out'
+      y: 18,
+      duration: 0.35,
+      stagger: 0.1,
+      ease: 'power2.out',
     })
   }, { scope: containerRef })
 
   return (
-    <section id="pricing" ref={containerRef} className="py-24 bg-surface border-y border-border/50">
+    <section id="pricing" ref={containerRef} className="py-24 bg-surface border-y border-border/60">
       <div className="max-w-6xl mx-auto px-6">
         <div className="text-center mb-16">
           <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4 text-text">Simple, transparent pricing.</h2>
-          <p className="text-muted text-lg">Contractors pay for access. Builders pay only when value is delivered.</p>
+          <p className="text-muted text-[15px]">Contractors pay for access. Builders pay only when value is delivered.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           
           {/* Free Plan */}
-          <div className="pricing-card bg-card border border-border/60 hover:border-border rounded-3xl p-8 flex flex-col transition-colors">
+          <div className="pricing-card bg-card border border-border hover:border-primary/20 rounded-2xl p-8 flex flex-col transition-all duration-200 hover:-translate-y-0.5">
             <h3 className="text-xl font-syne font-bold text-text mb-2">Basic</h3>
             <p className="text-sm text-muted mb-6 h-10">Essential features for new contractors starting out.</p>
             <div className="mb-8">
@@ -51,8 +51,8 @@ export default function PricingSection() {
           </div>
 
           {/* Pro Plan */}
-          <div className="pricing-card bg-gradient-to-b from-card to-surface border border-primary/50 relative rounded-3xl p-8 flex flex-col transform md:-translate-y-4 shadow-2xl shadow-primary/5">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-bg px-4 py-1 text-xs font-bold uppercase tracking-widest rounded-full">Most Popular</div>
+          <div className="pricing-card bg-card border border-primary/45 relative rounded-2xl p-8 flex flex-col transition-all duration-200 hover:-translate-y-0.5">
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-bg px-3 py-1 text-[11px] font-semibold uppercase tracking-wide rounded-full">Most Popular</div>
             <h3 className="text-xl font-syne font-bold text-primary mb-2">Professional</h3>
             <p className="text-sm text-muted mb-6 h-10">For serious contractors looking to grow rapidly.</p>
             <div className="mb-8">
@@ -73,11 +73,11 @@ export default function PricingSection() {
                     </li>
                 ))}
             </ul>
-            <Link href="/pro-plans" className="w-full py-3 rounded-xl bg-primary hover:bg-primary-dark text-bg transition-colors font-bold shadow-[0_4px_15px_rgba(245,166,35,0.3)] hover:shadow-[0_6px_20px_rgba(245,166,35,0.4)] flex justify-center text-center">Upgrade to Pro</Link>
+            <Link href="/pro-plans" className="w-full py-3 rounded-xl bg-primary hover:bg-primary-dark text-bg transition-colors font-bold flex justify-center text-center">Upgrade to Pro</Link>
           </div>
 
           {/* Builder Plan */}
-          <div className="pricing-card bg-card border border-border/60 hover:border-border rounded-3xl p-8 flex flex-col transition-colors">
+          <div className="pricing-card bg-card border border-border hover:border-primary/20 rounded-2xl p-8 flex flex-col transition-all duration-200 hover:-translate-y-0.5">
             <h3 className="text-xl font-syne font-bold text-text mb-2">For Builders</h3>
             <p className="text-sm text-muted mb-6 h-10">Post projects and manage escrow securely.</p>
             <div className="mb-8">

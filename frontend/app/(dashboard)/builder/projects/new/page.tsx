@@ -427,7 +427,19 @@ export default function CreateProjectPage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
       focusFirstError(nextErrors)
-      gsap.to('.next-btn', { x: [0, 6, -6, 6, -6, 0], duration: 0.4 })
+      gsap.fromTo(
+        '.next-btn',
+        { x: -6 },
+        {
+          x: 6,
+          duration: 0.06,
+          yoyo: true,
+          repeat: 5,
+          onComplete: () => {
+            gsap.set('.next-btn', { x: 0 })
+          },
+        },
+      )
       return false
     }
 
