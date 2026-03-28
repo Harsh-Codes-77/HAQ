@@ -296,10 +296,10 @@ export default function BuilderProjectDetailsPage() {
 
         <h1 className="safe-text mt-4 font-syne text-3xl font-bold text-text">{project.title}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span className="rounded-full bg-surface px-2 py-1">#{project.id.slice(0, 8)}</span>
-          <span className="rounded-full bg-surface px-2 py-1">{project.project_type}</span>
-          <span className="rounded-full bg-surface px-2 py-1">📍 {project.city || '—'}, {project.state || '—'}</span>
-          <span className="rounded-full bg-surface px-2 py-1">Created {formatDate(project.created_at)}</span>
+          <span className="safe-text rounded-full bg-surface px-2 py-1">#{project.id.slice(0, 8)}</span>
+          <span className="safe-text rounded-full bg-surface px-2 py-1">{project.project_type}</span>
+          <span className="safe-text max-w-full rounded-full bg-surface px-2 py-1">📍 {project.city || '—'}, {project.state || '—'}</span>
+          <span className="safe-text rounded-full bg-surface px-2 py-1">Created {formatDate(project.created_at)}</span>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 border-t border-border pt-4 md:grid-cols-4">
@@ -350,7 +350,7 @@ export default function BuilderProjectDetailsPage() {
 
       {activeTab === 'overview' && (
         <section className="tab-content grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {!project.contractor_id ? (
               <div className="rounded-xl border border-dashed border-border bg-card p-5 text-center">
                 <p className="text-4xl">👷</p>
@@ -414,7 +414,7 @@ export default function BuilderProjectDetailsPage() {
                 text={project.description}
                 emptyText="No description available."
                 collapsedChars={320}
-                className="mt-2 text-sm text-muted"
+                className="mt-2 break-all text-sm text-muted"
               />
             </div>
 
@@ -424,23 +424,23 @@ export default function BuilderProjectDetailsPage() {
                 <LongText
                   text={project.special_requirements}
                   collapsedChars={260}
-                  className="mt-2 text-sm text-muted"
+                  className="mt-2 break-all text-sm text-muted"
                 />
               </div>
             )}
           </div>
 
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <div className="rounded-xl border border-border bg-card p-5">
               <h3 className="font-semibold text-text">Project at a Glance</h3>
               <div className="mt-3 space-y-2 text-sm">
-                <p className="flex justify-between text-muted"><span>Project Type:</span><span className="text-text">{project.project_type}</span></p>
-                <p className="flex justify-between text-muted"><span>Location:</span><span className="text-text">📍 {project.city || '—'}, {project.state || '—'}</span></p>
-                <p className="flex justify-between text-muted"><span>Pincode:</span><span className="text-text">{project.pincode || '—'}</span></p>
-                <p className="flex justify-between text-muted"><span>Duration:</span><span className="text-text">{durationDays} days</span></p>
-                <p className="flex justify-between text-muted"><span>Milestones:</span><span className="text-text">{milestones.length} defined</span></p>
-                <p className="flex justify-between text-muted"><span>Pending Review:</span><span className={submittedMilestones > 0 ? 'text-primary font-semibold' : 'text-text'}>{submittedMilestones}</span></p>
-                <p className="flex justify-between text-muted"><span>Total Released:</span><span className="text-text">{formatINR(totalReleased)}</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Project Type:</span><span className="safe-text min-w-0 text-right text-text">{project.project_type}</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Location:</span><span className="safe-text min-w-0 text-right text-text">📍 {project.city || '—'}, {project.state || '—'}</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Pincode:</span><span className="safe-text min-w-0 text-right text-text">{project.pincode || '—'}</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Duration:</span><span className="safe-text min-w-0 text-right text-text">{durationDays} days</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Milestones:</span><span className="safe-text min-w-0 text-right text-text">{milestones.length} defined</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Pending Review:</span><span className={`safe-text min-w-0 text-right ${submittedMilestones > 0 ? 'text-primary font-semibold' : 'text-text'}`}>{submittedMilestones}</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Total Released:</span><span className="safe-text min-w-0 text-right text-text">{formatINR(totalReleased)}</span></p>
               </div>
             </div>
 

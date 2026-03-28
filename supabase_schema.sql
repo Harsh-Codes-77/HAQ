@@ -242,3 +242,33 @@ CREATE TABLE IF NOT EXISTS transactions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_transactions_project_id ON transactions(project_id);
+
+-- ---------------------------------------------------------------------------
+-- Incremental migration for Contractor profile columns
+-- Run in Supabase SQL Editor (safe with IF NOT EXISTS / IF EXISTS guards)
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS state TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS specializations TEXT[] DEFAULT '{}';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS insurance_verified BOOLEAN DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bocw_verified BOOLEAN DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS available_for_work BOOLEAN DEFAULT true;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS response_rate INTEGER DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS company_name TEXT;
+
+-- ---------------------------------------------------------------------------
+-- Contractor invitations table (used by POST /api/contractors/:id/invite)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS contractor_invitations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) ON DELETE CASCADE NOT NULL,
+  contractor_id UUID REFERENCES users(id) ON DELETE CASCADE NOT NULL,
+  builder_id UUID REFERENCES users(id) ON DELETE CASCADE NOT NULL,
+  message TEXT,
+  status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now(),
+  UNIQUE (project_id, contractor_id, builder_id)
+);

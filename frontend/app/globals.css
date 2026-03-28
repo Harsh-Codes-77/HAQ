@@ -169,7 +169,19 @@
       background-size: 16px 16px;
     }
 
-}
+    /* Dotted grid with edge fade for dashboards */
+    .dashboard-grid-bg {
+      position: relative;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 85% 85% at 50% 50%, transparent 40%, var(--bg) 100%),
+        radial-gradient(circle at 1.5px 1.5px, color-mix(in oklab, var(--muted), transparent 70%) 1.5px, transparent 0);
+      background-size: 100% 100%, 24px 24px;
+      background-attachment: fixed;
+    }
+
+} /* end @layer utilities */
+
 
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(8px); }
