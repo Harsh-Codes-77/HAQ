@@ -272,3 +272,37 @@ CREATE TABLE IF NOT EXISTS contractor_invitations (
   updated_at TIMESTAMPTZ DEFAULT now(),
   UNIQUE (project_id, contractor_id, builder_id)
 );
+
+-- ---------------------------------------------------------------------------
+-- Payments & Escrow Center migration
+-- ---------------------------------------------------------------------------
+
+-- Escrow funding requests (builder submits UTR + screenshot for admin to verify)
+CREATE TABLE IF NOT EXISTS escrow_funding_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id UUID REFERENCES projects(id) ON DELETE CASCADE,
+  builder_id UUID REFERENCES users(id),
+  amount DECIMAL(15,2) NOT NULL,
+  utr_number TEXT NOT NULL,
+  screenshot_url TEXT NOT NULL,
+  status TEXT DEFAULT 'pending_verification'
+    CHECK (status IN ('pending_verification', 'verified', 'rejected')),
+  verified_by UUID REFERENCES users(id),
+  verified_at TIMESTAMPTZ,
+  rejection_reason TEXT,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_funding_requests_utr
+  ON escrow_funding_requests(utr_number);
+CREATE INDEX IF NOT EXISTS idx_funding_requests_project
+  ON escrow_funding_requests(project_id);
+CREATE INDEX IF NOT EXISTS idx_funding_requests_builder
+  ON escrow_funding_requests(builder_id);
+CREATE INDEX IF NOT EXISTS idx_funding_requests_status
+  ON escrow_funding_requests(status);
+
+-- Add UTR tracking to transactions
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS utr_number TEXT;
+

@@ -63,7 +63,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: 'Post New Project', href: '/builder/projects/new', icon: PlusCircle },
   ]
 
-  const builderFinancialLinks: NavLink[] = []
+  const builderFinancialLinks: NavLink[] = [
+    { name: '💰 Payments & Escrow', href: '/builder/payments', icon: DollarSign },
+    { name: '📊 Analytics', href: '/builder/analytics', icon: BarChart3, comingSoon: true },
+    { name: '🧾 Invoices & TDS', href: '/builder/invoices', icon: Receipt, comingSoon: true },
+  ]
 
   const builderSupportLinks: NavLink[] = []
 
@@ -107,6 +111,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/builder/projects': { title: 'My Projects', subtitle: 'Manage and track all your construction projects' },
       '/builder/projects/new': { title: 'Post New Project', subtitle: 'Create project and define milestones' },
       '/builder/contractors': { title: 'Browse Contractors', subtitle: 'Discover verified contractors for your projects' },
+      '/builder/payments': { title: 'Payments & Escrow', subtitle: 'Manage your project funds, escrow accounts, and payment history' },
     }
 
     for (const key of Object.keys(map)) {
