@@ -7,6 +7,7 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 import { Check, ChevronLeft, ChevronRight, Info, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { gsap } from '@/lib/gsap'
+import LongText from '@/components/ui/LongText'
 
 type ProjectType = 'residential' | 'commercial' | 'industrial' | 'renovation'
 type VisibilityType = 'public' | 'private'
@@ -45,6 +46,8 @@ type ProjectFormData = {
 
 const STORAGE_KEY = 'haq_new_project_form'
 const PROJECTS_REFRESH_KEY = 'haq_builder_projects_force_refresh'
+const SITE_ADDRESS_MAX_LENGTH = 500
+const MILESTONE_DESCRIPTION_MAX_LENGTH = 300
 
 type NewProjectDraftStorage = {
   formData: Partial<ProjectFormData>
@@ -241,7 +244,6 @@ export default function CreateProjectPage() {
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [termsError, setTermsError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [showFullDescription, setShowFullDescription] = useState(false)
 
   const milestoneRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
@@ -814,9 +816,10 @@ export default function CreateProjectPage() {
                   <textarea
                     rows={2}
                     value={formData.site_address}
-                    onChange={(e) => setField('site_address', e.target.value)}
+                    onChange={(e) => setField('site_address', e.target.value.slice(0, SITE_ADDRESS_MAX_LENGTH))}
                     className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text outline-none focus:border-primary"
                   />
+                  <p className="mt-1 text-right text-xs text-muted">{formData.site_address.length}/{SITE_ADDRESS_MAX_LENGTH}</p>
                 </div>
               </div>
 
@@ -1121,10 +1124,11 @@ export default function CreateProjectPage() {
                           <label className="mb-1 block text-xs font-semibold text-muted">Description</label>
                           <input
                             value={milestone.description}
-                            onChange={(e) => setMilestoneField(index, 'description', e.target.value)}
+                            onChange={(e) => setMilestoneField(index, 'description', e.target.value.slice(0, MILESTONE_DESCRIPTION_MAX_LENGTH))}
                             placeholder="Brief description of deliverables"
                             className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
                           />
+                          <p className="mt-1 text-right text-xs text-muted">{milestone.description.length}/{MILESTONE_DESCRIPTION_MAX_LENGTH}</p>
                         </div>
                       </div>
                     </div>
@@ -1373,8 +1377,14 @@ export default function CreateProjectPage() {
                 <p><span className="text-muted">Location:</span> <span className="font-medium text-text">{[formData.city, formData.state, formData.pincode].filter(Boolean).join(', ') || '—'}</span></p>
                 <p><span className="text-muted">Budget:</span> <span className="font-medium text-text">{formatINR(formData.total_amount || 0)}</span></p>
                 <p><span className="text-muted">Timeline:</span> <span className="font-medium text-text">{toDateLabel(formData.start_date)} → {toDateLabel(formData.end_date)} ({Math.max(durationDays, 0)} days)</span></p>
-                <p className="md:col-span-2"><span className="text-muted">Description:</span> <span className="font-medium text-text">{showFullDescription || formData.description.length <= 150 ? formData.description : `${formData.description.slice(0, 150)}...`}</span> {formData.description.length > 150 && <button type="button" onClick={() => setShowFullDescription((v) => !v)} className="ml-2 text-xs font-semibold text-primary">{showFullDescription ? 'Show less' : 'Show more'}</button>}</p>
-                <p className="md:col-span-2"><span className="text-muted">Special Notes:</span> <span className="font-medium text-text">{formData.special_requirements || 'None'}</span></p>
+                <div className="md:col-span-2">
+                  <span className="text-muted">Description:</span>
+                  <LongText text={formData.description} emptyText="—" collapsedChars={180} className="mt-1 font-medium text-text" />
+                </div>
+                <div className="md:col-span-2">
+                  <span className="text-muted">Special Notes:</span>
+                  <LongText text={formData.special_requirements} emptyText="None" collapsedChars={180} className="mt-1 font-medium text-text" />
+                </div>
               </div>
             </div>
 

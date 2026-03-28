@@ -12,6 +12,9 @@ import {
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { AdminActionModal } from '@/components/ui/AdminActionModal'
+import LongText from '@/components/ui/LongText'
+
+const RESOLUTION_NOTES_MAX_LENGTH = 3000
 
 interface DisputeDetail {
   id: string
@@ -201,7 +204,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
             <div className="p-6">
               <div className="bg-card rounded-2xl p-5 border border-border/50 relative">
                  <p className="text-xs font-bold text-muted uppercase tracking-wider mb-2">Raised by {dispute.raised_by_user?.role}: {dispute.raised_by_user?.full_name}</p>
-                 <p className="text-sm leading-relaxed text-text/90 whitespace-pre-wrap">{dispute.description}</p>
+                  <LongText text={dispute.description} collapsedChars={420} className="text-sm leading-relaxed text-text/90" />
               </div>
             </div>
 
@@ -252,8 +255,8 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
                       
                       <div className="space-y-1">
                         <p className="text-xs font-mono uppercase tracking-wider text-muted font-bold">Admin Resolution Notes</p>
-                        <div className="bg-surface border border-border/50 rounded-lg p-3 text-sm text-muted">
-                           {dispute.resolution_notes}
+                        <div className="bg-surface border border-border/50 rounded-lg p-3">
+                          <LongText text={dispute.resolution_notes} collapsedChars={320} className="text-sm text-muted" />
                         </div>
                       </div>
                    </div>
@@ -307,10 +310,11 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
                       <label className="text-xs font-mono font-bold tracking-widest text-muted uppercase">3. Official Ruling Notes</label>
                       <textarea
                         value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
+                        onChange={(e) => setNotes(e.target.value.slice(0, RESOLUTION_NOTES_MAX_LENGTH))}
                         placeholder="State the reasons for this decision. This will be visible to both parties..."
                         className="w-full h-32 px-4 py-3 rounded-xl bg-card border border-border/50 text-text text-sm focus:outline-none focus:border-primary/50 transition-colors resize-none placeholder:text-muted/50"
                       />
+                      <p className="text-right text-xs text-muted">{notes.length}/{RESOLUTION_NOTES_MAX_LENGTH}</p>
                     </div>
                   </>
                 )}

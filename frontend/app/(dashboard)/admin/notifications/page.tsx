@@ -7,6 +7,7 @@ import { Bell, Send, Users, User, HardHat, AlertCircle, Info, CheckCircle2 } fro
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { AdminGuard } from '@/components/ui/AdminGuard'
+import LongText from '@/components/ui/LongText'
 
 interface BroadcastLog {
   id: string
@@ -19,6 +20,8 @@ interface BroadcastLog {
 }
 
 const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+const TITLE_MAX_LENGTH = 120
+const MESSAGE_MAX_LENGTH = 3000
 
 export default function AdminNotificationsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -162,17 +165,19 @@ export default function AdminNotificationsPage() {
                       <input 
                          type="text"
                          value={title}
-                         onChange={(e) => setTitle(e.target.value)}
+                         onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX_LENGTH))}
                          placeholder="Notice Title" 
                          className="w-full bg-card border border-border/50 rounded-xl px-4 py-2.5 text-sm text-text font-bold focus:outline-none focus:border-primary/50 transition-colors placeholder:text-muted/50" 
                       />
+                       <p className="-mt-1 text-right text-xs text-muted">{title.length}/{TITLE_MAX_LENGTH}</p>
                       <textarea 
                         value={message}
-                        onChange={(e) => setMessage(e.target.value)}
+                        onChange={(e) => setMessage(e.target.value.slice(0, MESSAGE_MAX_LENGTH))}
                         placeholder="Write your broadcast message here. It will trigger in-app notifications and emails (if configured)."
                         rows={5}
                         className="w-full bg-card border border-border/50 rounded-xl px-4 py-3 text-sm text-text focus:outline-none focus:border-primary/50 transition-colors resize-none placeholder:text-muted/50 leading-relaxed"
                       />
+                       <p className="-mt-1 text-right text-xs text-muted">{message.length}/{MESSAGE_MAX_LENGTH}</p>
                    </div>
                 </div>
 
@@ -213,14 +218,14 @@ export default function AdminNotificationsPage() {
                                {log.type === 'alert' && <AlertCircle className="w-4 h-4 text-red" />}
                                {log.type === 'success' && <CheckCircle2 className="w-4 h-4 text-green" />}
                                {log.type === 'info' && <Info className="w-4 h-4 text-blue-500" />}
-                               <h3 className="font-syne font-bold text-text text-lg">{log.title}</h3>
+                               <h3 className="safe-text font-syne font-bold text-text text-lg">{log.title}</h3>
                              </div>
                              <span className="text-[10px] uppercase font-mono tracking-widest text-muted whitespace-nowrap bg-card px-2 py-1 rounded border border-border/50">
                                Target: {log.target_audience}
                              </span>
                          </div>
                          
-                         <p className="text-sm text-text/80 leading-relaxed mb-4">{log.message}</p>
+                         <LongText text={log.message} collapsedChars={260} className="text-sm text-text/80 leading-relaxed mb-4" />
                          
                          <div className="flex items-center justify-between mt-4 pt-4 border-t border-border/50 text-xs font-mono text-muted">
                             <span className="flex items-center gap-1.5"><User className="w-3.5 h-3.5" /> Sent by {log.sent_by_name}</span>
