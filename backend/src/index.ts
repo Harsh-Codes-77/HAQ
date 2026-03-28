@@ -22,6 +22,8 @@ import milestoneRoutes from './routes/milestone.routes.js'
 import paymentRoutes from './routes/payment.routes.js'
 import landingRoutes from './routes/landing.routes.js'
 import contractorRoutes from './routes/contractor.routes.js'
+import analyticsRoutes from './routes/analytics.routes.js'
+import uploadRoutes from './routes/upload.routes.js'
 
 // Parse JSON config EXCEPT for the webhooks route which needs raw parsing
 app.use((req, res, next) => {
@@ -42,6 +44,8 @@ app.use('/api', paymentRoutes)
 app.use('/api', landingRoutes)
 app.use('/api', builderRoutes)
 app.use('/api', contractorRoutes)
+app.use('/api/analytics', analyticsRoutes)
+app.use('/api/uploads', uploadRoutes)
 
 // Health check
 app.get('/api/health', (req, res) => {
