@@ -14,6 +14,7 @@ import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useDashboardStore } from '@/lib/dashboardStore'
 import { useBuilderSummary } from '@/hooks/useBuilderSummary'
+import toast from 'react-hot-toast'
 
 type BadgeType = 'disputes' | 'kyc'
 
@@ -22,6 +23,7 @@ type NavLink = {
   href: string
   icon: LucideIcon
   badgeType?: BadgeType
+  comingSoon?: boolean
 }
 
 const getMostSpecificActiveHref = (pathname: string, hrefs: string[]) => {
@@ -56,6 +58,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const builderPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/builder', icon: Home },
     { name: 'My Projects', href: '/builder/projects', icon: ClipboardList },
+    { name: '🔍 Browse Contractors', href: '/builder/contractors', icon: Search },
+    { name: '👷 My Contractors', href: '/builder/my-contractors', icon: Users, comingSoon: true },
     { name: 'Post New Project', href: '/builder/projects/new', icon: PlusCircle },
   ]
 
@@ -102,6 +106,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/builder': { title: 'Overview', subtitle: 'Live metrics and project actions' },
       '/builder/projects': { title: 'My Projects', subtitle: 'Manage and track all your construction projects' },
       '/builder/projects/new': { title: 'Post New Project', subtitle: 'Create project and define milestones' },
+      '/builder/contractors': { title: 'Browse Contractors', subtitle: 'Discover verified contractors for your projects' },
     }
 
     for (const key of Object.keys(map)) {
@@ -135,7 +140,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-bg text-text flex">
+    <div className="min-h-screen dashboard-grid-bg text-text flex">
       {/* Mobile Sidebar Overlay */}
       <div 
         className={`md:hidden fixed inset-0 bg-black/40 backdrop-blur-sm z-30 transition-opacity duration-200 ${
@@ -167,7 +172,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <Link
                     key={link.name}
                     href={link.href}
-                    onClick={() => setIsMobileSidebarOpen(false)}
+                    onClick={(event) => {
+                      if (link.comingSoon) {
+                        event.preventDefault()
+                        toast('Coming soon')
+                      }
+                      setIsMobileSidebarOpen(false)
+                    }}
                     className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 border ${
                       isPathActive
                         ? 'text-text border-border bg-card'
