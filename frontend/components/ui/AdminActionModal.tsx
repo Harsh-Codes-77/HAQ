@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { AlertTriangle, X } from 'lucide-react'
+import LongText from '@/components/ui/LongText'
 
 interface AdminActionModalProps {
   isOpen: boolean
@@ -40,8 +41,8 @@ export function AdminActionModal({
             </button>
           </div>
           
-          <h3 className="font-syne font-bold text-xl text-text mb-2">{title}</h3>
-          <p className="text-sm text-muted mb-6 whitespace-pre-wrap">{description}</p>
+          <h3 className="safe-text font-syne font-bold text-xl text-text mb-2">{title}</h3>
+          <LongText text={description} collapsedChars={320} className="text-sm text-muted mb-6" />
           
           {requireConfirmationText && (
             <div className="mb-6">

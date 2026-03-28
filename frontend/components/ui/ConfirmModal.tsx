@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+import LongText from '@/components/ui/LongText'
 
 interface ConfirmModalProps {
   isOpen: boolean
@@ -58,7 +59,7 @@ export default function ConfirmModal({
           </button>
         </div>
 
-        <p className="text-muted text-sm leading-relaxed mb-6">{message}</p>
+        <LongText text={message} collapsedChars={320} className="text-muted text-sm leading-relaxed mb-6" />
 
         <div className="flex gap-3 justify-end">
           <button

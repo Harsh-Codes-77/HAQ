@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { useParams, useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { gsap } from '@/lib/gsap'
+import LongText from '@/components/ui/LongText'
 
 type TabKey = 'overview' | 'milestones' | 'payments' | 'documents' | 'messages' | 'dispute'
 
@@ -86,6 +87,8 @@ const resolveApiBase = () => {
 
 const API_BASE = resolveApiBase()
 const authHeaders = (clerkId?: string | null) => (clerkId ? { Authorization: `Bearer ${clerkId}` } : {})
+const NOTES_MAX_LENGTH = 5000
+const REJECTION_REASON_MAX_LENGTH = 2000
 
 const formatINR = (value: number) => `₹${(value || 0).toLocaleString('en-IN')}`
 
@@ -139,7 +142,6 @@ export default function BuilderProjectDetailsPage() {
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
 
-  const [showDescription, setShowDescription] = useState(false)
   const [approveTarget, setApproveTarget] = useState<Milestone | null>(null)
   const [processingApprove, setProcessingApprove] = useState(false)
   const [rejectReasonById, setRejectReasonById] = useState<Record<string, string>>({})
@@ -292,7 +294,7 @@ export default function BuilderProjectDetailsPage() {
           </div>
         </div>
 
-        <h1 className="mt-4 font-syne text-3xl font-bold text-text">{project.title}</h1>
+        <h1 className="safe-text mt-4 font-syne text-3xl font-bold text-text">{project.title}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span className="rounded-full bg-surface px-2 py-1">#{project.id.slice(0, 8)}</span>
           <span className="rounded-full bg-surface px-2 py-1">{project.project_type}</span>
@@ -408,22 +410,22 @@ export default function BuilderProjectDetailsPage() {
 
             <div className="rounded-xl border border-border bg-card p-5">
               <h3 className="font-semibold text-text">Project Description</h3>
-              <p className="mt-2 text-sm text-muted">
-                {showDescription || (project.description || '').length <= 300
-                  ? project.description || 'No description available.'
-                  : `${(project.description || '').slice(0, 300)}...`}
-              </p>
-              {(project.description || '').length > 300 && (
-                <button type="button" onClick={() => setShowDescription((v) => !v)} className="mt-2 text-xs font-semibold text-primary">
-                  {showDescription ? 'Show less' : 'Show more'}
-                </button>
-              )}
+              <LongText
+                text={project.description}
+                emptyText="No description available."
+                collapsedChars={320}
+                className="mt-2 text-sm text-muted"
+              />
             </div>
 
             {!!project.special_requirements && (
               <div className="rounded-xl border border-border bg-card p-5">
                 <h3 className="font-semibold text-text">Special Requirements</h3>
-                <p className="mt-2 text-sm text-muted">{project.special_requirements}</p>
+                <LongText
+                  text={project.special_requirements}
+                  collapsedChars={260}
+                  className="mt-2 text-sm text-muted"
+                />
               </div>
             )}
           </div>
@@ -469,12 +471,13 @@ export default function BuilderProjectDetailsPage() {
               <h3 className="font-semibold text-text">🔒 Private Notes (only you can see this)</h3>
               <textarea
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                onChange={(e) => setNotes(e.target.value.slice(0, NOTES_MAX_LENGTH))}
                 onBlur={saveNotes}
                 className="mt-3 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
                 rows={5}
                 placeholder="Add your private notes here..."
               />
+              <p className="mt-1 text-right text-xs text-muted">{notes.length}/{NOTES_MAX_LENGTH}</p>
               <p className="mt-1 text-xs text-muted">
                 {notesStatus === 'saving' ? 'Saving...' : notesStatus === 'saved' ? 'Saved ✓' : 'Auto-saves on blur'}
               </p>
@@ -510,12 +513,16 @@ export default function BuilderProjectDetailsPage() {
                   </div>
 
                   <p className="mt-1 text-sm text-muted">Deadline: {formatDate(milestone.deadline)} • {remainingDays === null ? '—' : remainingDays < 0 ? `OVERDUE by ${Math.abs(remainingDays)} days` : `${remainingDays} days remaining`}</p>
-                  {!!milestone.description && <p className="mt-1 text-sm text-muted">{milestone.description}</p>}
+                  {!!milestone.description && (
+                    <LongText text={milestone.description} collapsedChars={220} className="mt-1 text-sm text-muted" />
+                  )}
 
                   {isSubmitted && (
                     <div className="mt-3 rounded-xl border border-border bg-card p-3">
                       <p className="text-sm text-muted">⏱ Auto-approves in 72 hours if no action taken</p>
-                      {!!milestone.proof_description && <p className="mt-1 text-sm italic text-muted">"{milestone.proof_description}"</p>}
+                      {!!milestone.proof_description && (
+                        <LongText text={`"${milestone.proof_description}"`} collapsedChars={220} className="mt-1 text-sm italic text-muted" />
+                      )}
                       {!!milestone.proof_url && (
                         <a href={milestone.proof_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-primary">📷 View Photo/Video</a>
                       )}
@@ -538,10 +545,11 @@ export default function BuilderProjectDetailsPage() {
                           <textarea
                             rows={3}
                             value={rejectReasonById[milestone.id] || ''}
-                            onChange={(e) => setRejectReasonById((prev) => ({ ...prev, [milestone.id]: e.target.value }))}
+                            onChange={(e) => setRejectReasonById((prev) => ({ ...prev, [milestone.id]: e.target.value.slice(0, REJECTION_REASON_MAX_LENGTH) }))}
                             placeholder="Reason for rejection (required, min 20 chars)..."
                             className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text outline-none"
                           />
+                          <p className="mt-1 text-right text-xs text-muted">{(rejectReasonById[milestone.id] || '').length}/{REJECTION_REASON_MAX_LENGTH}</p>
                           <div className="mt-2 flex gap-2">
                             <button type="button" onClick={() => setOpenRejectId(null)} className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted">Cancel</button>
                             <button type="button" onClick={() => handleReject(milestone.id)} className="rounded-lg bg-red px-3 py-1.5 text-sm font-semibold text-white">Submit Rejection</button>
@@ -559,7 +567,7 @@ export default function BuilderProjectDetailsPage() {
                   )}
 
                   {isRejected && !!milestone.rejection_reason && (
-                    <p className="mt-2 text-sm text-red">Reason: {milestone.rejection_reason}</p>
+                    <LongText text={`Reason: ${milestone.rejection_reason}`} collapsedChars={220} className="mt-2 text-sm text-red" />
                   )}
                 </article>
               )

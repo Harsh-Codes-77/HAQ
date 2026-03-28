@@ -14,6 +14,7 @@ import HAQBadge from '@/components/ui/HAQBadge'
 import { RiskBadge, RiskLevel } from '@/components/ui/RiskBadge'
 import { AdminActionModal } from '@/components/ui/AdminActionModal'
 import { RealtimeCounter } from '@/components/ui/RealtimeCounter'
+import LongText from '@/components/ui/LongText'
 import toast from 'react-hot-toast'
 
 interface ProjectDetail {
@@ -213,7 +214,7 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-surface border border-border/60 rounded-2xl p-6">
               <h3 className="font-syne font-bold text-lg mb-4 text-text">Project Details</h3>
-              <p className="text-sm text-text/80 leading-relaxed mb-6">{project.description}</p>
+              <LongText text={project.description} collapsedChars={320} className="text-sm text-text/80 leading-relaxed mb-6" />
               
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-card/50 rounded-xl p-4 border border-border/30">
