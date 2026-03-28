@@ -1,7 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
-import { clerkClient } from '@clerk/clerk-sdk-node'
 import { supabase } from '../services/supabase.js'
-import { getDbUserId } from '../services/supabase.service.js'
+import { syncAndGetUser } from '../services/user.service.js'
 
 type AuthedRequest = Request & { clerkId?: string }
 
@@ -19,74 +18,30 @@ const toNumber = (value: unknown, fallback = 0) => {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-const getUserById = async (userId: string) => {
-  const { data, error } = await supabase
-    .from('users')
-    .select('id, clerk_id, full_name, email, role')
-    .eq('id', userId)
-    .single()
-
-  if (error || !data) return null
-  return data
-}
-
-const syncUserFromClerkIfMissing = async (clerkId: string) => {
-  try {
-    const clerkUser = await clerkClient.users.getUser(clerkId)
-    const email = clerkUser.emailAddresses?.[0]?.emailAddress || `${clerkId}@placeholder.local`
-    const fullName = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || 'User'
-    const metadataRole = (clerkUser.unsafeMetadata?.role as string) || (clerkUser.publicMetadata?.role as string) || 'builder'
-    const role = ['builder', 'contractor', 'admin'].includes(metadataRole) ? metadataRole : 'builder'
-
-    const { data, error } = await supabase
-      .from('users')
-      .upsert(
-        {
-          clerk_id: clerkId,
-          email,
-          full_name: fullName,
-          role,
-          is_active: true,
-        },
-        { onConflict: 'clerk_id' }
-      )
-      .select('id, clerk_id, full_name, email, role')
-      .single()
-
-    if (error || !data) return null
-    return data
-  } catch {
-    return null
-  }
-}
-
 const ensureBuilder = async (req: AuthedRequest, res: Response) => {
   if (!req.clerkId) {
     res.status(401).json({ error: 'Unauthorized' })
     return null
   }
 
-  const dbUserId = await getDbUserId(req.clerkId)
-  let user = dbUserId ? await getUserById(dbUserId) : null
-
-  if (!user) {
-    user = await syncUserFromClerkIfMissing(req.clerkId)
-  }
-
-  if (!user) {
-    res.status(404).json({ error: 'User not found' })
+  try {
+    const user = await syncAndGetUser(req.clerkId)
+    if (user.role !== 'builder') {
+      res.status(403).json({ error: 'Forbidden: Builder access only' })
+      return null
+    }
+    return user
+  } catch (err: any) {
+    console.error('ensureBuilder error:', err.message)
+    res.status(err.message.includes('Auth') ? 503 : 500).json({ error: err.message })
     return null
   }
-
-  if (user.role !== 'builder') {
-    res.status(403).json({ error: 'Forbidden: Builder access only' })
-    return null
-  }
-
-  return user
 }
 
-router.get('/projects/my', requireClerkId, async (req: AuthedRequest, res: Response) => {
+// NOTE: GET /projects/my is handled by project.routes.ts (mounted at /api before this router)
+// Keeping this comment to prevent re-adding the duplicate.
+
+router.get('/projects/my-DEPRECATED-DO-NOT-USE', requireClerkId, async (req: AuthedRequest, res: Response) => {
   const builder = await ensureBuilder(req, res)
   if (!builder) return
 
@@ -674,7 +629,12 @@ router.put('/disputes/:id/respond', requireClerkId, async (req: AuthedRequest, r
   return res.status(200).json({ dispute: data })
 })
 
-router.get('/analytics/builder/summary', requireClerkId, async (req: AuthedRequest, res: Response) => {
+// NOTE: /analytics/builder/summary, /analytics/builder/spend, /analytics/builder/contractors
+// were duplicated here. They are now handled by analytics.routes.ts (mounted at /api/analytics).
+// The versions here were shadowing the correct routes and calling clerkClient externally, causing Network Errors.
+// Removed to fix the Overview page error permanently.
+
+router.get('/analytics/builder/summary-DEPRECATED-DO-NOT-USE', requireClerkId, async (req: AuthedRequest, res: Response) => {
   const builder = await ensureBuilder(req, res)
   if (!builder) return
 

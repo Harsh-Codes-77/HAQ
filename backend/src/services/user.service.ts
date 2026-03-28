@@ -14,7 +14,25 @@ const normalizeRole = (rawRole?: string) => {
 }
 
 export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
-  const clerkUser = await clerkClient.users.getUser(clerkUserId)
+  // 1. Check DB first to avoid unnecessary Clerk API calls
+  const { data: existingUser } = await supabase
+    .from('users')
+    .select('id, role, full_name, email')
+    .eq('clerk_id', clerkUserId)
+    .single()
+
+  if (existingUser) {
+    return existingUser
+  }
+
+  // 2. Fetch from Clerk only if missing from DB
+  let clerkUser
+  try {
+    clerkUser = await clerkClient.users.getUser(clerkUserId)
+  } catch (clerkErr: any) {
+    console.error(`Clerk fetch failed for ${clerkUserId}:`, clerkErr.message)
+    throw new Error(`Auth service unavailable: ${clerkErr.message}`)
+  }
 
   const metadataRole = (clerkUser.publicMetadata?.role as string) || (clerkUser.unsafeMetadata?.role as string)
   const role = normalizeRole(metadataRole)
@@ -35,6 +53,7 @@ export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
     .single()
 
   if (error || !dbUser) {
+    console.error(`Supabase sync failed for ${clerkUserId}:`, error?.message)
     throw new Error(`User sync failed: ${error?.message || 'Unknown error'}`)
   }
 
