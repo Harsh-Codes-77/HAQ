@@ -29,6 +29,23 @@ const resolveApiBase = () => {
 }
 const API_BASE = resolveApiBase()
 const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}` } : {})
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+const PAYMENT_PROOF_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf', 'heic', 'heif'])
+const PAYMENT_PROOF_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/pjpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'application/pdf',
+])
+
+function isSupportedPaymentProof(file: File) {
+  const ext = file.name.split('.').pop()?.toLowerCase() || ''
+  return PAYMENT_PROOF_MIME_TYPES.has(file.type) || PAYMENT_PROOF_EXTENSIONS.has(ext)
+}
 
 function formatINR(n: number) {
   return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 })
@@ -566,22 +583,45 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    setPreviewUrl(URL.createObjectURL(file))
+
+    if (!user?.id) {
+      toast.error('Please wait for login to finish and try again.')
+      e.target.value = ''
+      return
+    }
+
+    if (!isSupportedPaymentProof(file)) {
+      toast.error('Unsupported file type. Use JPEG, PNG, WebP, HEIC, or PDF.')
+      e.target.value = ''
+      return
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error('File too large. Maximum size is 10MB.')
+      e.target.value = ''
+      return
+    }
+
+    setPreviewUrl(file.type.startsWith('image/') ? URL.createObjectURL(file) : '')
     setUploading(true)
     setUploadProgress(10)
     const form = new FormData()
     form.append('file', file)
     try {
       const res = await axios.post<{ url: string }>(`${API_BASE}/uploads/payment-proof`, form, {
-        headers: { ...authHeaders(user?.id), 'Content-Type': 'multipart/form-data' },
+        headers: authHeaders(user.id),
         onUploadProgress: (e) => setUploadProgress(Math.round((e.loaded / (e.total || 1)) * 90)),
       })
       setScreenshotUrl(res.data.url)
       setUploadProgress(100)
-    } catch {
-      toast.error('Upload failed. Please try again.')
+    } catch (e: any) {
+      const message = e?.response?.data?.error || 'Upload failed. Please try again.'
+      toast.error(message)
+      setScreenshotUrl('')
+      setPreviewUrl('')
     } finally {
       setUploading(false)
+      e.target.value = ''
     }
   }
 
@@ -789,7 +829,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
                   <>
                     <Upload className="w-6 h-6 text-muted mx-auto mb-2" />
                     <p className="text-sm text-muted">📎 Drop screenshot here or click to browse</p>
-                    <p className="text-xs text-muted mt-1">JPEG, PNG, WebP, PDF — max 10MB</p>
+                    <p className="text-xs text-muted mt-1">JPEG, PNG, WebP, HEIC, PDF — max 10MB</p>
                   </>
                 )}
                 {uploading && (
@@ -801,7 +841,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
                   </div>
                 )}
               </div>
-              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={handleFileUpload} />
+              <input ref={fileInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={handleFileUpload} />
             </div>
 
             <label className="flex items-start gap-3 cursor-pointer">
