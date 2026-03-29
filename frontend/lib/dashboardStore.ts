@@ -10,8 +10,8 @@ type DashboardState = {
 }
 
 export const useDashboardStore = create<DashboardState>((set) => ({
-  unreadNotifications: 3,
-  openDisputes: 2,
+  unreadNotifications: 0,
+  openDisputes: 0,
   myProjectsCount: 8,
   setUnreadNotifications: (count) => set({ unreadNotifications: Math.max(0, count) }),
   setOpenDisputes: (count) => set({ openDisputes: Math.max(0, count) }),

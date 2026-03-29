@@ -1,11 +1,13 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
+import { supabase } from '../services/supabase.js'
+import { syncAndGetUser } from '../services/user.service.js'
 
 const router = Router()
 type AuthedRequest = Request & { clerkUserId?: string }
 
-const buildStubUploadResponse = () => ({
-  url: `https://via.placeholder.com/800x600.png?text=Payment+Proof+${Date.now()}`,
+const buildStubUploadResponse = (label = 'Payment+Proof') => ({
+  url: `https://via.placeholder.com/800x600.png?text=${label}+${Date.now()}`,
   public_id: `stub_${Date.now()}`,
 })
 
@@ -30,6 +32,32 @@ const isPlaceholderEnv = (value?: string) => PLACEHOLDER_ENV_VALUES.has(normaliz
 
 const shouldUseCloudinary = (cloudName?: string, apiKey?: string, apiSecret?: string) => {
   return !isPlaceholderEnv(cloudName) && !isPlaceholderEnv(apiKey) && !isPlaceholderEnv(apiSecret)
+}
+
+const uploadToCloudinary = async (
+  fileBuffer: Buffer,
+  options: { folder: string; resource_type: 'auto' | 'image' },
+) => {
+  const cloudName = normalizeEnv(process.env.CLOUDINARY_CLOUD_NAME)
+  const apiKey = normalizeEnv(process.env.CLOUDINARY_API_KEY)
+  const apiSecret = normalizeEnv(process.env.CLOUDINARY_API_SECRET)
+
+  if (!shouldUseCloudinary(cloudName, apiKey, apiSecret)) {
+    return null
+  }
+
+  const { v2: cloudinary } = await import('cloudinary')
+  cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret })
+
+  const result: any = await new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(options, (error, uploadResult) => {
+      if (error) reject(error)
+      else resolve(uploadResult)
+    })
+    stream.end(fileBuffer)
+  })
+
+  return result
 }
 
 const getAuth = (req: Request) => ({ userId: req.headers.authorization?.split(' ')[1] || null })
@@ -81,6 +109,40 @@ const paymentProofUpload = (req: Request, res: Response, next: NextFunction) => 
   })
 }
 
+const AVATAR_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/pjpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+])
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (AVATAR_MIME_TYPES.has(file.mimetype)) cb(null, true)
+    else cb(new Error('Invalid avatar type. Only image files are allowed.'))
+  },
+})
+
+const avatarSingleUpload = (req: Request, res: Response, next: NextFunction) => {
+  avatarUpload.single('file')(req, res, (err) => {
+    if (!err) return next()
+
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ error: 'Avatar file is too large. Maximum size is 5MB.' })
+      }
+      return res.status(400).json({ error: err.message || 'Invalid avatar upload payload.' })
+    }
+
+    return res.status(400).json({ error: err.message || 'Invalid avatar upload.' })
+  })
+}
+
 // POST /api/uploads/payment-proof
 // Uses Cloudinary if env vars are set, otherwise returns a local stub URL
 router.post('/payment-proof', requireAuth, paymentProofUpload, async (req: AuthedRequest, res: Response) => {
@@ -94,23 +156,17 @@ router.post('/payment-proof', requireAuth, paymentProofUpload, async (req: Authe
     // If Cloudinary is disabled or not configured, return a stub (development mode)
     if (!shouldUseCloudinary(cloudName, apiKey, apiSecret)) {
       console.warn('[upload] Cloudinary disabled/not configured — returning stub URL')
-      return res.json(buildStubUploadResponse())
+      return res.json(buildStubUploadResponse('Payment+Proof'))
     }
 
-    // Dynamic import to avoid crash if cloudinary is not installed
-    const { v2: cloudinary } = await import('cloudinary')
-    cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret })
-
-    const result: any = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        { folder: 'haq/payment-proofs', resource_type: 'auto' },
-        (error, uploadResult) => {
-          if (error) reject(error)
-          else resolve(uploadResult)
-        },
-      )
-      stream.end(req.file!.buffer)
+    const result = await uploadToCloudinary(req.file.buffer, {
+      folder: 'haq/payment-proofs',
+      resource_type: 'auto',
     })
+
+    if (!result) {
+      return res.json(buildStubUploadResponse('Payment+Proof'))
+    }
 
     return res.json({ url: result.secure_url, public_id: result.public_id })
   } catch (err: any) {
@@ -120,11 +176,53 @@ router.post('/payment-proof', requireAuth, paymentProofUpload, async (req: Authe
 
     if (looksLikeDisabledCloud || looksLikeCloudinaryConfigError) {
       console.warn(`[upload] Cloudinary misconfigured (${message}) — returning stub URL`)
-      return res.json(buildStubUploadResponse())
+      return res.json(buildStubUploadResponse('Payment+Proof'))
     }
 
     console.error('upload error:', err)
     return res.status(500).json({ error: err.message || 'Upload failed' })
+  }
+})
+
+// POST /api/uploads/avatar
+// Uploads profile photo and stores URL in users.profile_photo_url
+router.post('/avatar', requireAuth, avatarSingleUpload, async (req: AuthedRequest, res: Response) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No avatar file uploaded' })
+
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    let avatarUrl = buildStubUploadResponse('Avatar').url
+
+    try {
+      const uploaded = await uploadToCloudinary(req.file.buffer, {
+        folder: 'haq/avatars',
+        resource_type: 'image',
+      })
+
+      if (uploaded?.secure_url) avatarUrl = uploaded.secure_url
+    } catch (uploadErr: any) {
+      const message = String(uploadErr?.message || '')
+      const looksLikeCloudinaryConfigError =
+        /cloud[_\s-]?name\s+is\s+disabled|must\s+supply\s+api_(key|secret)|invalid\s+cloud\s+name/i.test(message)
+
+      if (looksLikeCloudinaryConfigError) {
+        console.warn(`[upload][avatar] Cloudinary misconfigured (${message}) — using stub URL`)
+      } else {
+        throw uploadErr
+      }
+    }
+
+    const { error } = await supabase
+      .from('users')
+      .update({ profile_photo_url: avatarUrl, updated_at: new Date().toISOString() })
+      .eq('id', dbUser.id)
+
+    if (error) throw error
+
+    return res.json({ url: avatarUrl })
+  } catch (err: any) {
+    console.error('avatar upload error:', err)
+    return res.status(500).json({ error: err.message || 'Avatar upload failed' })
   }
 })
 
