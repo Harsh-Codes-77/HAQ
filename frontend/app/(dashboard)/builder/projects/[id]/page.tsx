@@ -289,7 +289,13 @@ export default function BuilderProjectDetailsPage() {
             <button type="button" onClick={() => toast('Edit coming soon')} className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-text">✏️ Edit</button>
             <button type="button" onClick={() => toast('Report coming soon')} className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-text">📄 Report</button>
             {project.status === 'in_progress' && (
-              <button type="button" onClick={() => toast('Dispute flow coming soon')} className="rounded-lg border border-red/40 px-3 py-2 text-sm text-red">⚠️ Raise Dispute</button>
+              <button
+                type="button"
+                onClick={() => router.push(`/builder/disputes?project=${project.id}&raise=1`)}
+                className="rounded-lg border border-red/40 px-3 py-2 text-sm text-red"
+              >
+                ⚠️ Raise Dispute
+              </button>
             )}
           </div>
         </div>
@@ -652,9 +658,25 @@ export default function BuilderProjectDetailsPage() {
         <section className="tab-content min-h-[220px] rounded-xl border border-border bg-card p-8 text-center">
           <p className="text-5xl">⚖️</p>
           <p className="mt-2 font-semibold text-text">Dispute</p>
-          <p className="text-sm text-muted">
-            {project.status === 'in_progress' ? 'This section will be available in the next update.' : 'Only available for active projects'}
-          </p>
+          <p className="text-sm text-muted">{project.status === 'in_progress' ? 'Review existing disputes or raise a new one for this project.' : 'Only available for active projects'}</p>
+          <div className="mt-4 flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => router.push(`/builder/disputes?project=${project.id}`)}
+              className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-text"
+            >
+              View Project Disputes
+            </button>
+            {project.status === 'in_progress' && (
+              <button
+                type="button"
+                onClick={() => router.push(`/builder/disputes?project=${project.id}&raise=1`)}
+                className="rounded-lg border border-red/40 px-3 py-2 text-sm text-red"
+              >
+                Raise New Dispute
+              </button>
+            )}
+          </div>
         </section>
       )}
 

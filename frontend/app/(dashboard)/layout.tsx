@@ -3,17 +3,19 @@
 import { useUser, SignOutButton } from '@clerk/nextjs'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { 
   Home, FolderKanban, Users, ShieldAlert, Settings, LogOut,
   Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X, PlusCircle,
-  ChevronDown, Search, Sun, Moon
+  ChevronDown, Search, Sun, Moon, Star, CircleHelp
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useDashboardStore } from '@/lib/dashboardStore'
 import { useBuilderSummary } from '@/hooks/useBuilderSummary'
+import { useNotificationCounts } from '@/hooks/useNotificationCounts'
+import { useDisputeCounts } from '@/hooks/useDisputeCounts'
 import toast from 'react-hot-toast'
 
 type BadgeType = 'disputes' | 'kyc'
@@ -45,15 +47,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return 'dark'
   })
   const badges = { disputes: 3, kyc: 8 }
-  const { unreadNotifications, openDisputes } = useDashboardStore()
-  const { data: builderSummary } = useBuilderSummary()
+  const {
+    unreadNotifications,
+    openDisputes,
+    setUnreadNotifications,
+    setOpenDisputes,
+  } = useDashboardStore()
 
   const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || 'builder'
-  
   // Backwards compatibility for role string
   const mappedRole = role === 'admin' ? 'super_admin' : role
   const isBuilder = mappedRole === 'builder'
   const isAdmin = ['super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(mappedRole)
+
+  const { data: builderSummary } = useBuilderSummary()
+  const { totalUnread } = useNotificationCounts()
+  const { counts: disputeCounts } = useDisputeCounts(isBuilder)
+
+  useEffect(() => {
+    setUnreadNotifications(totalUnread)
+  }, [setUnreadNotifications, totalUnread])
+
+  useEffect(() => {
+    setOpenDisputes(disputeCounts.open)
+  }, [disputeCounts.open, setOpenDisputes])
 
   const builderPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/builder', icon: Home },
@@ -69,7 +86,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: '🧾 Invoices & TDS', href: '/builder/invoices', icon: Receipt, comingSoon: true },
   ]
 
-  const builderSupportLinks: NavLink[] = []
+  const builderSupportLinks: NavLink[] = [
+    { name: '⚠️ Disputes', href: '/builder/disputes', icon: Gavel },
+    { name: '🔔 Notifications', href: '/builder/notifications', icon: Bell },
+    { name: '⭐ Reviews Given', href: '/builder/reviews', icon: Star, comingSoon: true },
+    { name: '⚙️ Settings', href: '/builder/settings', icon: Settings },
+    { name: '❓ Help & Support', href: '/builder/help', icon: CircleHelp, comingSoon: true },
+  ]
 
   const contractorLinks: NavLink[] = [
     { name: 'Overview', href: '/contractor', icon: Home },
@@ -103,7 +126,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const userMenuLabel = user?.firstName || (isAdmin ? 'Admin' : isBuilder ? 'Builder' : 'Contractor')
   const accountSettingsHref = isAdmin ? '/admin/settings' : isBuilder ? '/builder' : '/contractor/settings'
   const helpHref = isAdmin ? '/admin/overview' : isBuilder ? '/builder' : '/contractor'
-  const notificationsHref = isAdmin ? '/admin/notifications' : '/builder'
+  const notificationsHref = isAdmin ? '/admin/notifications' : '/builder/notifications'
 
   const pageMeta = useMemo(() => {
     const map: Record<string, { title: string; subtitle: string }> = {
@@ -112,6 +135,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/builder/projects/new': { title: 'Post New Project', subtitle: 'Create project and define milestones' },
       '/builder/contractors': { title: 'Browse Contractors', subtitle: 'Discover verified contractors for your projects' },
       '/builder/payments': { title: 'Payments & Escrow', subtitle: 'Manage your project funds, escrow accounts, and payment history' },
+      '/builder/disputes': { title: 'Disputes', subtitle: 'Manage and track all your project disputes' },
+      '/builder/notifications': { title: 'Notifications', subtitle: 'Stay updated with payments, milestones, and dispute events' },
+      '/builder/settings': { title: 'Settings', subtitle: 'Manage your account and preferences' },
     }
 
     for (const key of Object.keys(map)) {
@@ -212,7 +238,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <Link
                     key={link.name}
                     href={link.href}
-                    onClick={() => setIsMobileSidebarOpen(false)}
+                    onClick={(event) => {
+                      if (link.comingSoon) {
+                        event.preventDefault()
+                        toast('Coming soon')
+                      }
+                      setIsMobileSidebarOpen(false)
+                    }}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
                       isPathActive
                         ? 'text-text border-border bg-card'
@@ -249,7 +281,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       {link.name}
                     </span>
                     {badgeCount > 0 && (
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${link.href === '/builder/disputes' ? 'bg-red/15 text-red' : 'bg-card text-muted'}`}>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                        link.href === '/builder/disputes'
+                          ? 'bg-red/15 text-red'
+                          : link.href === '/builder/notifications'
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-card text-muted'
+                      }`}>
                         {badgeCount}
                       </span>
                     )}

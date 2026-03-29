@@ -306,3 +306,69 @@ CREATE INDEX IF NOT EXISTS idx_funding_requests_status
 -- Add UTR tracking to transactions
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS utr_number TEXT;
 
+-- ---------------------------------------------------------------------------
+-- Builder Disputes, Notifications, and Settings milestone migration
+-- ---------------------------------------------------------------------------
+
+-- Dispute responses timeline entries
+CREATE TABLE IF NOT EXISTS dispute_responses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  dispute_id UUID REFERENCES disputes(id) ON DELETE CASCADE,
+  author_id UUID REFERENCES users(id),
+  author_role TEXT NOT NULL CHECK (author_role IN ('builder', 'contractor', 'admin')),
+  message TEXT NOT NULL,
+  evidence_urls TEXT[] DEFAULT '{}',
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_dispute_responses_dispute
+  ON dispute_responses(dispute_id);
+
+-- Notification preferences per user
+CREATE TABLE IF NOT EXISTS notification_preferences (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) UNIQUE,
+  preferences JSONB DEFAULT '{}',
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Soft delete support for notifications
+ALTER TABLE notifications
+  ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+-- User settings and KYC metadata
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account_holder TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_name TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account_masked TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account_encrypted TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_ifsc TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bank_account_type TEXT DEFAULT 'savings';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pan_number TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pan_verified BOOLEAN DEFAULT false;
+
+-- Ensure evidence_urls exists and defaults to empty array
+ALTER TABLE disputes
+  ADD COLUMN IF NOT EXISTS evidence_urls TEXT[] DEFAULT '{}';
+
+-- Expand disputes status check to include withdrawn
+DO $$
+BEGIN
+  ALTER TABLE disputes DROP CONSTRAINT IF EXISTS disputes_status_check;
+  ALTER TABLE disputes
+    ADD CONSTRAINT disputes_status_check
+    CHECK (status IN ('open', 'under_review', 'resolved_builder', 'resolved_contractor', 'escalated', 'withdrawn'));
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_unread
+  ON notifications(user_id, is_read)
+  WHERE deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_disputes_project_id
+  ON disputes(project_id);
+
+CREATE INDEX IF NOT EXISTS idx_dispute_responses_dispute_id
+  ON dispute_responses(dispute_id);
+
