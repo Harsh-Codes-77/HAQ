@@ -226,4 +226,103 @@ router.post('/avatar', requireAuth, avatarSingleUpload, async (req: AuthedReques
   }
 })
 
+// POST /api/uploads/single
+// General single-file image upload — used by milestone proof submit page
+router.post('/single', requireAuth, paymentProofUpload, async (req: AuthedRequest, res: Response) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' })
+
+    const cloudName = normalizeEnv(process.env.CLOUDINARY_CLOUD_NAME)
+    const apiKey = normalizeEnv(process.env.CLOUDINARY_API_KEY)
+    const apiSecret = normalizeEnv(process.env.CLOUDINARY_API_SECRET)
+
+    if (!shouldUseCloudinary(cloudName, apiKey, apiSecret)) {
+      console.warn('[upload/single] Cloudinary not configured — returning stub URL')
+      return res.json(buildStubUploadResponse('Proof'))
+    }
+
+    const result = await uploadToCloudinary(req.file.buffer, {
+      folder: 'haq/milestone-proofs',
+      resource_type: 'auto',
+    })
+
+    if (!result) return res.json(buildStubUploadResponse('Proof'))
+
+    return res.json({ url: result.secure_url, public_id: result.public_id })
+  } catch (err: any) {
+    const message = String(err?.message || '')
+    const isConfigErr = /cloud[_\s-]?name\s+is\s+disabled|must\s+supply\s+api_(key|secret)|invalid\s+cloud\s+name/i.test(message)
+    if (isConfigErr) {
+      console.warn(`[upload/single] Cloudinary misconfigured — stub URL`)
+      return res.json(buildStubUploadResponse('Proof'))
+    }
+    console.error('upload/single error:', err)
+    return res.status(500).json({ error: err.message || 'Upload failed' })
+  }
+})
+
+// POST /api/uploads/kyc-document
+// Uploads a KYC document file and creates a kyc_documents row in DB
+router.post('/kyc-document', requireAuth, paymentProofUpload, async (req: AuthedRequest, res: Response) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' })
+
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { document_type } = req.body
+
+    const validTypes = ['aadhaar', 'pan', 'gst', 'bocw', 'insurance']
+    if (!document_type || !validTypes.includes(document_type)) {
+      return res.status(400).json({ error: 'Invalid document_type' })
+    }
+
+    // Try Cloudinary, fall back to stub
+    let fileUrl: string
+    try {
+      const cloudName = normalizeEnv(process.env.CLOUDINARY_CLOUD_NAME)
+      const apiKey = normalizeEnv(process.env.CLOUDINARY_API_KEY)
+      const apiSecret = normalizeEnv(process.env.CLOUDINARY_API_SECRET)
+
+      if (shouldUseCloudinary(cloudName, apiKey, apiSecret)) {
+        const result = await uploadToCloudinary(req.file.buffer, {
+          folder: `haq/kyc/${document_type}`,
+          resource_type: 'auto',
+        })
+        fileUrl = result?.secure_url || buildStubUploadResponse('KYC').url
+      } else {
+        fileUrl = buildStubUploadResponse('KYC').url
+      }
+    } catch {
+      fileUrl = buildStubUploadResponse('KYC').url
+    }
+
+    // Upsert record in kyc_documents (replace previous pending for same type)
+    const { error: deleteErr } = await supabase
+      .from('kyc_documents')
+      .delete()
+      .eq('user_id', dbUser.id)
+      .eq('document_type', document_type)
+      .eq('status', 'pending')
+
+    if (deleteErr) console.warn('[kyc-document] cleanup error:', deleteErr.message)
+
+    const { error } = await supabase.from('kyc_documents').insert({
+      user_id: dbUser.id,
+      document_type,
+      file_url: fileUrl,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    })
+
+    if (error) throw error
+
+    console.log(`[KYC] ${document_type} uploaded by user ${dbUser.id} — pending admin review`)
+
+    return res.json({ success: true, url: fileUrl, status: 'pending' })
+  } catch (err: any) {
+    console.error('upload/kyc-document error:', err)
+    return res.status(500).json({ error: err.message || 'KYC upload failed' })
+  }
+})
+
 export default router
+

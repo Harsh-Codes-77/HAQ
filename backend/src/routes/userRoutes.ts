@@ -107,4 +107,47 @@ router.get('/unsubscribe', async (req: any, res: any) => {
   return res.status(200).json({ success: true, message: 'Unsubscribed successfully.' })
 })
 
+// POST /api/users/set-role
+// Update user role in Clerk publicMetadata + DB
+router.post('/set-role', requireClerkId, async (req: any, res: any) => {
+  const { role } = req.body
+  const clerkId = req.clerkId
+
+  if (!['builder', 'contractor'].includes(role)) {
+    return res.status(400).json({ error: 'Invalid role. Must be builder or contractor.' })
+  }
+
+  try {
+    // Update Clerk publicMetadata
+    await clerkClient.users.updateUser(clerkId, {
+      publicMetadata: { role },
+    })
+
+    // Upsert user in DB with new role
+    const clerkUser = await clerkClient.users.getUser(clerkId)
+    const email = clerkUser.emailAddresses[0]?.emailAddress || `${clerkId}@placeholder.local`
+    const fullName = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || 'User'
+
+    const { data, error } = await supabase
+      .from('users')
+      .upsert(
+        { clerk_id: clerkId, email, full_name: fullName, role, is_active: true, updated_at: new Date().toISOString() },
+        { onConflict: 'clerk_id' }
+      )
+      .select('id, role')
+      .single()
+
+    if (error) {
+      console.error('DB role update error:', error)
+      return res.status(500).json({ error: 'Failed to update role in database' })
+    }
+
+    return res.json({ success: true, role, user_id: data.id })
+  } catch (err: any) {
+    console.error('POST /api/users/set-role error:', err)
+    return res.status(500).json({ error: err.message || 'Failed to set role' })
+  }
+})
+
 export default router
+

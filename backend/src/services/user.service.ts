@@ -6,6 +6,18 @@ type DbUser = {
   role: string
   full_name: string
   email: string
+  city?: string
+  state?: string
+  bio?: string
+  gst_number?: string
+  aadhaar_verified?: boolean
+  specializations?: string[]
+  profile_photo_url?: string
+  bank_account_masked?: string
+  available_for_work?: boolean
+  experience_level?: string
+  years_experience?: number
+  profile_completion?: number
 }
 
 const normalizeRole = (rawRole?: string) => {
@@ -17,7 +29,7 @@ export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
   // 1. Check DB first to avoid unnecessary Clerk API calls
   const { data: existingUser } = await supabase
     .from('users')
-    .select('id, role, full_name, email')
+    .select('id, role, full_name, email, city, state, bio, gst_number, aadhaar_verified, specializations, profile_photo_url, bank_account_masked, available_for_work, experience_level, years_experience, profile_completion')
     .eq('clerk_id', clerkUserId)
     .single()
 
@@ -49,7 +61,7 @@ export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
       },
       { onConflict: 'clerk_id' },
     )
-    .select('id, role, full_name, email')
+    .select('id, role, full_name, email, city, state, bio, gst_number, aadhaar_verified, specializations, profile_photo_url, bank_account_masked, available_for_work, experience_level, years_experience, profile_completion')
     .single()
 
   if (error || !dbUser) {

@@ -1,0 +1,301 @@
+'use client'
+
+import { useState } from 'react'
+import Link from 'next/link'
+import { Search, MapPin, IndianRupee, Calendar, ChevronRight, Filter, CheckCircle } from 'lucide-react'
+import { useBrowseProjects } from '@/hooks/useBrowseProjects'
+import { useContractorInvitations } from '@/hooks/useContractorInvitations'
+import { useContractorProjects } from '@/hooks/useContractorProjects'
+import toast from 'react-hot-toast'
+
+const formatINR = (v: number) => `₹${(v || 0).toLocaleString('en-IN')}`
+
+const projectTypeLabels: Record<string, string> = {
+  residential: '🏠 Residential',
+  commercial: '🏢 Commercial',
+  industrial: '🏭 Industrial',
+  renovation: '🔧 Renovation',
+}
+
+const TABS = ['Open Projects', 'My Invitations', 'Applied'] as const
+type Tab = typeof TABS[number]
+
+const budgetRanges = [
+  { label: 'All Budgets', value: 'all' },
+  { label: 'Under ₹5L', value: 'under5' },
+  { label: '₹5L – ₹20L', value: '5to20' },
+  { label: '₹20L – ₹1Cr', value: '20to1cr' },
+  { label: 'Over ₹1Cr', value: 'over1cr' },
+]
+
+function OpenProjectsTab() {
+  const [search, setSearch] = useState('')
+  const [city, setCity] = useState('all')
+  const [type, setType] = useState('all')
+  const [budgetRange, setBudgetRange] = useState('all')
+  const [sort, setSort] = useState('newest')
+
+  const { projects, total, cities, loading, error } = useBrowseProjects({
+    search, city, type, budget_range: budgetRange, sort,
+  })
+
+  return (
+    <div className="space-y-4">
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3 items-center">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search projects..."
+            className="w-full rounded-xl border border-border bg-card pl-9 pr-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
+          />
+        </div>
+
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+        >
+          <option value="all">All Types</option>
+          <option value="residential">Residential</option>
+          <option value="commercial">Commercial</option>
+          <option value="industrial">Industrial</option>
+          <option value="renovation">Renovation</option>
+        </select>
+
+        <select
+          value={budgetRange}
+          onChange={(e) => setBudgetRange(e.target.value)}
+          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+        >
+          {budgetRanges.map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </select>
+
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+        >
+          <option value="newest">Newest First</option>
+          <option value="budget_high">Budget: High to Low</option>
+          <option value="deadline">Earliest Deadline</option>
+        </select>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-[rgba(239,68,68,0.35)] bg-[rgba(239,68,68,0.08)] p-3 text-sm text-[#EF4444]">{error}</div>
+      )}
+
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+              <div className="h-4 w-40 animate-pulse rounded bg-border" />
+              <div className="h-3 w-24 animate-pulse rounded bg-border" />
+              <div className="h-8 animate-pulse rounded bg-border" />
+            </div>
+          ))}
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <p className="text-4xl mb-3">🔍</p>
+          <p className="font-syne text-lg font-semibold text-text">No open projects found</p>
+          <p className="mt-1 text-sm text-muted">Try adjusting your filters</p>
+        </div>
+      ) : (
+        <>
+          <p className="text-xs text-muted">{total} project{total !== 1 ? 's' : ''} found</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {projects.map((project) => (
+              <div key={project.id} className="rounded-2xl border border-border bg-card p-5 space-y-4 hover:border-border/70 transition-colors">
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <span className="text-xs text-muted">{projectTypeLabels[project.project_type] || project.project_type}</span>
+                    {project.has_applied && (
+                      <span className="flex items-center gap-1 text-[10px] text-[#22C55E] bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.3)] rounded-full px-2 py-0.5 font-semibold">
+                        <CheckCircle className="w-2.5 h-2.5" /> Applied
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-sm font-semibold text-text line-clamp-2">{project.title}</h3>
+                  <div className="flex items-center gap-1 mt-1">
+                    <MapPin className="w-3 h-3 text-muted" />
+                    <p className="text-xs text-muted">{project.city}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 text-xs">
+                  <div className="flex items-center gap-1">
+                    <IndianRupee className="w-3 h-3 text-muted" />
+                    <span className="font-semibold text-text">{formatINR(project.total_amount)}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-muted" />
+                    <span className="text-muted">
+                      {project.end_date ? new Date(project.end_date).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : 'TBD'}
+                    </span>
+                  </div>
+                  <span className="text-muted">{project.milestone_count} milestones</span>
+                </div>
+
+                {project.description && (
+                  <p className="text-xs text-muted line-clamp-2">{project.description}</p>
+                )}
+
+                <div className="flex items-center justify-between">
+                  <div className="text-xs text-muted">
+                    {project.days_since_posted === 0 ? 'Posted today' : `${project.days_since_posted}d ago`}
+                    <span className="mx-1.5 text-border">·</span>
+                    {project.builder_name} · {project.builder_city}
+                  </div>
+                  <Link
+                    href={`/contractor/browse/${project.id}`}
+                    className="flex items-center gap-1 rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+                  >
+                    {project.has_applied ? 'View' : 'Apply'} <ChevronRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function InvitationsTab() {
+  const { invitations, loading, error, decline } = useContractorInvitations()
+
+  const handleDecline = async (id: string) => {
+    try {
+      await decline(id)
+      toast.success('Invitation declined')
+    } catch {
+      toast.error('Failed to decline invitation')
+    }
+  }
+
+  if (loading) return (
+    <div className="space-y-3">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <div key={i} className="h-24 animate-pulse rounded-2xl bg-border" />
+      ))}
+    </div>
+  )
+
+  if (error) return (
+    <div className="rounded-xl border border-[rgba(239,68,68,0.35)] bg-[rgba(239,68,68,0.08)] p-3 text-sm text-[#EF4444]">{error}</div>
+  )
+
+  if (invitations.length === 0) return (
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <p className="text-4xl mb-3">📬</p>
+      <p className="font-syne text-lg font-semibold text-text">No pending invitations</p>
+      <p className="mt-1 text-sm text-muted">Builders will invite you directly when they find your profile</p>
+    </div>
+  )
+
+  return (
+    <div className="space-y-3">
+      {invitations.map((inv) => (
+        <div key={inv.id} className="rounded-2xl border border-border bg-card p-5">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <h3 className="text-sm font-semibold text-text">{inv.project_title}</h3>
+              <p className="text-xs text-muted mt-0.5">
+                From {inv.builder_name} · {inv.builder_city}
+                <span className="mx-1.5 text-border">·</span>
+                {new Date(inv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+              </p>
+            </div>
+            <span className="text-sm font-semibold text-text flex-shrink-0">{formatINR(inv.project_amount)}</span>
+          </div>
+
+          {inv.message && (
+            <p className="text-xs text-muted bg-bg rounded-lg px-3 py-2 mb-3 italic">&ldquo;{inv.message}&rdquo;</p>
+          )}
+
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/contractor/browse/${inv.project_id}`}
+              className="flex-1 rounded-xl border border-primary/40 py-2 text-center text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
+            >
+              View & Apply
+            </Link>
+            <button
+              onClick={() => handleDecline(inv.id)}
+              className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors"
+            >
+              Decline
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AppliedTab() {
+  const { projects } = useContractorProjects()
+  // We'll use real applications data from contractor projects (those are accepted ones)
+  // For pending applications, we show a simplified view
+
+  return (
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <p className="text-4xl mb-3">📝</p>
+      <p className="font-syne text-lg font-semibold text-text">Application Tracker</p>
+      <p className="mt-1 text-sm text-muted">
+        Projects you&apos;ve applied to will appear here.
+      </p>
+      {projects.length > 0 && (
+        <div className="mt-6 w-full max-w-lg space-y-3">
+          {projects.map((p) => (
+            <div key={p.id} className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
+              <div>
+                <p className="text-sm font-medium text-text">{p.title}</p>
+                <p className="text-xs text-muted">{p.city}</p>
+              </div>
+              <span className="rounded-full bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.3)] px-2.5 py-1 text-xs font-semibold text-[#22C55E]">
+                Accepted
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function BrowseProjectsPage() {
+  const [activeTab, setActiveTab] = useState<Tab>('Open Projects')
+
+  return (
+    <div className="page-content space-y-6">
+      {/* Tabs */}
+      <div className="border-b border-border">
+        <div className="flex gap-0">
+          {TABS.map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                activeTab === tab ? 'text-text border-primary' : 'text-muted border-transparent hover:text-text/80'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {activeTab === 'Open Projects' && <OpenProjectsTab />}
+      {activeTab === 'My Invitations' && <InvitationsTab />}
+      {activeTab === 'Applied' && <AppliedTab />}
+    </div>
+  )
+}
