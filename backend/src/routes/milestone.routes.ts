@@ -187,4 +187,143 @@ router.put('/milestones/:id/reject', requireAuth, async (req: AuthedRequest, res
   }
 })
 
+// GET /api/milestones/:id/details — for contractor submit proof page
+router.get('/milestones/:id/details', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id } = req.params
+
+    const { data: milestone, error } = await supabase
+      .from('milestones')
+      .select(`
+        id, title, description, amount, sequence_order, deadline,
+        status, submitted_at, proof_url, proof_description, rejection_reason,
+        project:projects!project_id(
+          id, title, city, project_type, status, contractor_id,
+          builder:users!builder_id(full_name)
+        )
+      `)
+      .eq('id', id)
+      .single()
+
+    if (error || !milestone) return res.status(404).json({ error: 'Milestone not found' })
+
+    const project = milestone.project as any
+    if (project?.contractor_id !== dbUser.id) {
+      return res.status(403).json({ error: 'Not authorized' })
+    }
+
+    return res.json({
+      ...milestone,
+      project_title: project?.title,
+      project_city: project?.city,
+      project_type: project?.project_type,
+      project_status: project?.status,
+      builder_name: project?.builder?.full_name ? String(project.builder.full_name).split(' ')[0] : 'Builder',
+      net_amount: Number(milestone.amount) * 0.965,
+    })
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message })
+  }
+})
+
+// PUT /api/milestones/:id/submit — contractor submits proof
+router.put('/milestones/:id/submit', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id } = req.params
+    const { proof_description, proof_urls, video_url, document_urls } = req.body
+
+    if (!proof_description || String(proof_description).length < 50) {
+      return res.status(400).json({ error: 'Proof description must be at least 50 characters' })
+    }
+    if (!proof_urls || !Array.isArray(proof_urls) || proof_urls.length === 0) {
+      return res.status(400).json({ error: 'At least one photo is required' })
+    }
+
+    const { data: milestone } = await supabase
+      .from('milestones')
+      .select('id, project_id, title, status, sequence_order')
+      .eq('id', id)
+      .single()
+
+    if (!milestone) return res.status(404).json({ error: 'Milestone not found' })
+
+    // Verify contractor owns this project
+    const { data: project } = await supabase
+      .from('projects')
+      .select('id, title, contractor_id, builder_id, status')
+      .eq('id', milestone.project_id)
+      .single()
+
+    if (!project || project.contractor_id !== dbUser.id) {
+      return res.status(403).json({ error: 'Not authorized to submit this milestone' })
+    }
+
+    if (milestone.status !== 'pending') {
+      return res.status(400).json({ error: `Milestone cannot be submitted in status: ${milestone.status}` })
+    }
+
+    // Verify previous milestones are paid (if not first)
+    if (milestone.sequence_order > 1) {
+      const { data: prevMilestone } = await supabase
+        .from('milestones')
+        .select('status')
+        .eq('project_id', milestone.project_id)
+        .eq('sequence_order', milestone.sequence_order - 1)
+        .single()
+      if (!prevMilestone || prevMilestone.status !== 'paid') {
+        return res.status(400).json({ error: 'Previous milestone must be paid before submitting this one' })
+      }
+    }
+
+    // Update milestone
+    const { error: updateError } = await supabase
+      .from('milestones')
+      .update({
+        status: 'submitted',
+        proof_url: proof_urls[0],
+        proof_description: String(proof_description).trim(),
+        submitted_at: new Date().toISOString(),
+        rejection_reason: null,
+      })
+      .eq('id', id)
+
+    if (updateError) throw updateError
+
+    // Store all proof files
+    if (proof_urls.length > 0) {
+      const proofFiles = proof_urls.map((url: string) => ({
+        milestone_id: id,
+        file_url: url,
+        file_type: 'image',
+      }))
+      await supabase.from('milestone_proof_files').insert(proofFiles).select()
+    }
+
+    // Update project status
+    await supabase
+      .from('projects')
+      .update({ status: 'in_progress' })
+      .eq('id', milestone.project_id)
+      .eq('status', 'funded')
+
+    // Notify builder
+    await supabase.from('notifications').insert({
+      user_id: project.builder_id,
+      title: 'Milestone Submitted for Review 🏗️',
+      message: `${dbUser.full_name} has submitted proof for "${milestone.title}" on ${project.title}`,
+      type: 'milestone',
+      action_url: `/builder/projects/${milestone.project_id}?tab=milestones`,
+      is_read: false,
+    })
+
+    return res.json({ success: true })
+  } catch (err: any) {
+    console.error('PUT /api/milestones/:id/submit error:', err)
+    return res.status(500).json({ error: err.message })
+  }
+})
+
 export default router
+

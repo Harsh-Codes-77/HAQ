@@ -94,14 +94,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: '❓ Help & Support', href: '/builder/help', icon: CircleHelp, comingSoon: true },
   ]
 
-  const contractorLinks: NavLink[] = [
+  const contractorPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/contractor', icon: Home },
-    { name: 'Browse Projects', href: '/contractor/projects', icon: FolderKanban },
+    { name: '🔍 Browse Projects', href: '/contractor/browse', icon: Search },
     { name: 'My Active Projects', href: '/contractor/active-projects', icon: FileSignature },
     { name: 'Submit Milestones', href: '/contractor/milestones', icon: ShieldAlert },
-    { name: 'Earnings & Payments', href: '/contractor/earnings', icon: DollarSign },
-    { name: 'My Profile & KYC', href: '/contractor/profile', icon: UserCircle },
-    { name: 'Settings', href: '/contractor/settings', icon: Settings },
+  ]
+
+  const contractorFinancialLinks: NavLink[] = [
+    { name: '💰 Earnings & Payments', href: '/contractor/earnings', icon: DollarSign },
+    { name: '🧾 TDS Records', href: '/contractor/tds', icon: Receipt, comingSoon: true },
+  ]
+
+  const contractorProfileLinks: NavLink[] = [
+    { name: '🔔 Notifications', href: '/contractor/notifications', icon: Bell },
+    { name: '👤 My Profile & KYC', href: '/contractor/profile', icon: UserCircle },
+    { name: '⚙️ Settings', href: '/contractor/settings', icon: Settings },
   ]
 
   const adminLinks: NavLink[] = [
@@ -118,15 +126,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: 'Settings', href: '/admin/settings', icon: Settings },
   ]
 
-  const links = isAdmin ? adminLinks : isBuilder ? [...builderPrimaryLinks, ...builderFinancialLinks, ...builderSupportLinks] : contractorLinks
+  const contractorAllLinks = [...contractorPrimaryLinks, ...contractorFinancialLinks, ...contractorProfileLinks]
+  const links = isAdmin ? adminLinks : isBuilder ? [...builderPrimaryLinks, ...builderFinancialLinks, ...builderSupportLinks] : contractorAllLinks
   const builderPrimaryActiveHref = getMostSpecificActiveHref(pathname, builderPrimaryLinks.map((link) => link.href))
   const builderFinancialActiveHref = getMostSpecificActiveHref(pathname, builderFinancialLinks.map((link) => link.href))
   const builderSupportActiveHref = getMostSpecificActiveHref(pathname, builderSupportLinks.map((link) => link.href))
+  const contractorPrimaryActiveHref = getMostSpecificActiveHref(pathname, contractorPrimaryLinks.map((l) => l.href))
+  const contractorFinancialActiveHref = getMostSpecificActiveHref(pathname, contractorFinancialLinks.map((l) => l.href))
+  const contractorProfileActiveHref = getMostSpecificActiveHref(pathname, contractorProfileLinks.map((l) => l.href))
   const generalActiveHref = getMostSpecificActiveHref(pathname, links.map((link) => link.href))
+  const isContractor = !isAdmin && !isBuilder
   const userMenuLabel = user?.firstName || (isAdmin ? 'Admin' : isBuilder ? 'Builder' : 'Contractor')
   const accountSettingsHref = isAdmin ? '/admin/settings' : isBuilder ? '/builder' : '/contractor/settings'
   const helpHref = isAdmin ? '/admin/overview' : isBuilder ? '/builder' : '/contractor'
-  const notificationsHref = isAdmin ? '/admin/notifications' : '/builder/notifications'
+  const notificationsHref = isAdmin ? '/admin/notifications' : isBuilder ? '/builder/notifications' : '/contractor/notifications'
 
   const pageMeta = useMemo(() => {
     const map: Record<string, { title: string; subtitle: string }> = {
@@ -138,6 +151,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/builder/disputes': { title: 'Disputes', subtitle: 'Manage and track all your project disputes' },
       '/builder/notifications': { title: 'Notifications', subtitle: 'Stay updated with payments, milestones, and dispute events' },
       '/builder/settings': { title: 'Settings', subtitle: 'Manage your account and preferences' },
+      '/contractor': { title: 'Contractor Overview', subtitle: 'Your active projects, milestones, and earnings' },
+      '/contractor/browse': { title: 'Browse Projects', subtitle: 'Find open projects and track your applications' },
+      '/contractor/active-projects': { title: 'Active Projects', subtitle: 'Track your ongoing project progress and milestones' },
+      '/contractor/milestones': { title: 'Milestone Submissions', subtitle: 'Submit proof-of-work and track approvals' },
+      '/contractor/earnings': { title: 'Earnings & Payments', subtitle: 'Your payment history and pending releases' },
+      '/contractor/tds': { title: 'TDS Records', subtitle: 'Tax deducted at source records' },
+      '/contractor/notifications': { title: 'Notifications', subtitle: 'Stay updated with project and payment events' },
+      '/contractor/profile': { title: 'Profile & KYC', subtitle: 'Manage your profile, documents and availability' },
+      '/contractor/settings': { title: 'Settings', subtitle: 'Manage your account and preferences' },
     }
 
     for (const key of Object.keys(map)) {
@@ -295,27 +317,97 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 )
               })}
             </>
+          ) : isContractor ? (
+            <>
+              <p className="text-[10px] font-semibold text-muted mb-3 uppercase tracking-[0.14em] px-2">Contractor Menu</p>
+              {contractorPrimaryLinks.map((link) => {
+                const Icon = link.icon
+                const isActive = contractorPrimaryActiveHref === link.href
+                return (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onClick={(event) => {
+                      if (link.comingSoon) { event.preventDefault(); toast('Coming soon') }
+                      setIsMobileSidebarOpen(false)
+                    }}
+                    className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 border ${
+                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-primary' : ''}`} />
+                      {link.name}
+                    </span>
+                  </Link>
+                )
+              })}
+
+              <p className="text-[10px] font-syne font-semibold text-muted mb-3 mt-5 uppercase tracking-[0.2em] px-2">Financials</p>
+              {contractorFinancialLinks.map((link) => {
+                const Icon = link.icon
+                const isActive = contractorFinancialActiveHref === link.href
+                return (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onClick={(event) => {
+                      if (link.comingSoon) { event.preventDefault(); toast('Coming soon') }
+                      setIsMobileSidebarOpen(false)
+                    }}
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
+                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-primary' : ''}`} />
+                      {link.name}
+                    </span>
+                  </Link>
+                )
+              })}
+
+              <p className="text-[10px] font-syne font-semibold text-muted mb-3 mt-5 uppercase tracking-[0.2em] px-2">Profile</p>
+              {contractorProfileLinks.map((link) => {
+                const Icon = link.icon
+                const isActive = contractorProfileActiveHref === link.href
+                const badgeCount = link.href === '/contractor/notifications' ? unreadNotifications : 0
+                return (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onClick={() => setIsMobileSidebarOpen(false)}
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
+                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-primary' : ''}`} />
+                      {link.name}
+                    </span>
+                    {badgeCount > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300">
+                        {badgeCount}
+                      </span>
+                    )}
+                  </Link>
+                )
+              })}
+            </>
           ) : (
             <>
-              <div className="text-xs font-semibold text-muted mb-4 uppercase tracking-[0.14em] px-2">
-                {isAdmin ? 'Admin Menu' : 'Contractor Menu'}
-              </div>
+              <div className="text-xs font-semibold text-muted mb-4 uppercase tracking-[0.14em] px-2">Admin Menu</div>
               {links.map((link) => {
                 const Icon = link.icon
-                const isPathActive = generalActiveHref === link.href
-                const isActive = isPathActive
-
+                const isActive = generalActiveHref === link.href
                 const badgeCount = link.badgeType ? badges[link.badgeType] : 0
-
                 return (
                   <Link
                     key={link.name}
                     href={link.href}
                     onClick={() => setIsMobileSidebarOpen(false)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-card text-text border border-border'
-                        : 'text-muted hover:text-text hover:bg-card/60 border border-transparent'
+                      isActive ? 'bg-card text-text border border-border' : 'text-muted hover:text-text hover:bg-card/60 border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -325,9 +417,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     {badgeCount > 0 && (
                       <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
                         link.badgeType === 'disputes' ? 'bg-red/15 text-red' : 'bg-card text-muted'
-                      }`}>
-                        {badgeCount}
-                      </span>
+                      }`}>{badgeCount}</span>
                     )}
                   </Link>
                 )

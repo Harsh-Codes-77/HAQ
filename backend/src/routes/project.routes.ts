@@ -360,4 +360,227 @@ router.put('/projects/:id/notes', requireAuth, async (req: AuthedRequest, res: R
   }
 })
 
+// GET /api/projects/public — contractor browses open projects
+router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const {
+      search = '', city = 'all', type = 'all',
+      budget_range = 'all', sort = 'newest', page = '1', limit = '12'
+    } = req.query as Record<string, string>
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1)
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 12))
+    const offset = (pageNum - 1) * limitNum
+
+    let query = supabase
+      .from('projects')
+      .select(`
+        id, title, description, project_type, city, state, total_amount,
+        start_date, end_date, created_at, requirements, note_to_contractors,
+        builder:users!builder_id(full_name, city),
+        milestones(id, title, amount)
+      `, { count: 'exact' })
+      .eq('status', 'open')
+      .is('contractor_id', null)
+
+    if (search && search.trim()) {
+      query = query.or(`title.ilike.%${search.trim()}%,city.ilike.%${search.trim()}%`)
+    }
+    if (city && city !== 'all') query = query.ilike('city', `%${city}%`)
+    if (type && type !== 'all') query = query.eq('project_type', type)
+    if (budget_range === 'under5') query = query.lt('total_amount', 500000)
+    else if (budget_range === '5to20') query = query.gte('total_amount', 500000).lt('total_amount', 2000000)
+    else if (budget_range === '20to1cr') query = query.gte('total_amount', 2000000).lt('total_amount', 10000000)
+    else if (budget_range === 'over1cr') query = query.gte('total_amount', 10000000)
+
+    switch (sort) {
+      case 'budget_high': query = query.order('total_amount', { ascending: false }); break
+      case 'deadline': query = query.order('end_date', { ascending: true, nullsFirst: false }); break
+      default: query = query.order('created_at', { ascending: false })
+    }
+
+    query = query.range(offset, offset + limitNum - 1)
+
+    const { data: projects, count, error } = await query
+    if (error) throw error
+
+    // Check which ones the contractor already applied to
+    const projectIds = (projects || []).map((p: any) => p.id)
+    let appliedMap: Record<string, string> = {}
+    if (projectIds.length > 0) {
+      const { data: apps } = await supabase
+        .from('contractor_applications')
+        .select('project_id, status')
+        .eq('contractor_id', dbUser.id)
+        .in('project_id', projectIds)
+      for (const app of apps || []) appliedMap[app.project_id] = app.status
+    }
+
+    const transformed = (projects || []).map((p: any) => {
+      const ms = Array.isArray(p.milestones) ? p.milestones : []
+      const daysSincePost = Math.floor((Date.now() - new Date(p.created_at).getTime()) / (1000 * 60 * 60 * 24))
+      return {
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        project_type: p.project_type,
+        city: p.city,
+        state: p.state,
+        total_amount: p.total_amount,
+        start_date: p.start_date,
+        end_date: p.end_date,
+        created_at: p.created_at,
+        days_since_posted: daysSincePost,
+        requirements: p.requirements,
+        note_to_contractors: p.note_to_contractors,
+        builder_name: p.builder?.full_name ? String(p.builder.full_name).split(' ')[0] : 'Builder',
+        builder_city: p.builder?.city,
+        milestone_count: ms.length,
+        milestone_previews: ms.slice(0, 2).map((m: any) => m.title),
+        has_applied: !!appliedMap[p.id],
+        application_status: appliedMap[p.id] || null,
+      }
+    })
+
+    // Get unique cities for filter
+    const { data: cityRows } = await supabase
+      .from('projects')
+      .select('city')
+      .eq('status', 'open')
+      .is('contractor_id', null)
+      .not('city', 'is', null)
+    const cities = Array.from(new Set((cityRows || []).map((r: any) => r.city).filter(Boolean))).sort()
+
+    return res.json({
+      projects: transformed,
+      total: count || 0,
+      page: pageNum,
+      total_pages: Math.ceil((count || 0) / limitNum),
+      cities,
+    })
+  } catch (err: any) {
+    console.error('GET /api/projects/public error:', err)
+    return res.status(500).json({ error: err.message })
+  }
+})
+
+// GET /api/projects/public/:id — full project details for application page
+router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id } = req.params
+
+    const { data: project, error } = await supabase
+      .from('projects')
+      .select(`
+        id, title, description, project_type, city, state, total_amount,
+        start_date, end_date, created_at, requirements, note_to_contractors, special_requirements,
+        builder:users!builder_id(
+          id, full_name, city, created_at,
+          built_projects:projects!builder_id(id)
+        ),
+        milestones(id, title, amount, deadline, description, sequence_order)
+      `)
+      .eq('id', id)
+      .eq('status', 'open')
+      .single()
+
+    if (error || !project) return res.status(404).json({ error: 'Project not found' })
+
+    const { data: app } = await supabase
+      .from('contractor_applications')
+      .select('status')
+      .eq('project_id', id)
+      .eq('contractor_id', dbUser.id)
+      .maybeSingle()
+
+    const { count: applicantCount } = await supabase
+      .from('contractor_applications')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', id)
+
+    const builder = project.builder as any
+    const builtCount = Array.isArray(builder?.built_projects) ? builder.built_projects.length : 0
+
+    const milestones = (project.milestones as any[] || []).sort((a: any, b: any) => a.sequence_order - b.sequence_order)
+
+    return res.json({
+      ...project,
+      milestones,
+      builder_name: builder?.full_name ? String(builder.full_name).split(' ')[0] : 'Builder',
+      builder_city: builder?.city,
+      builder_projects_posted: builtCount,
+      has_applied: !!app,
+      application_status: app?.status || null,
+      applicant_count: applicantCount || 0,
+    })
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message })
+  }
+})
+
+// POST /api/projects/:id/apply — contractor applies to a project
+router.post('/projects/:id/apply', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id } = req.params
+    const { cover_message, can_meet_deadline = true, accepts_rates = true, proposed_end_date } = req.body
+
+    if (!cover_message || String(cover_message).length < 100) {
+      return res.status(400).json({ error: 'Cover message must be at least 100 characters' })
+    }
+
+    const { data: project } = await supabase
+      .from('projects')
+      .select('id, title, status, builder_id')
+      .eq('id', id)
+      .single()
+
+    if (!project) return res.status(404).json({ error: 'Project not found' })
+    if (project.status !== 'open') return res.status(400).json({ error: 'Project is not open for applications' })
+
+    const { data: existing } = await supabase
+      .from('contractor_applications')
+      .select('id')
+      .eq('project_id', id)
+      .eq('contractor_id', dbUser.id)
+      .maybeSingle()
+
+    if (existing) return res.status(400).json({ error: 'You have already applied to this project' })
+
+    const { data: app, error } = await supabase
+      .from('contractor_applications')
+      .insert({
+        project_id: id,
+        contractor_id: dbUser.id,
+        cover_message: String(cover_message).trim(),
+        can_meet_deadline,
+        accepts_rates,
+        proposed_end_date: proposed_end_date || null,
+        status: 'pending',
+      })
+      .select('id')
+      .single()
+
+    if (error) throw error
+
+    // Notify builder
+    await supabase.from('notifications').insert({
+      user_id: project.builder_id,
+      title: 'New Application Received! 🎉',
+      message: `${dbUser.full_name} has applied to your project "${project.title}"`,
+      type: 'system',
+      action_url: `/builder/projects/${id}`,
+      is_read: false,
+    })
+
+    return res.json({ success: true, application_id: app.id })
+  } catch (err: any) {
+    console.error('POST /api/projects/:id/apply error:', err)
+    return res.status(500).json({ error: err.message })
+  }
+})
+
 export default router
+
