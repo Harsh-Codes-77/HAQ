@@ -1,12 +1,11 @@
 'use client'
 
-import { useRef, useState, useEffect, use } from 'react'
+import { useRef, useState, useEffect, use, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { 
-  ArrowLeft, ArrowRightLeft, Shield, CheckCircle2, AlertTriangle, 
+  ArrowLeft, ArrowRightLeft, CheckCircle2, AlertTriangle, 
   MessageSquare, Paperclip, Gavel, FolderKanban
 } from 'lucide-react'
 import axios from 'axios'
@@ -39,15 +38,12 @@ interface DisputeDetail {
   against_user: { id: string; full_name: string; email: string; role: string } | null
 }
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
-
 export default function DisputeResolutionPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const disputeId = resolvedParams.id
   
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
-  const router = useRouter()
   
   const [dispute, setDispute] = useState<DisputeDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -60,47 +56,24 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
   const [modalOpen, setModalOpen] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
 
-  useEffect(() => {
-    const fetchDispute = async () => {
-      if (!user?.id) return
-      try {
-        const res = USE_DUMMY_DATA
-          ? { data: { message: 'stub' } }
-          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${disputeId}/full`, {
-              headers: { Authorization: `Bearer ${user.id}` }
-            })
-        
-        if (res.data.message === 'stub') {
-          // Dummy data
-          setDispute({
-            id: disputeId,
-            description: 'The contractor stopped communicating after receiving the second milestone payment and the work quality of the foundation is subpar documented clearly in the photos.',
-            status: 'escalated',
-            priority: 'high',
-            resolution_notes: null,
-            evidence_urls: [
-              'https://placehold.co/600x400/1a1a1a/F5A623?text=Evidence+A',
-              'https://placehold.co/600x400/1a1a1a/22C55E?text=Evidence+B'
-            ],
-            created_at: new Date(Date.now() - 3 * 86400000).toISOString(),
-            resolved_at: null,
-            resolution_amount: null,
-            resolution_winner: null,
-            project: { id: 'proj_1', title: 'Luxury Villa Construction', total_amount: 12000000, escrow_amount: 4000000 },
-            raised_by_user: { id: 'usr_b', full_name: 'Rahul Sharma', email: 'rahul@example.com', role: 'builder' },
-            against_user: { id: 'usr_c', full_name: 'BuildIt Co.', email: 'admin@buildit.in', role: 'contractor' }
-          })
-        } else {
-          setDispute(res.data.dispute)
-        }
-      } catch (err) {
-        toast.error('Failed to load dispute details')
-      } finally {
-        setLoading(false)
-      }
+  const fetchDispute = useCallback(async () => {
+    if (!user?.id) return
+    setLoading(true)
+    try {
+      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${disputeId}/full`, {
+        headers: { Authorization: `Bearer ${user.id}` }
+      })
+      setDispute(res.data.dispute)
+    } catch {
+      toast.error('Failed to load dispute details')
+    } finally {
+      setLoading(false)
     }
-    fetchDispute()
   }, [user?.id, disputeId])
+
+  useEffect(() => {
+    fetchDispute()
+  }, [fetchDispute])
 
   useGSAP(() => {
     if (loading) return
@@ -108,18 +81,25 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
   }, { scope: containerRef, dependencies: [loading] })
 
   const handleResolve = async () => {
+    if (!user?.id || !dispute) return
     if (!winner) return toast.error('Please select an adjudication outcome')
     if (!notes.trim()) return toast.error('Resolution notes are required')
 
     setActionLoading(true)
     try {
-      await new Promise(r => setTimeout(r, 1000)) // stub delay
+      await axios.put(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${dispute.id}/resolve`,
+        {
+          resolution: winner === 'builder' ? 'resolved_builder' : 'resolved_contractor',
+          notes,
+        },
+        { headers: { Authorization: `Bearer ${user.id}` } },
+      )
+
       toast.success('Dispute resolved successfully')
-      if (dispute) {
-        setDispute({ ...dispute, status: `resolved_${winner}`, resolution_winner: winner, resolution_notes: notes, resolved_at: new Date().toISOString() })
-      }
+      await fetchDispute()
       setModalOpen(false)
-    } catch (err) {
+    } catch {
       toast.error('Resolution failed')
     } finally {
       setActionLoading(false)
@@ -217,6 +197,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     {dispute.evidence_urls.map((url, i) => (
                       <a key={i} href={url} target="_blank" rel="noreferrer" className="block relative group overflow-hidden rounded-xl border border-border/50 aspect-video bg-black/50">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={url} alt={`Evidence ${i}`} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
                         <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                            <span className="text-xs font-bold text-white bg-black/60 px-3 py-1.5 rounded-lg border border-white/20">View Full</span>

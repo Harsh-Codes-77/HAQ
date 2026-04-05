@@ -3,7 +3,7 @@ import { supabase } from './supabase.js'
 
 type DbUser = {
   id: string
-  role: string
+  role: 'builder' | 'contractor' | 'admin' | null
   full_name: string
   email: string
   city?: string
@@ -20,9 +20,12 @@ type DbUser = {
   profile_completion?: number
 }
 
-const normalizeRole = (rawRole?: string) => {
-  if (rawRole === 'builder' || rawRole === 'contractor' || rawRole === 'admin') return rawRole
-  return 'builder'
+const normalizeRole = (rawRole?: unknown): DbUser['role'] => {
+  if (typeof rawRole !== 'string') return null
+  const role = rawRole.toLowerCase()
+  if (role === 'builder' || role === 'contractor' || role === 'admin') return role
+  if (role === 'super_admin' || role === 'kyc_reviewer' || role === 'finance' || role === 'dispute_admin') return 'admin'
+  return null
 }
 
 export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
@@ -34,7 +37,13 @@ export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
     .single()
 
   if (existingUser) {
-    return existingUser
+    const existingRole = normalizeRole(existingUser.role)
+    if (existingRole) {
+      return {
+        ...existingUser,
+        role: existingRole,
+      }
+    }
   }
 
   // 2. Fetch from Clerk only if missing from DB
@@ -46,7 +55,9 @@ export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
     throw new Error(`Auth service unavailable: ${clerkErr.message}`)
   }
 
-  const metadataRole = (clerkUser.publicMetadata?.role as string) || (clerkUser.unsafeMetadata?.role as string)
+  const metadataRole =
+    (clerkUser.publicMetadata?.role as string | undefined) ||
+    (clerkUser.unsafeMetadata?.role as string | undefined)
   const role = normalizeRole(metadataRole)
 
   const { data: dbUser, error } = await supabase
@@ -56,7 +67,7 @@ export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
         clerk_id: clerkUserId,
         email: clerkUser.emailAddresses[0]?.emailAddress || `${clerkUserId}@placeholder.local`,
         full_name: `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || 'User',
-        role,
+        role: role,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'clerk_id' },
@@ -69,5 +80,8 @@ export async function syncAndGetUser(clerkUserId: string): Promise<DbUser> {
     throw new Error(`User sync failed: ${error?.message || 'Unknown error'}`)
   }
 
-  return dbUser
+  return {
+    ...dbUser,
+    role: normalizeRole(dbUser.role),
+  }
 }

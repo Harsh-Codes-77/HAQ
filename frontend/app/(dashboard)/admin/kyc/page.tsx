@@ -3,7 +3,7 @@
 import { useRef, useState, useEffect } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
-import { Search, Shield, Filter, FileCheck, X, Check, AlertTriangle, Eye } from 'lucide-react'
+import { Search, Shield, FileCheck, X, Check, AlertTriangle, Eye } from 'lucide-react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { AdminGuard } from '@/components/ui/AdminGuard'
@@ -21,8 +21,6 @@ interface KycSubmission {
   rejection_reasons?: string[]
   submitted_at: string
 }
-
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 
 export default function AdminKycPage() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -45,37 +43,12 @@ export default function AdminKycPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = USE_DUMMY_DATA
-          ? { data: { message: 'stub' } }
-          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/kyc/queue`, {
-              headers: { Authorization: `Bearer ${user.id}` },
-              params: { status: statusFilter }
-            })
-        
-        if (res.data.message === 'stub') {
-          // Dummy data for stubbed endpoint
-          setSubmissions([
-            {
-              id: 'kyc_1', user_id: 'usr_1', user_name: 'Amit Sharma', user_role: 'builder',
-              aadhaar_url: 'https://placehold.co/600x400/1a1a1a/F5A623?text=Aadhaar+Card',
-              pan_url: 'https://placehold.co/600x400/1a1a1a/22C55E?text=PAN+Card',
-              gst_url: 'https://placehold.co/600x400/1a1a1a/3B82F6?text=GST+Certificate',
-              bank_url: 'https://placehold.co/600x400/1a1a1a/A855F7?text=Bank+Statement',
-              status: 'pending', submitted_at: new Date(Date.now() - 86400000).toISOString()
-            },
-            {
-              id: 'kyc_2', user_id: 'usr_2', user_name: 'Ramesh Singh', user_role: 'contractor',
-              aadhaar_url: 'https://placehold.co/600x400/1a1a1a/F5A623?text=Aadhaar+Card',
-              pan_url: 'https://placehold.co/600x400/1a1a1a/22C55E?text=PAN+Card',
-              gst_url: null,
-              bank_url: 'https://placehold.co/600x400/1a1a1a/A855F7?text=Bank+Statement',
-              status: 'pending', submitted_at: new Date(Date.now() - 172800000).toISOString()
-            }
-          ])
-        } else {
-          setSubmissions(res.data.queue)
-        }
-      } catch (err) {
+        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/kyc/queue`, {
+          headers: { Authorization: `Bearer ${user.id}` },
+          params: { status: statusFilter }
+        })
+        setSubmissions(res.data.queue || [])
+      } catch {
         toast.error('Failed to load KYC queue')
       } finally {
         setLoading(false)
@@ -100,9 +73,7 @@ export default function AdminKycPage() {
       setSubmissions(s => s.filter(x => x.id !== selectedKyc.id))
       closeModal()
     } catch {
-      toast.success('KYC Approved (Stub)')
-      setSubmissions(s => s.filter(x => x.id !== selectedKyc.id))
-      closeModal()
+      toast.error('Failed to approve KYC')
     } finally {
       setActionLoading(false)
     }
@@ -125,9 +96,7 @@ export default function AdminKycPage() {
       setSubmissions(s => s.filter(x => x.id !== selectedKyc.id))
       closeModal()
     } catch {
-      toast.success('KYC Rejected (Stub)')
-      setSubmissions(s => s.filter(x => x.id !== selectedKyc.id))
-      closeModal()
+      toast.error('Failed to reject KYC')
     } finally {
       setActionLoading(false)
     }
@@ -272,6 +241,7 @@ export default function AdminKycPage() {
                   )}
                 </div>
                 <div className="flex-1 p-6 flex items-center justify-center overflow-auto relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img 
                     src={selectedKyc[`${activeDocTab}_url` as keyof KycSubmission] as string} 
                     alt={`Document ${activeDocTab}`}

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Search, MapPin, IndianRupee, Calendar, ChevronRight, Filter, CheckCircle } from 'lucide-react'
+import { Search, MapPin, IndianRupee, Calendar, ChevronRight, CheckCircle } from 'lucide-react'
 import { useBrowseProjects } from '@/hooks/useBrowseProjects'
 import { useContractorInvitations } from '@/hooks/useContractorInvitations'
 import { useContractorProjects } from '@/hooks/useContractorProjects'
@@ -63,6 +63,17 @@ function OpenProjectsTab() {
           <option value="commercial">Commercial</option>
           <option value="industrial">Industrial</option>
           <option value="renovation">Renovation</option>
+        </select>
+
+        <select
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+        >
+          <option value="all">All Cities</option>
+          {cities.map((cityName) => (
+            <option key={cityName} value={cityName}>{cityName}</option>
+          ))}
         </select>
 
         <select
@@ -169,7 +180,16 @@ function OpenProjectsTab() {
 }
 
 function InvitationsTab() {
-  const { invitations, loading, error, decline } = useContractorInvitations()
+  const { invitations, loading, error, decline, accept } = useContractorInvitations()
+
+  const handleAccept = async (id: string) => {
+    try {
+      await accept(id)
+      toast.success('Invitation accepted. Project is now in your dashboard.')
+    } catch {
+      toast.error('Failed to accept invitation')
+    }
+  }
 
   const handleDecline = async (id: string) => {
     try {
@@ -221,18 +241,24 @@ function InvitationsTab() {
           )}
 
           <div className="flex items-center gap-2">
-            <Link
-              href={`/contractor/browse/${inv.project_id}`}
-              className="flex-1 rounded-xl border border-primary/40 py-2 text-center text-sm font-semibold text-primary hover:bg-primary/10 transition-colors"
+            <button
+              onClick={() => handleAccept(inv.id)}
+              className="flex-1 rounded-xl border border-[rgba(34,197,94,0.45)] bg-[rgba(34,197,94,0.12)] py-2 text-center text-sm font-semibold text-[#22C55E] hover:bg-[rgba(34,197,94,0.2)] transition-colors"
             >
-              View & Apply
-            </Link>
+              Accept Invitation
+            </button>
             <button
               onClick={() => handleDecline(inv.id)}
               className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors"
             >
               Decline
             </button>
+            <Link
+              href={`/contractor/browse/${inv.project_id}`}
+              className="rounded-xl border border-primary/40 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/10 transition-colors"
+            >
+              View
+            </Link>
           </div>
         </div>
       ))}

@@ -3,11 +3,10 @@
 import { useRef, useState, useEffect } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
-import { useRouter } from 'next/navigation'
 import axios from 'axios'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, BarChart, Bar, Legend
+  PieChart, Pie, Cell, BarChart, Bar
 } from 'recharts'
 import { 
   Users, Building2, HardHat, Wallet, FileCheck, ShieldAlert,
@@ -15,51 +14,98 @@ import {
 } from 'lucide-react'
 import { RealtimeCounter } from '@/components/ui/RealtimeCounter'
 
-// Dummy chart data
-const escrowFlowData = [
-  { name: 'Week 1', deposits: 400000, releases: 240000 },
-  { name: 'Week 2', deposits: 300000, releases: 139800 },
-  { name: 'Week 3', deposits: 200000, releases: 980000 },
-  { name: 'Week 4', deposits: 278000, releases: 390800 },
-]
+type AdminStats = {
+  totalBuilders: number
+  totalContractors: number
+  bannedUsers: number
+  totalProjects: number
+  activeProjects: number
+  openDisputes: number
+  totalEscrow: number
+  pendingKyc: number
+  releasedThisMonth: number
+  platformRevenueMTD: number
+  projectStatusBreakdown?: Record<string, number>
+}
 
-const projectStatusData = [
-  { name: 'Open', value: 12, color: '#3B82F6' },
-  { name: 'Funded', value: 19, color: '#F5A623' },
-  { name: 'In Progress', value: 35, color: '#22C55E' },
-  { name: 'Disputed', value: 4, color: '#EF4444' },
-]
+type AnalyticsPoint = { name: string; revenue: number; escrow: number }
+type UserGrowthPoint = { name: string; builders: number; contractors: number }
+type DisputeMetricPoint = { name: string; resolved: number; escalated: number }
 
-const userGrowthData = [
-  { week: 'W1', builders: 4, contractors: 7 },
-  { week: 'W2', builders: 3, contractors: 5 },
-  { week: 'W3', builders: 8, contractors: 12 },
-  { week: 'W4', builders: 5, contractors: 9 },
-]
+type AdminAnalytics = {
+  revenue_trends: AnalyticsPoint[]
+  user_growth: UserGrowthPoint[]
+  dispute_metrics: DisputeMetricPoint[]
+}
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+type ActivityFeedItem = {
+  id: string
+  action: string
+  resource_type: string
+  resource_id: string
+  actor_name: string
+  actor_role: string
+  created_at: string
+}
+
+type ActionQueueBucket = { key: string; count: number }
+type ActionQueueResponse = {
+  urgent: ActionQueueBucket[]
+  normal: ActionQueueBucket[]
+}
+
+const QUEUE_LABELS: Record<string, string> = {
+  escalated_disputes: 'Escalated disputes waiting for resolution',
+  pending_kyc: 'KYC verifications pending review',
+  stale_projects: 'Projects requiring stale-progress follow-up',
+  frozen_transactions: 'Transactions flagged as frozen/failed',
+}
+
+const projectStatusColors: Record<string, string> = {
+  open: '#3B82F6',
+  funded: '#F5A623',
+  in_progress: '#22C55E',
+  disputed: '#EF4444',
+  completed: '#A855F7',
+  cancelled: '#6B7280',
+}
 
 export default function AdminOverviewPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
-  const router = useRouter()
   const [loading, setLoading] = useState(true)
-  const [stats, setStats] = useState<Record<string, unknown> | null>(null)
+  const [stats, setStats] = useState<AdminStats | null>(null)
+  const [analytics, setAnalytics] = useState<AdminAnalytics>({
+    revenue_trends: [],
+    user_growth: [],
+    dispute_metrics: [],
+  })
+  const [recentActivity, setRecentActivity] = useState<ActivityFeedItem[]>([])
+  const [actionQueue, setActionQueue] = useState<ActionQueueResponse>({ urgent: [], normal: [] })
 
   useEffect(() => {
     const fetchOverview = async () => {
       if (!user?.id) return
-      if (USE_DUMMY_DATA) {
-        setStats({ source: 'dummy' })
-        setLoading(false)
-        return
-      }
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/stats`, {
-          headers: { Authorization: `Bearer ${user.id}` }
-        })
-        // The endpoint is currently stubbed, so we will mix real/stub data
-        setStats(res.data)
+        const [statsRes, analyticsRes, activityRes, queueRes] = await Promise.all([
+          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/stats`, {
+            headers: { Authorization: `Bearer ${user.id}` }
+          }),
+          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/analytics`, {
+            headers: { Authorization: `Bearer ${user.id}` }
+          }),
+          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/overview/activity-feed`, {
+            headers: { Authorization: `Bearer ${user.id}` }
+          }),
+          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/overview/action-queue`, {
+            headers: { Authorization: `Bearer ${user.id}` }
+          }),
+        ])
+
+        setStats(statsRes.data)
+        setAnalytics(analyticsRes.data)
+        setRecentActivity(activityRes.data.feed || [])
+        setActionQueue(queueRes.data || { urgent: [], normal: [] })
       } catch (err) {
         console.error(err)
       } finally {
@@ -78,37 +124,49 @@ export default function AdminOverviewPage() {
     })
   }, { scope: containerRef, dependencies: [loading] })
 
-  const formatINRCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(amount)
-  }
+  const escrowFlowData = analytics.revenue_trends.map((row) => ({
+    name: row.name,
+    deposits: Number(row.escrow || 0),
+    releases: Number(row.revenue || 0),
+  }))
+
+  const projectStatusData = Object.entries(stats?.projectStatusBreakdown || {})
+    .filter(([, value]) => Number(value || 0) > 0)
+    .map(([key, value]) => ({
+      name: key.replace('_', ' ').replace(/\b\w/g, (m) => m.toUpperCase()),
+      value: Number(value || 0),
+      color: projectStatusColors[key] || '#6B7280',
+    }))
+
+  const userGrowthData = analytics.user_growth.map((row) => ({
+    week: row.name,
+    builders: Number(row.builders || 0),
+    contractors: Number(row.contractors || 0),
+  }))
 
   // Define KPI Cards based on prompt requirements
   const kpis = [
     {
       title: 'Total Builders',
-      value: 142, // Would be from stat
+      value: stats?.totalBuilders || 0,
       icon: Building2,
-      trend: '+12 this week',
+      trend: `${(analytics.user_growth.at(-1)?.builders || 0).toLocaleString('en-IN')} added this month`,
       trendUp: true,
       color: 'text-primary',
       bg: 'bg-primary/10'
     },
     {
       title: 'Total Contractors',
-      value: 384,
+      value: stats?.totalContractors || 0,
       icon: HardHat,
-      trend: '+28 this week',
+      trend: `${(analytics.user_growth.at(-1)?.contractors || 0).toLocaleString('en-IN')} added this month`,
       trendUp: true,
       color: 'text-green',
       bg: 'bg-green/10'
     },
     {
       title: 'Active Projects',
-      value: 64,
+      value: stats?.activeProjects || 0,
       icon: Activity,
       trend: 'Live updates enabled',
       trendUp: true,
@@ -118,7 +176,7 @@ export default function AdminOverviewPage() {
     },
     {
       title: 'Total Escrow Locked',
-      value: 12450000,
+      value: stats?.totalEscrow || 0,
       isCurrency: true,
       icon: Wallet,
       trend: '+4.2% vs last month',
@@ -128,7 +186,7 @@ export default function AdminOverviewPage() {
     },
     {
       title: 'Released This Month',
-      value: 8400000,
+      value: stats?.releasedThisMonth || 0,
       isCurrency: true,
       icon: TrendingUp,
       trend: '+12% vs last month',
@@ -138,7 +196,7 @@ export default function AdminOverviewPage() {
     },
     {
       title: 'Open Disputes',
-      value: 3,
+      value: stats?.openDisputes || 0,
       icon: ShieldAlert,
       trend: 'Action needed if > 5',
       trendUp: false,
@@ -147,7 +205,7 @@ export default function AdminOverviewPage() {
     },
     {
       title: 'Pending KYC',
-      value: 8,
+      value: stats?.pendingKyc || 0,
       icon: FileCheck,
       trend: '3 need urgent review',
       trendUp: false,
@@ -156,7 +214,7 @@ export default function AdminOverviewPage() {
     },
     {
       title: 'Platform Revenue (MTD)',
-      value: 210000,
+      value: stats?.platformRevenueMTD || 0,
       isCurrency: true,
       icon: Wallet,
       trend: '+8% vs last month',
@@ -166,30 +224,50 @@ export default function AdminOverviewPage() {
     }
   ]
 
-  const recentActivity = [
-    { type: 'contractor', text: 'New contractor registered — Ramesh K., Pune', time: '2m ago', icon: Users, color: 'text-blue' },
-    { type: 'escrow', text: 'Escrow funded — Project #HAQ-2847 ₹12,40,000', time: '5m ago', icon: Wallet, color: 'text-primary' },
-    { type: 'milestone', text: 'Milestone approved — Project #HAQ-2841', time: '12m ago', icon: FileCheck, color: 'text-green' },
-    { type: 'dispute', text: 'Dispute raised — Project #HAQ-2839', time: '18m ago', icon: ShieldAlert, color: 'text-red' },
-    { type: 'kyc', text: 'KYC submitted — Builder: Sharma Const.', time: '24m ago', icon: FileCheck, color: 'text-orange-500' },
-    { type: 'system', text: 'Large transaction flagged — ₹45,00,000', time: '31m ago', icon: AlertTriangle, color: 'text-red' }
-  ]
+  const formattedActivity = recentActivity.slice(0, 10).map((item) => {
+    const type = item.resource_type
+    const icon = type === 'user'
+      ? Users
+      : type === 'project'
+        ? FolderKanban
+        : type === 'dispute'
+          ? ShieldAlert
+          : type === 'transaction'
+            ? Wallet
+            : AlertTriangle
 
-  const actionQueue = [
-    { category: 'URGENT', items: [
-      '3 disputes awaiting resolution (>48 hours)',
-      '2 KYC documents need manual review',
-      '1 suspicious transaction flagged by AML system'
-    ]},
-    { category: 'THIS WEEK', items: [
-      '8 new contractor verifications pending',
-      '₹2.3Cr in escrow pending > 30 days (follow up)',
-      '4 projects past deadline with no contractor update'
-    ]},
-    { category: 'SYSTEM', items: [
-      'TDS returns due in 12 days',
-      'Last backup: 2 hours ago ✓'
-    ]}
+    const color = type === 'user'
+      ? 'text-blue'
+      : type === 'project'
+        ? 'text-primary'
+        : type === 'dispute'
+          ? 'text-red'
+          : type === 'transaction'
+            ? 'text-green'
+            : 'text-muted'
+
+    return {
+      id: item.id,
+      text: `${item.action.replaceAll('_', ' ')} • ${item.resource_type} ${item.resource_id}`,
+      time: new Date(item.created_at).toLocaleString('en-IN', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      icon,
+      color,
+    }
+  })
+
+  const formattedActionQueue = [
+    {
+      category: 'URGENT',
+      items: (actionQueue.urgent || [])
+        .filter((bucket) => Number(bucket.count || 0) > 0)
+        .map((bucket) => `${bucket.count} ${QUEUE_LABELS[bucket.key] || bucket.key.replaceAll('_', ' ')}`),
+    },
+    {
+      category: 'THIS WEEK',
+      items: (actionQueue.normal || [])
+        .filter((bucket) => Number(bucket.count || 0) > 0)
+        .map((bucket) => `${bucket.count} ${QUEUE_LABELS[bucket.key] || bucket.key.replaceAll('_', ' ')}`),
+    },
   ]
 
   if (!user || loading) {
@@ -306,7 +384,9 @@ export default function AdminOverviewPage() {
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-2xl font-bold font-syne text-text">70</span>
+              <span className="text-2xl font-bold font-syne text-text">
+                {projectStatusData.reduce((sum, item) => sum + item.value, 0)}
+              </span>
               <span className="text-[10px] text-muted tracking-widest uppercase font-mono">Total</span>
             </div>
           </div>
@@ -348,10 +428,10 @@ export default function AdminOverviewPage() {
             </h3>
           </div>
           <div className="p-5 overflow-y-auto flex-1 space-y-4">
-            {recentActivity.map((activity, i) => {
+            {formattedActivity.map((activity, i) => {
               const Icon = activity.icon
               return (
-                <div key={i} className="flex gap-4 items-start group">
+                <div key={activity.id || i} className="flex gap-4 items-start group">
                   <div className={`mt-0.5 w-8 h-8 rounded-full bg-card border border-border flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform`}>
                     <Icon className={`w-3.5 h-3.5 ${activity.color}`} />
                   </div>
@@ -374,7 +454,7 @@ export default function AdminOverviewPage() {
             <h3 className="text-sm font-syne font-semibold text-text">Action Queue</h3>
           </div>
           <div className="p-5 overflow-y-auto flex-1 space-y-6">
-            {actionQueue.map((group, i) => (
+            {formattedActionQueue.map((group, i) => (
               <div key={i}>
                 <h4 className={`text-xs font-mono font-bold tracking-widest mb-3 ${
                   group.category === 'URGENT' ? 'text-red' : group.category === 'THIS WEEK' ? 'text-primary' : 'text-muted'
@@ -382,12 +462,14 @@ export default function AdminOverviewPage() {
                   {group.category}
                 </h4>
                 <div className="space-y-2">
-                  {group.items.map((item, j) => (
+                  {group.items.length > 0 ? group.items.map((item, j) => (
                     <button key={j} className="w-full text-left px-3 py-2.5 rounded-lg bg-card/50 hover:bg-card border border-transparent hover:border-border/60 text-sm text-text/80 hover:text-text transition-all flex gap-3">
                       <span className="text-muted/40 hover:text-primary transition-colors">↳</span>
                       <span className="tracking-tight">{item}</span>
                     </button>
-                  ))}
+                  )) : (
+                    <p className="text-xs text-muted px-3 py-2">No pending items.</p>
+                  )}
                 </div>
               </div>
             ))}

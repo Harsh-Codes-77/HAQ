@@ -17,10 +17,7 @@ interface PlatformSettings {
   kyc_required: boolean
   auto_release_escrow: boolean
 }
-
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
-const DUMMY_SETTINGS_STORAGE_KEY = 'haq_admin_settings_dummy'
 
 const DEFAULT_SETTINGS: PlatformSettings = {
   id: 'default',
@@ -63,28 +60,13 @@ export default function AdminSettingsPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        if (USE_DUMMY_DATA) {
-          const cached = localStorage.getItem(DUMMY_SETTINGS_STORAGE_KEY)
-          const parsed = cached ? (JSON.parse(cached) as Partial<PlatformSettings>) : null
-          const safe = sanitizeSettings(parsed)
-          setSettings(safe)
-          setFormData(safe)
-          return
-        }
-
         const res = await axios.get(`${API_URL}/api/admin/settings`, {
           headers: { Authorization: `Bearer ${user.id}` }
         })
-        if (res.data.message === 'stub') {
-          // Keep defaults
-          setSettings(DEFAULT_SETTINGS)
-          setFormData(DEFAULT_SETTINGS)
-        } else {
-          const safe = sanitizeSettings(res.data.settings)
-          setSettings(safe)
-          setFormData(safe)
-        }
-      } catch (err) {
+        const safe = sanitizeSettings(res.data.settings)
+        setSettings(safe)
+        setFormData(safe)
+      } catch {
         toast.error('Failed to load settings')
       } finally {
         setLoading(false)
@@ -102,13 +84,9 @@ export default function AdminSettingsPage() {
     e.preventDefault()
     setSaving(true)
     try {
-      if (USE_DUMMY_DATA) {
-        localStorage.setItem(DUMMY_SETTINGS_STORAGE_KEY, JSON.stringify(formData))
-      } else {
-        await axios.put(`${API_URL}/api/admin/settings`, formData, {
-          headers: { Authorization: `Bearer ${user?.id}` }
-        })
-      }
+      await axios.put(`${API_URL}/api/admin/settings`, formData, {
+        headers: { Authorization: `Bearer ${user?.id}` }
+      })
       toast.success('Platform settings updated successfully')
       setSettings(formData)
     } catch (err) {
