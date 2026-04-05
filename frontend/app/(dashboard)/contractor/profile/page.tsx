@@ -168,7 +168,7 @@ export default function ContractorProfilePage() {
       const res = await axios.post<{ success: boolean; url: string; status: string }>(
         `${API_BASE}/uploads/kyc-document`,
         formData,
-        { headers: { ...authHeaders(user.id), 'Content-Type': 'multipart/form-data' } }
+        { headers: authHeaders(user.id) }
       )
       setKycStatus((prev) => ({ ...prev, [docType]: { status: 'pending', url: res.data.url } }))
       toast.success(`${KYC_DOCS.find((d) => d.type === docType)?.label} uploaded! Under review.`)

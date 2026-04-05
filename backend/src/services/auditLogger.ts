@@ -14,7 +14,7 @@ export const logAdminAction = async ({
   userAgent,
   notes
 }: {
-  adminId: string
+  adminId?: string | null
   actionType: string
   targetType?: 'user' | 'project' | 'dispute' | 'transaction' | 'settings' | 'kyc'
   targetId?: string
@@ -26,7 +26,7 @@ export const logAdminAction = async ({
 }) => {
   try {
     await supabase.from('audit_log').insert({
-      admin_id: adminId,
+      admin_id: adminId || null,
       action_type: actionType,
       target_type: targetType,
       target_id: targetId,

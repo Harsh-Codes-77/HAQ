@@ -3,7 +3,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Shield, Gavel, CheckCircle2, AlertTriangle, Eye, ArrowUpRight } from 'lucide-react'
 import axios from 'axios'
@@ -23,8 +22,6 @@ interface Dispute {
   raised_by_user: { id: string; full_name: string; email: string; role: string } | null
 }
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
-
 export default function AdminDisputesPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -41,33 +38,14 @@ export default function AdminDisputesPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = USE_DUMMY_DATA
-        ? { data: { message: 'stub' } }
-        : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
-            headers: { Authorization: `Bearer ${user.id}` },
-            params: { status: statusFilter, page, limit }
-          })
-      
-      if (res.data.message === 'stub') {
-        const dummy: Dispute[] = [
-          {
-             id: 'disp_1a', description: 'Builder stopped communication after milestone 2', status: 'escalated', priority: 'high',
-             resolution_notes: null, evidence_urls: [], created_at: new Date(Date.now()-86400000).toISOString(), resolved_at: null,
-             project: { id: 'proj_1', title: 'Luxury Villa' }, raised_by_user: { id: 'user_c', full_name: 'BuildIt Co', email: '', role: 'contractor' }
-          },
-          {
-             id: 'disp_2b', description: 'Poor quality materials used', status: 'open', priority: 'medium',
-             resolution_notes: null, evidence_urls: [], created_at: new Date(Date.now()-172800000).toISOString(), resolved_at: null,
-             project: { id: 'proj_2', title: 'Sector 15 Office' }, raised_by_user: { id: 'user_b', full_name: 'Rahul Sharma', email: '', role: 'builder' }
-          }
-        ]
-        setDisputes(dummy)
-        setTotal(2)
-      } else {
-        setDisputes(res.data.disputes || [])
-        setTotal(res.data.total || 0)
-      }
-    } catch (err) {
+      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
+        headers: { Authorization: `Bearer ${user.id}` },
+        params: { status: statusFilter, page, limit }
+      })
+
+      setDisputes(res.data.disputes || [])
+      setTotal(res.data.total || 0)
+    } catch {
       toast.error('Failed to load disputes')
     } finally {
       setLoading(false)

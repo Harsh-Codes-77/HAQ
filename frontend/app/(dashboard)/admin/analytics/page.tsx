@@ -20,8 +20,6 @@ interface AnalyticsData {
    dispute_metrics: AnalyticsRow[]
 }
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
-
 export default function AdminAnalyticsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -63,41 +61,11 @@ export default function AdminAnalyticsPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-            if (USE_DUMMY_DATA) {
-               setData({
-                  revenue_trends: [
-                     { name: 'Nov', escrow: 4200000, revenue: 125000 },
-                     { name: 'Dec', escrow: 5100000, revenue: 168000 },
-                     { name: 'Jan', escrow: 4700000, revenue: 151000 },
-                     { name: 'Feb', escrow: 6200000, revenue: 196000 },
-                     { name: 'Mar', escrow: 6900000, revenue: 224000 },
-                     { name: 'Apr', escrow: 7300000, revenue: 248000 },
-                  ],
-                  user_growth: [
-                     { name: 'Nov', builders: 18, contractors: 44 },
-                     { name: 'Dec', builders: 25, contractors: 52 },
-                     { name: 'Jan', builders: 22, contractors: 48 },
-                     { name: 'Feb', builders: 29, contractors: 61 },
-                     { name: 'Mar', builders: 33, contractors: 66 },
-                     { name: 'Apr', builders: 36, contractors: 72 },
-                  ],
-                  dispute_metrics: [
-                     { name: 'Nov', resolved: 8, escalated: 2 },
-                     { name: 'Dec', resolved: 11, escalated: 3 },
-                     { name: 'Jan', resolved: 9, escalated: 2 },
-                     { name: 'Feb', resolved: 14, escalated: 1 },
-                     { name: 'Mar', resolved: 16, escalated: 2 },
-                     { name: 'Apr', resolved: 18, escalated: 1 },
-                  ],
-               })
-               return
-            }
-
         const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/analytics`, {
           headers: { Authorization: `Bearer ${user.id}` }
         })
         setData(res.data)
-         } catch {
+      } catch {
         toast.error('Failed to load analytics data')
       } finally {
         setLoading(false)

@@ -26,8 +26,6 @@ interface TDSLog {
   created_at: string
 }
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
-
 export default function AdminTDSPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const uploadInputRef = useRef<HTMLInputElement>(null)
@@ -45,33 +43,11 @@ export default function AdminTDSPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = USE_DUMMY_DATA
-          ? { data: { message: 'stub' } }
-          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds`, {
-              headers: { Authorization: `Bearer ${user.id}` },
-              params: { status: statusFilter }
-            })
-        
-        if (res.data.message === 'stub') {
-          setLogs([
-            {
-              id: 'tds_b1_001', project_id: 'proj_99', project_title: 'Galaxy Towers Ph 1',
-              builder_id: 'usr_b1', builder_name: 'Apex Build', builder_pan: 'ABCD1234E',
-              contractor_name: 'Steelworks Ltd.', contractor_pan: 'XYZP9876Q',
-              base_amount: 500000, tds_amount: 5000, tds_rate: 1.0,
-              status: 'pending', challan_url: null, created_at: new Date(Date.now() - 5 * 86400000).toISOString()
-            },
-            {
-              id: 'tds_b2_002', project_id: 'proj_42', project_title: 'Sector 15 Villa',
-              builder_id: 'usr_b2', builder_name: 'Rahul Sharma', builder_pan: 'QRST5678F',
-              contractor_name: 'Urban Constructs', contractor_pan: 'LMNP4321R',
-              base_amount: 1200000, tds_amount: 12000, tds_rate: 1.0,
-              status: 'deposited', challan_url: 'https://example.com/challan.pdf', created_at: new Date(Date.now() - 35 * 86400000).toISOString()
-            }
-          ])
-        } else {
-          setLogs(res.data.logs)
-        }
+        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds`, {
+          headers: { Authorization: `Bearer ${user.id}` },
+          params: { status: statusFilter }
+        })
+        setLogs(res.data.logs || [])
       } catch {
         toast.error('Failed to load TDS data')
       } finally {
@@ -129,7 +105,6 @@ export default function AdminTDSPage() {
   const handleGenerateAutoChallan = async () => {
     if (!user?.id) return
     try {
-      if (USE_DUMMY_DATA) throw new Error('dummy-mode')
       const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds/export/current`, {
         headers: { Authorization: `Bearer ${user.id}` },
         responseType: 'blob',
@@ -146,30 +121,7 @@ export default function AdminTDSPage() {
       URL.revokeObjectURL(url)
       toast.success('Auto challan export generated')
     } catch {
-      const headers = ['id', 'project', 'builder', 'contractor', 'base_amount', 'tds_amount', 'status', 'created_at']
-      const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
-      const rows = logs.map((log) => [
-        log.id,
-        log.project_title,
-        log.builder_name,
-        log.contractor_name,
-        log.base_amount,
-        log.tds_amount,
-        log.status,
-        new Date(log.created_at).toISOString(),
-      ])
-
-      const csv = [headers.join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n')
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `tds-auto-challan-${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-      toast.success('Auto challan export generated (local fallback)')
+      toast.error('Failed to generate challan export')
     }
   }
 
@@ -189,7 +141,6 @@ export default function AdminTDSPage() {
 
     setUploadingId(logId)
     try {
-      if (USE_DUMMY_DATA) throw new Error('dummy-mode')
       const res = await axios.put(
         `${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds/${logId}/mark-deposited`,
         { challan_file_name: file.name },
@@ -207,15 +158,7 @@ export default function AdminTDSPage() {
       )
       toast.success('Challan uploaded and marked as deposited')
     } catch {
-      const fallbackUrl = URL.createObjectURL(file)
-      setLogs((prev) =>
-        prev.map((log) =>
-          log.id === logId
-            ? { ...log, status: 'deposited', challan_url: fallbackUrl }
-            : log
-        )
-      )
-      toast.success('Challan uploaded locally (fallback)')
+      toast.error('Failed to upload challan')
     } finally {
       setUploadingId(null)
       setSelectedUploadId(null)

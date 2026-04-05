@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
 import { Bell, Send, Users, User, HardHat, AlertCircle, Info, CheckCircle2 } from 'lucide-react'
@@ -18,8 +18,6 @@ interface BroadcastLog {
   sent_by_name: string
   sent_at: string
 }
-
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 const TITLE_MAX_LENGTH = 120
 const MESSAGE_MAX_LENGTH = 3000
 
@@ -37,37 +35,24 @@ export default function AdminNotificationsPage() {
   const [type, setType] = useState<'info' | 'success' | 'alert'>('info')
   const [sending, setSending] = useState(false)
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = USE_DUMMY_DATA
-        ? { data: { message: 'stub' } }
-        : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
-            headers: { Authorization: `Bearer ${user.id}` }
-          })
-      if (res.data.message === 'stub') {
-        setLogs([
-          {
-            id: 'notif_1', title: 'System Maintenance Window', message: 'Platform will be undergoing maintenance on Saturday at 2 AM IST. Escrow transfers might be delayed by 2 hours.', target_audience: 'all', type: 'info', sent_by_name: 'Root Admin', sent_at: new Date(Date.now() - 86400000).toISOString()
-          },
-          {
-            id: 'notif_2', title: 'New TDS Guidelines', message: 'TDS deduction has been updated slightly as per new guidelines. Please check standard operating procedures.', target_audience: 'builders', type: 'alert', sent_by_name: 'Finance Desk', sent_at: new Date(Date.now() - 7 * 86400000).toISOString()
-          }
-        ])
-      } else {
-         setLogs(res.data.logs)
-      }
-    } catch (err) {
+      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
+        headers: { Authorization: `Bearer ${user.id}` }
+      })
+      setLogs(res.data.logs || [])
+    } catch {
       toast.error('Failed to load past broadcasts')
     } finally {
       setLoading(false)
     }
-  }
+  }, [user?.id])
 
   useEffect(() => {
     fetchLogs()
-  }, [user?.id])
+  }, [fetchLogs])
 
   useGSAP(() => {
     gsap.fromTo('.panel', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: 'power2.out' })
@@ -78,23 +63,18 @@ export default function AdminNotificationsPage() {
      if (!title.trim() || !message.trim()) return toast.error('Title and Message are required')
      setSending(true)
      try {
-       if (!USE_DUMMY_DATA) {
-         await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
-           title, message, target_audience: target, type
-         }, { headers: { Authorization: `Bearer ${user?.id}` } })
-       }
+       await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
+         title, message, target_audience: target, type
+       }, { headers: { Authorization: `Bearer ${user?.id}` } })
        
        toast.success('Broadcast sent successfully')
-       // fake append for stub
-       setLogs([{
-         id: `notif_${Date.now()}`, title, message, target_audience: target, type, sent_by_name: user?.fullName || 'Admin', sent_at: new Date().toISOString()
-       }, ...logs])
+       await fetchLogs()
        
        setTitle('')
        setMessage('')
        setTarget('all')
        setType('info')
-     } catch (err) {
+     } catch {
        toast.error('Failed to send broadcast')
      } finally {
        setSending(false)

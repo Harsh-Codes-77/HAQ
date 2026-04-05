@@ -1,13 +1,12 @@
 'use client'
 
-import { useRef, useState, useEffect, use } from 'react'
+import { useRef, useState, useEffect, use, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { 
-  ArrowLeft, Ban, ShieldAlert, FileText, CheckCircle2,
-  MapPin, Clock, Wallet, FolderKanban, Info, AlertTriangle, ShieldCheck
+  ArrowLeft, Ban, ShieldAlert,
+  MapPin, Clock, Wallet, Info, ShieldCheck
 } from 'lucide-react'
 import axios from 'axios'
 import HAQBadge from '@/components/ui/HAQBadge'
@@ -34,7 +33,31 @@ interface ProjectDetail {
   contractor: { id: string; full_name: string; email: string; phone: string } | null
 }
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+interface ProjectEscrowTxn {
+  id: string
+  project_id: string
+  project_title: string
+  amount: number
+  status: string
+  type: string
+  created_at: string
+}
+
+interface ProjectDispute {
+  id: string
+  description: string
+  status: string
+  created_at: string
+}
+
+interface ProjectAuditLog {
+  id: string
+  action: string
+  resource_type: string
+  resource_id: string
+  admin_name: string
+  created_at: string
+}
 
 export default function ProjectDeepProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
@@ -42,7 +65,6 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
   
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
-  const router = useRouter()
   
   const [project, setProject] = useState<ProjectDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -51,6 +73,9 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
   const [modalOpen, setModalOpen] = useState(false)
   const [modalAction, setModalAction] = useState<'freeze' | 'force_release' | 'force_refund'>('freeze')
   const [actionLoading, setActionLoading] = useState(false)
+  const [escrowRows, setEscrowRows] = useState<ProjectEscrowTxn[]>([])
+  const [projectDisputes, setProjectDisputes] = useState<ProjectDispute[]>([])
+  const [projectAuditLogs, setProjectAuditLogs] = useState<ProjectAuditLog[]>([])
 
   const tabs: Array<{ id: 'overview' | 'escrow' | 'audit'; label: string; icon: typeof Info }> = [
     { id: 'overview', label: 'Overview', icon: Info },
@@ -58,45 +83,50 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
     { id: 'audit', label: 'Disputes & Audit', icon: ShieldAlert },
   ]
 
-  useEffect(() => {
-    const fetchProject = async () => {
-      if (!user?.id) return
+  const fetchProject = useCallback(async () => {
+    if (!user?.id) return
+    setLoading(true)
+    try {
+      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${projectId}/full`, {
+        headers: { Authorization: `Bearer ${user.id}` }
+      })
+      setProject(res.data.project)
+
       try {
-        const res = USE_DUMMY_DATA
-          ? { data: { message: 'stub' } }
-          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${projectId}/full`, {
-              headers: { Authorization: `Bearer ${user.id}` }
-            })
-        
-        if (res.data.message === 'stub') {
-          // Dummy data for stubbed
-          setProject({
-            id: projectId,
-            title: 'Luxury Villa Construction',
-            description: 'A 5000 sqft residential villa with premium fittings and smart home setup.',
-            address: 'Plot 42, Sector 15',
-            city: 'Gurugram',
-            state: 'HR',
-            project_type: 'residential',
-            total_amount: 12000000,
-            escrow_amount: 4000000,
-            status: 'in_progress',
-            created_at: new Date(Date.now() - 30 * 86400000).toISOString(),
-            completion_date: new Date(Date.now() + 150 * 86400000).toISOString(),
-            builder: { id: 'usr_1', full_name: 'Rahul Sharma', email: 'rahul@example.com', phone: '+919876543210' },
-            contractor: { id: 'usr_2', full_name: 'BuildIt Co.', email: 'admin@buildit.in', phone: '+919988776655' }
-          })
-        } else {
-          setProject(res.data.project)
-        }
-      } catch (err) {
-        toast.error('Failed to load project details')
-      } finally {
-        setLoading(false)
+        const [escrowRes, disputesRes, auditRes] = await Promise.all([
+          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/escrow`, {
+            headers: { Authorization: `Bearer ${user.id}` },
+            params: { project_id: projectId, status: 'all', limit: 50 },
+          }),
+          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
+            headers: { Authorization: `Bearer ${user.id}` },
+            params: { project_id: projectId, status: 'all', page: 1, limit: 20 },
+          }),
+          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
+            headers: { Authorization: `Bearer ${user.id}` },
+            params: { resource_type: 'project', target_id: projectId, limit: 20 },
+          }),
+        ])
+
+        setEscrowRows(escrowRes.data.transactions || [])
+        setProjectDisputes(disputesRes.data.disputes || [])
+        setProjectAuditLogs(auditRes.data.logs || [])
+      } catch (detailErr) {
+        console.error('Failed to load project scoped admin feeds:', detailErr)
+        setEscrowRows([])
+        setProjectDisputes([])
+        setProjectAuditLogs([])
       }
+    } catch {
+      toast.error('Failed to load project details')
+    } finally {
+      setLoading(false)
     }
-    fetchProject()
   }, [user?.id, projectId])
+
+  useEffect(() => {
+    fetchProject()
+  }, [fetchProject])
 
   useGSAP(() => {
     if (loading) return
@@ -112,22 +142,37 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
   }
 
   const handleAction = async () => {
+    if (!user?.id || !project) return
+
     setActionLoading(true)
     try {
-      // Stubbed networks calls
-      await new Promise(r => setTimeout(r, 1000))
-      
-      if (modalAction === 'freeze' && project) {
-        setProject({ ...project, status: 'frozen' })
+      if (modalAction === 'freeze') {
+        await axios.put(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${project.id}/freeze`,
+          {},
+          { headers: { Authorization: `Bearer ${user.id}` } },
+        )
         toast.success('Project frozen successfully')
       } else if (modalAction === 'force_release') {
+        await axios.post(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${project.id}/force-release`,
+          {},
+          { headers: { Authorization: `Bearer ${user.id}` } },
+        )
         toast.success('Funds released to contractor')
       } else if (modalAction === 'force_refund') {
+        await axios.post(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${project.id}/force-refund`,
+          {},
+          { headers: { Authorization: `Bearer ${user.id}` } },
+        )
         toast.success('Funds refunded to builder')
       }
+
+      await fetchProject()
       
       setModalOpen(false)
-    } catch (err) {
+    } catch {
       toast.error('Action failed')
     } finally {
       setActionLoading(false)
@@ -138,6 +183,16 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
     if (!val) return '₹0'
     return `₹${val.toLocaleString('en-IN')}`
   }
+
+  const escrowReleased = escrowRows
+    .filter((row) => row.status === 'released')
+    .reduce((sum, row) => sum + Number(row.amount || 0), 0)
+
+  const escrowHeld = escrowRows
+    .filter((row) => row.status === 'held')
+    .reduce((sum, row) => sum + Number(row.amount || 0), 0)
+
+  const readable = (value: string) => value.replace(/_/g, ' ')
 
   if (loading || !project) {
     return (
@@ -260,7 +315,7 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
           </div>
         )}
 
-        {/* Escrow Tracker Stub */}
+        {/* Escrow Tracker */}
         {activeTab === 'escrow' && (
           <div className="space-y-6">
             <div className="bg-surface border border-border/60 rounded-2xl p-6 flex flex-col items-center justify-center h-48 relative overflow-hidden">
@@ -270,29 +325,91 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
                  <RealtimeCounter initialValue={project.escrow_amount} value={project.escrow_amount} prefix="₹" />
                </h2>
             </div>
-            
-            <div className="bg-surface border border-border/60 rounded-2xl p-12 text-center">
-              <div className="w-16 h-16 rounded-full bg-card flex items-center justify-center mx-auto mb-4 border border-border/50">
-                <Wallet className="w-8 h-8 text-muted/50" />
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-surface border border-border/60 rounded-2xl p-5">
+                <p className="text-xs uppercase font-mono text-muted">Held</p>
+                <p className="text-2xl font-syne font-bold text-text mt-2">{formatAmount(escrowHeld)}</p>
               </div>
-              <h3 className="font-syne font-bold text-lg text-text">Milestone Ledger</h3>
-              <p className="text-sm text-muted max-w-sm mx-auto mt-2">
-                The detailed milestone escrow breakdown is pending backend implementation.
-              </p>
+              <div className="bg-surface border border-border/60 rounded-2xl p-5">
+                <p className="text-xs uppercase font-mono text-muted">Released</p>
+                <p className="text-2xl font-syne font-bold text-green mt-2">{formatAmount(escrowReleased)}</p>
+              </div>
+              <div className="bg-surface border border-border/60 rounded-2xl p-5">
+                <p className="text-xs uppercase font-mono text-muted">Transactions</p>
+                <p className="text-2xl font-syne font-bold text-text mt-2">{escrowRows.length}</p>
+              </div>
+            </div>
+
+            <div className="bg-surface border border-border/60 rounded-2xl p-6">
+              <h3 className="font-syne font-bold text-lg text-text mb-4">Escrow Ledger</h3>
+              {escrowRows.length === 0 ? (
+                <p className="text-sm text-muted">No escrow transactions found for this project.</p>
+              ) : (
+                <div className="space-y-3">
+                  {escrowRows.map((row) => (
+                    <div key={row.id} className="rounded-xl border border-border/50 bg-card/40 p-4 flex items-center justify-between gap-4">
+                      <div>
+                        <p className="font-medium text-text">{readable(row.type)}</p>
+                        <p className="text-xs text-muted mt-1">{new Date(row.created_at).toLocaleString('en-IN')}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-text">{formatAmount(Number(row.amount || 0))}</p>
+                        <p className="text-[10px] uppercase tracking-wider text-muted mt-1">{readable(row.status)}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* Audit Tab Stub */}
+        {/* Audit Tab */}
         {activeTab === 'audit' && (
-          <div className="bg-surface border border-border/60 rounded-2xl p-12 text-center">
-            <div className="w-16 h-16 rounded-full bg-card flex items-center justify-center mx-auto mb-4 border border-border/50">
-              <ShieldAlert className="w-8 h-8 text-muted/50" />
+          <div className="space-y-6">
+            <div className="bg-surface border border-border/60 rounded-2xl p-6">
+              <h3 className="font-syne font-bold text-lg text-text mb-4">Related Disputes</h3>
+              {projectDisputes.length === 0 ? (
+                <p className="text-sm text-muted">No disputes recorded for this project.</p>
+              ) : (
+                <div className="space-y-3">
+                  {projectDisputes.map((dispute) => (
+                    <Link key={dispute.id} href={`/admin/disputes/${dispute.id}`} className="block rounded-xl border border-border/50 bg-card/40 p-4 hover:border-primary/40 transition-colors">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="font-medium text-text line-clamp-2">{dispute.description}</p>
+                          <p className="text-xs text-muted mt-1">{new Date(dispute.created_at).toLocaleString('en-IN')}</p>
+                        </div>
+                        <span className="text-[10px] uppercase font-semibold px-2 py-1 rounded border border-border/60 text-muted shrink-0">{readable(dispute.status)}</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
-            <h3 className="font-syne font-bold text-lg text-text">Disputes & Audit Log</h3>
-            <p className="text-sm text-muted max-w-sm mx-auto mt-2">
-              The project audit log and dispute history is pending backend implementation.
-            </p>
+
+            <div className="bg-surface border border-border/60 rounded-2xl p-6">
+              <h3 className="font-syne font-bold text-lg text-text mb-4">Admin Audit Log</h3>
+              {projectAuditLogs.length === 0 ? (
+                <p className="text-sm text-muted">No admin audit entries found for this project id.</p>
+              ) : (
+                <div className="space-y-3">
+                  {projectAuditLogs.map((log) => (
+                    <div key={log.id} className="rounded-xl border border-border/50 bg-card/40 p-4 flex items-start justify-between gap-4">
+                      <div>
+                        <p className="font-medium text-text">{readable(log.action)}</p>
+                        <p className="text-xs text-muted mt-1">{log.resource_type} • {log.resource_id}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xs text-muted">{log.admin_name}</p>
+                        <p className="text-xs text-muted mt-1">{new Date(log.created_at).toLocaleString('en-IN')}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

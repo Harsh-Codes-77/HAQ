@@ -1,16 +1,26 @@
 import { Request, Response, NextFunction } from 'express'
-import { supabase } from '../services/supabase.js'
 import { clerkClient } from '@clerk/clerk-sdk-node'
+import { supabase } from '../services/supabase.js'
+import { syncAndGetUser } from '../services/user.service.js'
 import { logAdminAction } from '../services/auditLogger.js'
 
-/**
- * Valid admin roles mapped from Clerk metadata
- */
-const VALID_ADMIN_ROLES = ['super_admin', 'kyc_reviewer', 'finance', 'dispute_admin']
+const LEGACY_ADMIN_ROLES = ['super_admin', 'kyc_reviewer', 'finance', 'dispute_admin']
+
+const getLegacyRoleFromRaw = (role?: unknown) => {
+  if (typeof role !== 'string') return null
+  const normalized = role.toLowerCase()
+  if (LEGACY_ADMIN_ROLES.includes(normalized)) return normalized
+  if (normalized === 'admin') return 'super_admin'
+  return null
+}
+
+const normalizeLegacyRole = (role?: unknown) => {
+  return getLegacyRoleFromRaw(role) || 'super_admin'
+}
 
 /**
- * Base middleware: Ensures the user exists in `admin_users` table.
- * If not, falls back to fetching their Clerk profile to sync.
+ * Base middleware: Authorizes admin access via `users.role = 'admin'`.
+ * Keeps `admin_users` in sync for legacy audit foreign-key compatibility.
  * Also logs all mutation requests (POST/PUT/DELETE).
  */
 export const requireAdmin = async (req: any, res: Response, next: NextFunction) => {
@@ -20,56 +30,83 @@ export const requireAdmin = async (req: any, res: Response, next: NextFunction) 
     return res.status(401).json({ error: 'Unauthorized: Missing Clerk ID' })
   }
 
-  let { data: adminUser, error } = await supabase
-    .from('admin_users')
-    .select('id, role, is_active')
-    .eq('clerk_id', clerkId)
-    .single()
+  const headerRole = req.headers['x-admin-role']
+  let appUser
+  let legacyRole = normalizeLegacyRole(headerRole)
 
-  // Fallback: If webhook hasn't fired in dev environments, the user won't exist
-  if (error || !adminUser) {
+  try {
+    appUser = await syncAndGetUser(clerkId)
+  } catch (err: any) {
+    console.error('[adminMiddleware] Failed to sync user:', err?.message || err)
+    return res.status(500).json({ error: err?.message || 'Failed to authenticate admin user' })
+  }
+
+  if (!appUser) {
+    return res.status(403).json({ error: 'Forbidden: Admin access required' })
+  }
+
+  if (appUser.role !== 'admin') {
     try {
       const clerkUser = await clerkClient.users.getUser(clerkId)
-      if (clerkUser) {
-        let rawRole = (clerkUser.publicMetadata?.role as string) || (clerkUser.unsafeMetadata?.role as string)
-        
-        // Backwards compatibility: map legacy 'admin' to 'super_admin'
-        if (rawRole === 'admin') rawRole = 'super_admin'
-        
-        if (rawRole && VALID_ADMIN_ROLES.includes(rawRole)) {
-          const primaryEmail = clerkUser.emailAddresses[0]?.emailAddress || ''
-          const fullName = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim()
-          
-          const { data: upsertData, error: upsertError } = await supabase
-            .from('admin_users')
-            .upsert({
-              clerk_id: clerkId,
-              email: primaryEmail,
-              name: fullName,
-              role: rawRole,
-              is_active: true,
-              last_login: new Date().toISOString()
-            }, { onConflict: 'clerk_id' })
-            .select('id, role, is_active')
-            .single()
+      const metadataRole =
+        (clerkUser.publicMetadata?.role as string | undefined) ||
+        (clerkUser.unsafeMetadata?.role as string | undefined)
 
-          if (!upsertError && upsertData) {
-            adminUser = upsertData
-            error = null
-          }
-        }
+      const derivedLegacyRole = getLegacyRoleFromRaw(metadataRole)
+      if (!derivedLegacyRole) {
+        return res.status(403).json({ error: 'Forbidden: Admin access required' })
       }
-    } catch (clerkErr) {
-      console.error('[adminMiddleware] Failed to sync missing admin user from Clerk:', clerkErr)
+
+      const { error: promoteError } = await supabase
+        .from('users')
+        .update({ role: 'admin', updated_at: new Date().toISOString() })
+        .eq('id', appUser.id)
+
+      if (promoteError) {
+        console.error('[adminMiddleware] Failed to promote legacy admin user:', promoteError)
+        return res.status(500).json({ error: 'Failed to initialize admin profile' })
+      }
+
+      appUser = {
+        ...appUser,
+        role: 'admin',
+      }
+
+      if (!headerRole) {
+        legacyRole = derivedLegacyRole
+      }
+    } catch (clerkErr: any) {
+      console.error('[adminMiddleware] Failed Clerk admin role lookup:', clerkErr?.message || clerkErr)
+      return res.status(403).json({ error: 'Forbidden: Admin access required' })
     }
   }
 
-  if (error || !adminUser || !adminUser.is_active) {
-    return res.status(401).json({ error: 'Unauthorized: Admin user not found or inactive' })
+  const { data: adminUser, error: adminError } = await supabase
+    .from('admin_users')
+    .upsert(
+      {
+        clerk_id: clerkId,
+        email: appUser.email,
+        name: appUser.full_name,
+        role: legacyRole,
+        is_active: true,
+        last_login: new Date().toISOString(),
+      },
+      { onConflict: 'clerk_id' },
+    )
+    .select('id, role, is_active')
+    .single()
+
+  if (adminError || !adminUser || !adminUser.is_active) {
+    console.error('[adminMiddleware] Failed to sync admin_users row:', adminError)
+    return res.status(500).json({ error: 'Failed to initialize admin session' })
   }
 
   req.clerkId = clerkId
-  req.adminUser = adminUser
+  req.adminUser = {
+    ...adminUser,
+    app_user_id: appUser.id,
+  }
 
   // Automatically log all non-GET requests to the audit ledger
   if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
@@ -92,12 +129,12 @@ export const requireRole = (allowedRoles: string[]) => {
     if (!req.adminUser) {
       return res.status(401).json({ error: 'Unauthorized: No admin user in request context' })
     }
-    
+
     // super_admin always has access, otherwise check exact role
     if (req.adminUser.role !== 'super_admin' && !allowedRoles.includes(req.adminUser.role)) {
       return res.status(403).json({ error: `Forbidden: Requires one of [${allowedRoles.join(', ')}]` })
     }
-    
+
     next()
   }
 }

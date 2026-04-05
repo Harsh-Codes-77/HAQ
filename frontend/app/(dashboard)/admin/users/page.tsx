@@ -4,7 +4,7 @@ import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
-import { Search, Ban, UserCheck, Filter, Shield, Mail } from 'lucide-react'
+import { Search, Ban, UserCheck, Shield, Mail } from 'lucide-react'
 import axios from 'axios'
 import Link from 'next/link'
 import ConfirmModal from '@/components/ui/ConfirmModal'
@@ -22,8 +22,6 @@ interface User {
   city: string
   created_at: string
 }
-
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 
 export default function AdminUsersPage() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -55,26 +53,6 @@ export default function AdminUsersPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      if (USE_DUMMY_DATA) {
-        const dummyUsers: User[] = [
-          {
-            id: 'usr_001', clerk_id: 'clerk_001', full_name: 'Rahul Sharma', email: 'rahul.builder@haq.in', role: 'builder',
-            rating: 4.7, total_reviews: 18, is_active: true, city: 'Mumbai', created_at: new Date(Date.now() - 90 * 86400000).toISOString(),
-          },
-          {
-            id: 'usr_002', clerk_id: 'clerk_002', full_name: 'BuildIt Contractors', email: 'ops@buildit.in', role: 'contractor',
-            rating: 4.9, total_reviews: 36, is_active: true, city: 'Pune', created_at: new Date(Date.now() - 120 * 86400000).toISOString(),
-          },
-          {
-            id: 'usr_003', clerk_id: 'clerk_003', full_name: 'Aman Infra', email: 'admin@amaninfra.in', role: 'builder',
-            rating: 4.2, total_reviews: 7, is_active: false, city: 'Delhi', created_at: new Date(Date.now() - 45 * 86400000).toISOString(),
-          },
-        ]
-        setUsers(dummyUsers)
-        setTotal(dummyUsers.length)
-        return
-      }
-
       const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/users`, {
         headers: { Authorization: `Bearer ${user.id}` },
         params: { role: roleFilter, status: statusFilter, search, page, limit }
@@ -114,17 +92,15 @@ export default function AdminUsersPage() {
     setActionLoading(true)
     try {
       const endpoint = modalAction === 'ban' ? 'ban' : 'unban'
-      if (!USE_DUMMY_DATA) {
-        await axios.put(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${selectedUser.id}/${endpoint}`,
-          {},
-          { headers: { Authorization: `Bearer ${user?.id}` } }
-        )
-      }
+      await axios.put(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${selectedUser.id}/${endpoint}`,
+        {},
+        { headers: { Authorization: `Bearer ${user?.id}` } }
+      )
       toast.success(`User ${modalAction === 'ban' ? 'banned' : 'unbanned'} successfully`)
       setModalOpen(false)
       fetchUsers()
-    } catch (err) {
+    } catch {
       toast.error(`Failed to ${modalAction} user`)
     } finally {
       setActionLoading(false)

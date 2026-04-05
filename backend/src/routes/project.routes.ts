@@ -54,6 +54,15 @@ const createProjectSchema = z.object({
     .max(10),
 })
 
+const isMissingRelationError = (error: any) => {
+  return error?.code === '42P01' || /relation .* does not exist/i.test(String(error?.message || ''))
+}
+
+const deriveAssignedProjectStatus = (currentStatus: string, escrowAmount: unknown) => {
+  if (currentStatus !== 'open') return currentStatus
+  return Number(escrowAmount || 0) > 0 ? 'funded' : 'open'
+}
+
 router.get('/projects/my', requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
     const clerkUserId = req.clerkUserId!
@@ -357,6 +366,201 @@ router.put('/projects/:id/notes', requireAuth, async (req: AuthedRequest, res: R
     return res.json({ success: true })
   } catch (err: any) {
     return res.status(500).json({ error: err.message || 'Internal server error' })
+  }
+})
+
+// PUT /api/projects/:id/assign — builder assigns a contractor
+router.put('/projects/:id/assign', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id: projectId } = req.params
+    const { contractor_id, invitation_id, application_id } = req.body || {}
+
+    const assignmentSourceCount = [contractor_id, invitation_id, application_id].filter(Boolean).length
+    if (assignmentSourceCount !== 1) {
+      return res.status(400).json({
+        error: 'Provide exactly one of contractor_id, invitation_id, or application_id',
+      })
+    }
+
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select('id, title, status, builder_id, contractor_id, escrow_amount')
+      .eq('id', projectId)
+      .eq('builder_id', dbUser.id)
+      .single()
+
+    if (projectError || !project) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    if (['completed', 'cancelled'].includes(project.status)) {
+      return res.status(400).json({ error: `Cannot assign contractor for project in status: ${project.status}` })
+    }
+
+    let contractorId: string | null = null
+
+    if (contractor_id) {
+      contractorId = String(contractor_id)
+    }
+
+    if (invitation_id) {
+      const { data: invitation, error: invitationError } = await supabase
+        .from('contractor_invitations')
+        .select('id, contractor_id, status')
+        .eq('id', invitation_id)
+        .eq('project_id', projectId)
+        .eq('builder_id', dbUser.id)
+        .single()
+
+      if (invitationError || !invitation) {
+        return res.status(404).json({ error: 'Invitation not found' })
+      }
+
+      if (!['pending', 'accepted'].includes(String(invitation.status || ''))) {
+        return res.status(400).json({ error: 'Only pending or accepted invitations can be assigned' })
+      }
+
+      contractorId = invitation.contractor_id
+    }
+
+    if (application_id) {
+      const { data: application, error: applicationError } = await supabase
+        .from('contractor_applications')
+        .select('id, contractor_id, status')
+        .eq('id', application_id)
+        .eq('project_id', projectId)
+        .single()
+
+      if (applicationError || !application) {
+        return res.status(404).json({ error: 'Application not found' })
+      }
+
+      if (['rejected', 'withdrawn'].includes(String(application.status || ''))) {
+        return res.status(400).json({ error: `Cannot assign from ${application.status} application` })
+      }
+
+      contractorId = application.contractor_id
+    }
+
+    if (!contractorId) {
+      return res.status(400).json({ error: 'Could not resolve contractor for assignment' })
+    }
+
+    const { data: contractor, error: contractorError } = await supabase
+      .from('users')
+      .select('id, role, is_active, full_name')
+      .eq('id', contractorId)
+      .eq('role', 'contractor')
+      .eq('is_active', true)
+      .single()
+
+    if (contractorError || !contractor) {
+      return res.status(404).json({ error: 'Contractor not found or inactive' })
+    }
+
+    if (project.contractor_id && project.contractor_id !== contractor.id) {
+      return res.status(409).json({ error: 'Project is already assigned to another contractor' })
+    }
+
+    const nowIso = new Date().toISOString()
+    const nextStatus = deriveAssignedProjectStatus(project.status, project.escrow_amount)
+
+    const { data: updatedProject, error: updateError } = await supabase
+      .from('projects')
+      .update({
+        contractor_id: contractor.id,
+        status: nextStatus,
+        updated_at: nowIso,
+      })
+      .eq('id', projectId)
+      .eq('builder_id', dbUser.id)
+      .select('id, title, status, contractor_id')
+      .single()
+
+    if (updateError || !updatedProject) {
+      return res.status(500).json({ error: 'Failed to assign contractor' })
+    }
+
+    const { error: invitationAcceptError } = await supabase
+      .from('contractor_invitations')
+      .update({ status: 'accepted', updated_at: nowIso })
+      .eq('project_id', projectId)
+      .eq('builder_id', dbUser.id)
+      .eq('contractor_id', contractor.id)
+      .in('status', ['pending', 'accepted'])
+
+    if (invitationAcceptError && !isMissingRelationError(invitationAcceptError)) {
+      console.error('Assignment invitation accept sync error:', invitationAcceptError)
+    }
+
+    const { error: invitationDeclineError } = await supabase
+      .from('contractor_invitations')
+      .update({ status: 'declined', updated_at: nowIso })
+      .eq('project_id', projectId)
+      .eq('builder_id', dbUser.id)
+      .eq('status', 'pending')
+      .neq('contractor_id', contractor.id)
+
+    if (invitationDeclineError && !isMissingRelationError(invitationDeclineError)) {
+      console.error('Assignment invitation decline sync error:', invitationDeclineError)
+    }
+
+    const { error: applicationAcceptError } = await supabase
+      .from('contractor_applications')
+      .update({ status: 'accepted', updated_at: nowIso })
+      .eq('project_id', projectId)
+      .eq('contractor_id', contractor.id)
+      .in('status', ['pending', 'accepted'])
+
+    if (applicationAcceptError && !isMissingRelationError(applicationAcceptError)) {
+      console.error('Assignment application accept sync error:', applicationAcceptError)
+    }
+
+    const { error: applicationRejectError } = await supabase
+      .from('contractor_applications')
+      .update({ status: 'rejected', updated_at: nowIso })
+      .eq('project_id', projectId)
+      .eq('status', 'pending')
+      .neq('contractor_id', contractor.id)
+
+    if (applicationRejectError && !isMissingRelationError(applicationRejectError)) {
+      console.error('Assignment application reject sync error:', applicationRejectError)
+    }
+
+    const notifications = [
+      {
+        user_id: contractor.id,
+        title: 'Project Assigned ✅',
+        message: `You have been assigned to "${project.title}".`,
+        type: 'system',
+        action_url: `/contractor/projects/${projectId}`,
+        is_read: false,
+      },
+      {
+        user_id: dbUser.id,
+        title: 'Contractor Assigned',
+        message: `${contractor.full_name} is now assigned to "${project.title}".`,
+        type: 'system',
+        action_url: `/builder/projects/${projectId}`,
+        is_read: false,
+      },
+    ]
+
+    const { error: notificationError } = await supabase.from('notifications').insert(notifications)
+    if (notificationError) {
+      console.error('Assignment notification error:', notificationError)
+    }
+
+    return res.json({
+      success: true,
+      project_id: updatedProject.id,
+      contractor_id: updatedProject.contractor_id,
+      status: updatedProject.status,
+    })
+  } catch (err: any) {
+    console.error('PUT /api/projects/:id/assign error:', err)
+    return res.status(500).json({ error: err.message || 'Failed to assign contractor' })
   }
 })
 

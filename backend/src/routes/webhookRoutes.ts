@@ -7,6 +7,14 @@ import { sendWelcomeEmail, sendLoginAlertEmail, sendCustomOTPEmail } from '../se
 
 const router = Router()
 
+const normalizeRole = (rawRole?: unknown) => {
+  if (typeof rawRole !== 'string') return 'builder'
+  const role = rawRole.toLowerCase()
+  if (role === 'builder' || role === 'contractor' || role === 'admin') return role
+  if (role === 'super_admin' || role === 'kyc_reviewer' || role === 'finance' || role === 'dispute_admin') return 'admin'
+  return 'builder'
+}
+
 // Need to use raw body buffer for Svix signature verification
 router.post('/clerk', express.raw({ type: 'application/json' }), async (req, res) => {
   const WEBHOOK_SECRET = process.env.CLERK_WEBHOOK_SECRET
@@ -49,8 +57,8 @@ router.post('/clerk', express.raw({ type: 'application/json' }), async (req, res
     const { id: clerk_id, email_addresses, first_name, last_name, unsafe_metadata } = evt.data
     const primary_email = (email_addresses as any[])?.[0]?.email_address || ''
     const full_name = `${first_name || ''} ${last_name || ''}`.trim()
-    
-    const role = (unsafe_metadata?.role as string) || 'builder' // Default to builder
+
+    const role = normalizeRole(unsafe_metadata?.role)
     const categories = (unsafe_metadata?.categories as string[]) || []
 
     const { error } = await supabase

@@ -31,8 +31,6 @@ interface EscrowStats {
   frozen_accounts: number
 }
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
-
 export default function AdminEscrowPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -48,50 +46,13 @@ export default function AdminEscrowPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = USE_DUMMY_DATA
-          ? { data: { message: 'stub' } }
-          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/escrow`, {
-              headers: { Authorization: `Bearer ${user.id}` },
-              params: { status: statusFilter }
-            })
-        
-        if (res.data.message === 'stub') {
-          // Dummy data for stubbed endpoint
-          setStats({
-            total_locked: 45000000,
-            released_30d: 12500000,
-            active_escrows: 142,
-            frozen_accounts: 3
-          })
-          
-          setTransactions([
-            {
-              id: 'txn_1abc', project_id: 'proj_99', project_title: 'Galaxy Towers Ph 1',
-              builder_id: 'usr_b1', builder_name: 'Apex Build',
-              contractor_id: 'usr_c1', contractor_name: 'Steelworks Ltd.',
-              amount: 500000, status: 'held', type: 'milestone_fund',
-              created_at: new Date(Date.now() - 3600000).toISOString()
-            },
-            {
-              id: 'txn_2xyz', project_id: 'proj_42', project_title: 'Sector 15 Villa',
-              builder_id: 'usr_b2', builder_name: 'Rahul Sharma',
-              contractor_id: 'usr_c2', contractor_name: 'Urban Constructs',
-              amount: 1200000, status: 'released', type: 'milestone_release',
-              created_at: new Date(Date.now() - 86400000 * 2).toISOString()
-            },
-            {
-              id: 'txn_override', project_id: 'proj_13', project_title: 'Metro Hub Renovation',
-              builder_id: 'usr_b3', builder_name: 'City Corp',
-              contractor_id: 'usr_c3', contractor_name: 'FastFixers',
-              amount: 300000, status: 'refunded', type: 'admin_override',
-              created_at: new Date(Date.now() - 86400000 * 5).toISOString()
-            }
-          ])
-        } else {
-          setStats(res.data.stats)
-          setTransactions(res.data.transactions)
-        }
-      } catch (err) {
+        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/escrow`, {
+          headers: { Authorization: `Bearer ${user.id}` },
+          params: { status: statusFilter }
+        })
+        setStats(res.data.stats || { total_locked: 0, released_30d: 0, active_escrows: 0, frozen_accounts: 0 })
+        setTransactions(res.data.transactions || [])
+      } catch {
         toast.error('Failed to load escrow data')
       } finally {
         setLoading(false)

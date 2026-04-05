@@ -4,6 +4,14 @@ import { clerkClient } from '@clerk/clerk-sdk-node'
 
 const router = Router()
 
+const normalizeRole = (rawRole?: unknown) => {
+  if (typeof rawRole !== 'string') return 'builder'
+  const role = rawRole.toLowerCase()
+  if (role === 'builder' || role === 'contractor' || role === 'admin') return role
+  if (role === 'super_admin' || role === 'kyc_reviewer' || role === 'finance' || role === 'dispute_admin') return 'admin'
+  return 'builder'
+}
+
 // Middleware to mock auth checks. In reality, you'd use Clerk SDK's `requireAuth()`
 // but our Express app currently doesn't have the full Clerk middleware attached.
 // We'll pass `Authorization` header from the frontend bearing the clerk_id or token.
@@ -55,7 +63,9 @@ router.put('/categories', requireClerkId, async (req: any, res: any) => {
       if (clerkUser) {
         const primaryEmail = clerkUser.emailAddresses[0]?.emailAddress || ''
         const fullName = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim()
-        const role = (clerkUser.unsafeMetadata?.role as string) || 'builder'
+          const role =
+            normalizeRole(clerkUser.publicMetadata?.role) ||
+            normalizeRole(clerkUser.unsafeMetadata?.role)
         
         const { data: upsertData, error: upsertError } = await supabase
           .from('users')
@@ -121,6 +131,7 @@ router.post('/set-role', requireClerkId, async (req: any, res: any) => {
     // Update Clerk publicMetadata
     await clerkClient.users.updateUser(clerkId, {
       publicMetadata: { role },
+      unsafeMetadata: { role },
     })
 
     // Upsert user in DB with new role

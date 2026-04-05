@@ -14,6 +14,15 @@ const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
   next()
 }
 
+const isMissingRelationError = (error: any) => {
+  return error?.code === '42P01' || /relation .* does not exist/i.test(String(error?.message || ''))
+}
+
+const deriveAssignedProjectStatus = (currentStatus: string, escrowAmount: unknown) => {
+  if (currentStatus !== 'open') return currentStatus
+  return Number(escrowAmount || 0) > 0 ? 'funded' : 'open'
+}
+
 // ─────────────────────────────────────
 // GET /api/contractor/action-items
 // ─────────────────────────────────────
@@ -414,6 +423,148 @@ router.get('/invitations', requireAuth, async (req: AuthedRequest, res: Response
     return res.json({ invitations })
   } catch (err: any) {
     return res.status(500).json({ error: err.message })
+  }
+})
+
+// ─────────────────────────────────────
+// PUT /api/contractor/invitations/:id/accept
+// ─────────────────────────────────────
+router.put('/invitations/:id/accept', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id } = req.params
+
+    const { data: invitation, error: invitationError } = await supabase
+      .from('contractor_invitations')
+      .select('id, project_id, builder_id, contractor_id, status')
+      .eq('id', id)
+      .eq('contractor_id', dbUser.id)
+      .single()
+
+    if (invitationError || !invitation) {
+      return res.status(404).json({ error: 'Invitation not found' })
+    }
+
+    if (!['pending', 'accepted'].includes(String(invitation.status || ''))) {
+      return res.status(400).json({ error: 'Invitation is no longer actionable' })
+    }
+
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select('id, title, builder_id, contractor_id, status, escrow_amount')
+      .eq('id', invitation.project_id)
+      .single()
+
+    if (projectError || !project) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    if (project.builder_id !== invitation.builder_id) {
+      return res.status(409).json({ error: 'Invitation and project ownership mismatch' })
+    }
+
+    if (project.contractor_id && project.contractor_id !== dbUser.id) {
+      return res.status(409).json({ error: 'Project has already been assigned to another contractor' })
+    }
+
+    if (['completed', 'cancelled'].includes(project.status)) {
+      return res.status(400).json({ error: `Project is not assignable in status: ${project.status}` })
+    }
+
+    const nowIso = new Date().toISOString()
+    const nextStatus = deriveAssignedProjectStatus(project.status, project.escrow_amount)
+
+    const { data: updatedProject, error: updateProjectError } = await supabase
+      .from('projects')
+      .update({
+        contractor_id: dbUser.id,
+        status: nextStatus,
+        updated_at: nowIso,
+      })
+      .eq('id', project.id)
+      .select('id, title, status, contractor_id')
+      .single()
+
+    if (updateProjectError || !updatedProject) {
+      return res.status(500).json({ error: 'Failed to accept invitation' })
+    }
+
+    const { error: acceptInvitationError } = await supabase
+      .from('contractor_invitations')
+      .update({ status: 'accepted', updated_at: nowIso })
+      .eq('id', invitation.id)
+
+    if (acceptInvitationError) {
+      return res.status(500).json({ error: 'Failed to update invitation status' })
+    }
+
+    const { error: declineOthersError } = await supabase
+      .from('contractor_invitations')
+      .update({ status: 'declined', updated_at: nowIso })
+      .eq('project_id', invitation.project_id)
+      .eq('status', 'pending')
+      .neq('contractor_id', dbUser.id)
+
+    if (declineOthersError) {
+      console.error('Invitation decline others sync error:', declineOthersError)
+    }
+
+    const { error: acceptApplicationError } = await supabase
+      .from('contractor_applications')
+      .update({ status: 'accepted', updated_at: nowIso })
+      .eq('project_id', invitation.project_id)
+      .eq('contractor_id', dbUser.id)
+      .in('status', ['pending', 'accepted'])
+
+    if (acceptApplicationError && !isMissingRelationError(acceptApplicationError)) {
+      console.error('Invitation accept application sync error:', acceptApplicationError)
+    }
+
+    const { error: rejectApplicationsError } = await supabase
+      .from('contractor_applications')
+      .update({ status: 'rejected', updated_at: nowIso })
+      .eq('project_id', invitation.project_id)
+      .eq('status', 'pending')
+      .neq('contractor_id', dbUser.id)
+
+    if (rejectApplicationsError && !isMissingRelationError(rejectApplicationsError)) {
+      console.error('Invitation reject other applications sync error:', rejectApplicationsError)
+    }
+
+    const notifications = [
+      {
+        user_id: invitation.builder_id,
+        title: 'Invitation Accepted ✅',
+        message: `${dbUser.full_name} accepted your invitation for "${project.title}".`,
+        type: 'system',
+        action_url: `/builder/projects/${project.id}`,
+        is_read: false,
+      },
+      {
+        user_id: dbUser.id,
+        title: 'Project Joined',
+        message: `You are now assigned to "${project.title}".`,
+        type: 'system',
+        action_url: `/contractor/projects/${project.id}`,
+        is_read: false,
+      },
+    ]
+
+    const { error: notificationError } = await supabase.from('notifications').insert(notifications)
+    if (notificationError) {
+      console.error('Invitation accept notifications error:', notificationError)
+    }
+
+    return res.json({
+      success: true,
+      invitation_id: invitation.id,
+      project_id: updatedProject.id,
+      contractor_id: updatedProject.contractor_id,
+      project_status: updatedProject.status,
+    })
+  } catch (err: any) {
+    console.error('PUT /api/contractor/invitations/:id/accept error:', err)
+    return res.status(500).json({ error: err.message || 'Failed to accept invitation' })
   }
 })
 

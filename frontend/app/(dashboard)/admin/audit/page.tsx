@@ -21,8 +21,6 @@ interface AuditLog {
   created_at: string
 }
 
-const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
-
 export default function AdminAuditPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -37,38 +35,11 @@ export default function AdminAuditPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = USE_DUMMY_DATA
-          ? { data: { message: 'stub' } }
-          : await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
-              headers: { Authorization: `Bearer ${user.id}` },
-              params: { resource_type: resourceFilter }
-            })
-        
-        if (res.data.message === 'stub') {
-          // Dummy data for stub
-          setLogs([
-            {
-              id: 'aud_1', admin_id: 'usr_sys', admin_name: 'System Root', admin_role: 'super_admin',
-              action: 'RESOLVE_DISPUTE', resource_type: 'dispute', resource_id: 'disp_1a',
-              details: { winner: 'builder', amount: 500000 }, ip_address: '192.168.1.1',
-              created_at: new Date(Date.now() - 3600000).toISOString()
-            },
-            {
-              id: 'aud_2', admin_id: 'usr_rev', admin_name: 'Compliance Bot', admin_role: 'kyc_reviewer',
-              action: 'APPROVE_KYC', resource_type: 'user', resource_id: 'usr_xyz',
-              details: { documents: ['aadhaar', 'pan'] }, ip_address: '10.0.0.5',
-              created_at: new Date(Date.now() - 7200000).toISOString()
-            },
-            {
-              id: 'aud_3', admin_id: 'usr_fin', admin_name: 'Finance Desk', admin_role: 'finance',
-              action: 'FORCE_RELEASE_ESCROW', resource_type: 'project', resource_id: 'proj_77',
-              details: { amount_released: 120000, context: 'Court order #112' }, ip_address: '10.0.0.12',
-              created_at: new Date(Date.now() - 86400000).toISOString()
-            }
-          ])
-        } else {
-          setLogs(res.data.logs)
-        }
+        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
+          headers: { Authorization: `Bearer ${user.id}` },
+          params: { resource_type: resourceFilter }
+        })
+        setLogs(res.data.logs || [])
       } catch {
         toast.error('Failed to load audit logs')
       } finally {

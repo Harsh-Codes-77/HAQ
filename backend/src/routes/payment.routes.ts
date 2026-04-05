@@ -265,7 +265,13 @@ router.get('/payments/tds-summary', requireAuth, async (req: AuthedRequest, res:
     const now = new Date()
     const currentFYStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1
     let fyStart = currentFYStart
-    if (fy && fy.includes('-')) fyStart = parseInt(fy.split('-')[0])
+    if (fy && fy.includes('-')) {
+      const fyPrefix = fy.split('-')[0] || ''
+      const parsedFY = Number.parseInt(fyPrefix, 10)
+      if (Number.isFinite(parsedFY)) {
+        fyStart = parsedFY
+      }
+    }
 
     const fyStartDate = `${fyStart}-04-01`
     const fyEndDate = `${fyStart + 1}-03-31T23:59:59`

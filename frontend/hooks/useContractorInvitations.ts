@@ -29,6 +29,7 @@ export function useContractorInvitations() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const fetchData = useCallback(() => {
     if (!isLoaded || !user?.id) { setLoading(false); return }
     setLoading(true); setError(null)
@@ -45,6 +46,13 @@ export function useContractorInvitations() {
     setInvitations((prev) => prev.filter((inv) => inv.id !== id))
   }
 
+  const accept = async (id: string) => {
+    if (!user?.id) return
+    await axios.put(`${API_BASE}/contractor/invitations/${id}/accept`, {}, { headers: authHeaders(user.id) })
+    setInvitations((prev) => prev.filter((inv) => inv.id !== id))
+  }
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchData() }, [fetchData])
-  return { invitations, loading, error, retry: fetchData, decline }
+  return { invitations, loading, error, retry: fetchData, decline, accept }
 }
