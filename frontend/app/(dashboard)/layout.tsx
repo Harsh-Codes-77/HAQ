@@ -40,6 +40,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname()
   const router = useRouter()
 
+  const [resolvedRole, setResolvedRole] = useState<string | null>(null)
+  const [isResolvingRole, setIsResolvingRole] = useState(false)
+
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -55,7 +58,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setOpenDisputes,
   } = useDashboardStore()
 
-  const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || null
+  const clerkRole = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || null
+  const role = clerkRole || resolvedRole
   // Backwards compatibility for role string
   const mappedRole = role === 'admin' ? 'super_admin' : role
   const isBuilder = mappedRole === 'builder'
@@ -72,12 +76,63 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   useEffect(() => {
-    if (!isLoaded) return
-    const isOnboarding = pathname.startsWith('/onboarding')
-    if (!role && !isOnboarding) {
-      router.replace('/auth-redirect')
+    if (!isLoaded || !user) return
+    if (clerkRole) {
+      setResolvedRole(null)
+      setIsResolvingRole(false)
+      return
     }
-  }, [isLoaded, pathname, role, router])
+
+    let active = true
+    setIsResolvingRole(true)
+
+    const resolveRole = async () => {
+      try {
+        const response = await fetch('/api/auth/resolve-role', {
+          method: 'GET',
+          cache: 'no-store',
+        })
+
+        if (!active || !response.ok) return
+
+        const payload = (await response.json()) as {
+          role?: string | null
+          dashboardPath?: string
+        }
+
+        const nextRole = String(payload.role || '').toLowerCase() || null
+        setResolvedRole(nextRole)
+
+        const shouldRedirect =
+          payload.dashboardPath &&
+          payload.dashboardPath !== '/onboarding' &&
+          !pathname.startsWith(payload.dashboardPath)
+
+        if (shouldRedirect) {
+          router.replace(payload.dashboardPath)
+        }
+      } catch {
+        // Keep user on current route. Middleware still enforces auth.
+      } finally {
+        if (active) {
+          setIsResolvingRole(false)
+        }
+      }
+    }
+
+    void resolveRole()
+
+    return () => {
+      active = false
+    }
+  }, [clerkRole, isLoaded, pathname, router, user])
+
+  useEffect(() => {
+    if (!isLoaded || !user || isResolvingRole) return
+    if (!clerkRole && !resolvedRole) {
+      router.replace('/onboarding')
+    }
+  }, [clerkRole, isLoaded, isResolvingRole, resolvedRole, router, user])
 
   useEffect(() => {
     setUnreadNotifications(totalUnread)
@@ -205,7 +260,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setTheme(nextTheme)
   }
 
-  if (!isLoaded) {
+  if (!isLoaded || (user && !clerkRole && isResolvingRole && !resolvedRole)) {
     return <div className="min-h-screen bg-bg flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" /></div>
   }
 
