@@ -10,7 +10,7 @@ import {
 } from 'recharts'
 import { 
   Users, Building2, HardHat, Wallet, FileCheck, ShieldAlert,
-  ArrowUpRight, ArrowDownRight, Activity, TrendingUp, AlertTriangle, Clock
+  ArrowUpRight, ArrowDownRight, Activity, TrendingUp, AlertTriangle, Clock, FolderKanban
 } from 'lucide-react'
 import { RealtimeCounter } from '@/components/ui/RealtimeCounter'
 
