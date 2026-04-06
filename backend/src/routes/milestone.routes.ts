@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import { supabase } from '../services/supabase.js'
 import { syncAndGetUser } from '../services/user.service.js'
+import { logAudit } from '../services/audit.service.js'
 
 const router = Router()
 
@@ -109,6 +110,26 @@ router.put('/milestones/:id/approve', requireAuth, async (req: AuthedRequest, re
       })
     }
 
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: 'builder',
+        action: 'MILESTONE_APPROVED',
+        target_type: 'milestone',
+        target_id: milestone.id,
+        details: {
+          project_id: milestone.project_id,
+          gross_amount: grossAmount,
+          net_amount: netAmount,
+          tds_amount: tdsAmount,
+          platform_fee: platformFee,
+        },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
+    }
+
     const { data: remainingMilestones } = await supabase
       .from('milestones')
       .select('status')
@@ -179,6 +200,20 @@ router.put('/milestones/:id/reject', requireAuth, async (req: AuthedRequest, res
         type: 'milestone',
         action_url: `/contractor/projects/${milestone.project_id}`,
       })
+    }
+
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: 'builder',
+        action: 'MILESTONE_REJECTED',
+        target_type: 'milestone',
+        target_id: milestone.id,
+        details: { project_id: milestone.project_id, reason: String(reason).trim() },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
     }
 
     return res.json({ success: true })
@@ -317,6 +352,20 @@ router.put('/milestones/:id/submit', requireAuth, async (req: AuthedRequest, res
       action_url: `/builder/projects/${milestone.project_id}?tab=milestones`,
       is_read: false,
     })
+
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: 'contractor',
+        action: 'MILESTONE_SUBMITTED',
+        target_type: 'milestone',
+        target_id: milestone.id,
+        details: { project_id: milestone.project_id, proof_count: proof_urls.length },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
+    }
 
     return res.json({ success: true })
   } catch (err: any) {

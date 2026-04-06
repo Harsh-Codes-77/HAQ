@@ -8,11 +8,11 @@ import { sendWelcomeEmail, sendLoginAlertEmail, sendCustomOTPEmail } from '../se
 const router = Router()
 
 const normalizeRole = (rawRole?: unknown) => {
-  if (typeof rawRole !== 'string') return 'builder'
+  if (typeof rawRole !== 'string') return null
   const role = rawRole.toLowerCase()
   if (role === 'builder' || role === 'contractor' || role === 'admin') return role
   if (role === 'super_admin' || role === 'kyc_reviewer' || role === 'finance' || role === 'dispute_admin') return 'admin'
-  return 'builder'
+  return null
 }
 
 // Need to use raw body buffer for Svix signature verification
@@ -61,16 +61,20 @@ router.post('/clerk', express.raw({ type: 'application/json' }), async (req, res
     const role = normalizeRole(unsafe_metadata?.role)
     const categories = (unsafe_metadata?.categories as string[]) || []
 
+    const upsertPayload: Record<string, unknown> = {
+      clerk_id: clerk_id,
+      email: primary_email,
+      full_name: full_name,
+      categories: categories, // Assumes we add this to the schema
+      is_active: true,
+    }
+    if (role) {
+      upsertPayload.role = role
+    }
+
     const { error } = await supabase
       .from('users')
-      .upsert({
-        clerk_id: clerk_id,
-        email: primary_email,
-        full_name: full_name,
-        role: role,
-        categories: categories, // Assumes we add this to the schema
-        is_active: true
-      }, { onConflict: 'clerk_id' })
+      .upsert(upsertPayload, { onConflict: 'clerk_id' })
 
     if (error) {
        console.error(`Error upserting user clerk_id ${clerk_id}:`, error)

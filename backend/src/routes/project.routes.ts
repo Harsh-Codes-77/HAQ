@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { supabase } from '../services/supabase.js'
 import { syncAndGetUser } from '../services/user.service.js'
+import { logAudit } from '../services/audit.service.js'
 
 const router = Router()
 
@@ -292,6 +293,20 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
       action_url: `/builder/projects/${project.id}`,
     })
 
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: 'builder',
+        action: 'PROJECT_CREATED',
+        target_type: 'project',
+        target_id: project.id,
+        details: { title: project.title, total_amount, project_type, city },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
+    }
+
     return res.status(201).json({ project_id: project.id, status: 'open', title: project.title })
   } catch (err: any) {
     console.error('POST /api/projects error:', err)
@@ -550,6 +565,20 @@ router.put('/projects/:id/assign', requireAuth, async (req: AuthedRequest, res: 
     const { error: notificationError } = await supabase.from('notifications').insert(notifications)
     if (notificationError) {
       console.error('Assignment notification error:', notificationError)
+    }
+
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: 'builder',
+        action: 'CONTRACTOR_ASSIGNED',
+        target_type: 'project',
+        target_id: String(projectId),
+        details: { contractor_id: contractor.id, status: nextStatus },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
     }
 
     return res.json({

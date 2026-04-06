@@ -4,6 +4,7 @@ import { supabase } from '../services/supabase.js'
 import { requireAdmin } from '../middleware/adminMiddleware.js'
 import { logAdminAction } from '../services/auditLogger.js'
 import { syncAndGetUser } from '../services/user.service.js'
+import { logAudit } from '../services/audit.service.js'
 
 const router = Router()
 
@@ -28,11 +29,20 @@ const REQUIRED_PLATFORM_SETTINGS = [
 ]
 
 const tdsChallanStore = new Map<string, { challanUrl: string; uploadedAt: string }>()
+const form16AStore = new Map<string, { generatedAt: string }>()
 
 const RESOLVED_DISPUTE_STATUSES = ['resolved_builder', 'resolved_contractor']
 
 const isMissingRelationError = (error: any) => {
   return error?.code === '42P01' || /relation .* does not exist/i.test(String(error?.message || ''))
+}
+
+const isMissingColumnError = (error: any) => {
+  return error?.code === '42703' || /column .* does not exist/i.test(String(error?.message || ''))
+}
+
+const isMissingJoinError = (error: any) => {
+  return error?.code === 'PGRST200' || /relationship/i.test(String(error?.message || ''))
 }
 
 const formatMonthKey = (dateLike: string | Date) => {
@@ -117,10 +127,185 @@ const mapPlatformSettings = (rows: Array<{ key: string; value: string }>) => {
   }
 }
 
+const getMonthBounds = (offsetMonths = 0) => {
+  const now = new Date()
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offsetMonths, 1, 0, 0, 0, 0))
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1, 0, 0, 0, 0))
+  return {
+    startIso: start.toISOString(),
+    endIso: end.toISOString(),
+  }
+}
+
+const percentChange = (current: number, previous: number) => {
+  if (!Number.isFinite(previous) || previous === 0) {
+    return current > 0 ? 100 : 0
+  }
+  return Number((((current - previous) / previous) * 100).toFixed(2))
+}
+
+const parseLimit = (raw: unknown, fallback: number, max = 100) => {
+  const parsed = Number.parseInt(String(raw || ''), 10)
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback
+  return Math.min(parsed, max)
+}
+
+const addHours = (date: Date, hours: number) => new Date(date.getTime() + hours * 60 * 60 * 1000)
+
+const getPeriodRange = (periodRaw: string | undefined, customFrom?: string, customTo?: string) => {
+  const now = new Date()
+  const period = String(periodRaw || '30d').toLowerCase()
+
+  if (period === 'custom' && customFrom && customTo) {
+    const start = new Date(customFrom)
+    const end = addHours(new Date(customTo), 24)
+    return { start, end, bucket: 'day' as const }
+  }
+
+  if (period === '7d' || period === 'last_7_days') {
+    return { start: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), end: now, bucket: 'day' as const }
+  }
+
+  if (period === '90d' || period === 'last_3_months') {
+    return { start: new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000), end: now, bucket: 'week' as const }
+  }
+
+  if (period === 'year' || period === 'this_year') {
+    return {
+      start: new Date(Date.UTC(now.getUTCFullYear(), 0, 1, 0, 0, 0, 0)),
+      end: now,
+      bucket: 'month' as const,
+    }
+  }
+
+  return { start: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000), end: now, bucket: 'day' as const }
+}
+
+const getBucketKey = (dateLike: string | Date, bucket: 'day' | 'week' | 'month') => {
+  const date = new Date(dateLike)
+  if (Number.isNaN(date.getTime())) return null
+
+  if (bucket === 'day') {
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`
+  }
+
+  if (bucket === 'month') {
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
+  }
+
+  // ISO week key
+  const tmp = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+  const dayNum = tmp.getUTCDay() || 7
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum)
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1))
+  const week = Math.ceil((((tmp.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
+  return `${tmp.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
+}
+
+const buildBucketSeries = (
+  start: Date,
+  end: Date,
+  bucket: 'day' | 'week' | 'month',
+) => {
+  const rows: Array<{ key: string; label: string }> = []
+  const cursor = new Date(start)
+
+  while (cursor <= end) {
+    const key = getBucketKey(cursor, bucket)
+    if (key) {
+      let label = key
+      if (bucket === 'day') {
+        label = cursor.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+      } else if (bucket === 'week') {
+        const [, wk = 'W'] = key.split('-')
+        label = wk
+      } else {
+        label = cursor.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
+      }
+      if (!rows.some((row) => row.key === key)) {
+        rows.push({ key, label })
+      }
+    }
+
+    if (bucket === 'day') cursor.setUTCDate(cursor.getUTCDate() + 1)
+    else if (bucket === 'week') cursor.setUTCDate(cursor.getUTCDate() + 7)
+    else cursor.setUTCMonth(cursor.getUTCMonth() + 1)
+  }
+
+  return rows
+}
+
 // POST /api/admin/bootstrap-admin
 // Allows first-admin bootstrap or guarded admin promotion.
 router.post('/bootstrap-admin', async (req: any, res: any) => {
   try {
+    const bodyEmail = String(req.body?.email || '').trim().toLowerCase()
+    const bodySecret = String(req.body?.secret || '').trim()
+    const expectedSecret = String(process.env.ADMIN_BOOTSTRAP_SECRET || '').trim()
+
+    // New bootstrap flow: no auth, guarded by ADMIN_BOOTSTRAP_SECRET + email.
+    if (bodyEmail && bodySecret) {
+      if (!expectedSecret || bodySecret !== expectedSecret) {
+        return res.status(403).json({ error: 'Invalid bootstrap secret' })
+      }
+
+      const { data: targetUser, error: targetUserError } = await supabase
+        .from('users')
+        .select('id, clerk_id, email, full_name')
+        .eq('email', bodyEmail)
+        .single()
+
+      if (targetUserError || !targetUser) {
+        return res.status(404).json({ error: 'User not found for provided email' })
+      }
+
+      const { error: promoteError } = await supabase
+        .from('users')
+        .update({ role: 'admin', updated_at: new Date().toISOString() })
+        .eq('id', targetUser.id)
+
+      if (promoteError) {
+        console.error('bootstrap-admin secret mode promote error:', promoteError)
+        return res.status(500).json({ error: 'Failed to promote user to admin' })
+      }
+
+      if (targetUser.clerk_id) {
+        try {
+          const clerkUser = await clerkClient.users.getUser(targetUser.clerk_id)
+          await clerkClient.users.updateUser(targetUser.clerk_id, {
+            publicMetadata: { ...(clerkUser.publicMetadata || {}), role: 'admin' },
+            unsafeMetadata: { ...(clerkUser.unsafeMetadata || {}), role: 'admin' },
+          })
+        } catch (clerkErr) {
+          console.error('bootstrap-admin secret mode Clerk sync failed:', clerkErr)
+        }
+      }
+
+      await supabase.from('admin_users').upsert(
+        {
+          clerk_id: targetUser.clerk_id,
+          email: targetUser.email,
+          name: targetUser.full_name,
+          role: 'super_admin',
+          is_active: true,
+          last_login: new Date().toISOString(),
+        },
+        { onConflict: 'clerk_id' },
+      )
+
+      await logAudit({
+        actor_id: null,
+        actor_role: 'system',
+        action: 'BOOTSTRAP_ADMIN',
+        target_type: 'user',
+        target_id: targetUser.id,
+        details: { mode: 'secret', email: bodyEmail },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+
+      return res.status(200).json({ success: true, user_id: targetUser.id, email: targetUser.email, role: 'admin' })
+    }
+
     const clerkId = req.headers.authorization?.split(' ')[1]
     if (!clerkId) {
       return res.status(401).json({ error: 'Unauthorized: Missing Clerk ID' })
@@ -355,31 +540,44 @@ router.get('/stats', async (req: any, res: any) => {
 // ─────────────────────────────────────────────
 router.get('/users', async (req: any, res: any) => {
   try {
-    const { role, status, search, page = '1', limit = '20' } = req.query
-    const offset = (parseInt(page) - 1) * parseInt(limit)
+    const {
+      role = 'all',
+      status = 'all',
+      kyc = 'all',
+      search = '',
+      sort = 'newest',
+      page = '1',
+      limit = '20',
+    } = req.query as Record<string, string>
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1)
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20))
+    const offset = (pageNum - 1) * limitNum
 
     let query = supabase
       .from('users')
-      .select('*', { count: 'exact' })
-      .order('created_at', { ascending: false })
-      .range(offset, offset + parseInt(limit) - 1)
+      .select('id, clerk_id, full_name, email, role, rating, total_reviews, is_active, city, created_at, aadhaar_verified, ban_reason, banned_until, deleted_at', { count: 'exact' })
+      .neq('role', 'admin')
 
-    if (role && role !== 'all') {
-      query = query.eq('role', role)
-    }
+    if (role !== 'all') query = query.eq('role', role)
 
-    if (status === 'active') {
-      query = query.eq('is_active', true)
-    } else if (status === 'banned') {
-      query = query.eq('is_active', false)
-    }
+    if (status === 'active') query = query.eq('is_active', true)
+    else if (status === 'banned') query = query.eq('is_active', false)
+    else if (status === 'unverified') query = query.eq('aadhaar_verified', false)
 
     if (search) {
-      query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`)
+      query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%,city.ilike.%${search}%`)
     }
 
-    // Exclude admin users from the list
-    query = query.neq('role', 'admin')
+    if (kyc === 'verified') query = query.eq('aadhaar_verified', true)
+    if (kyc === 'pending') query = query.eq('aadhaar_verified', false)
+
+    if (sort === 'oldest') query = query.order('created_at', { ascending: true })
+    else if (sort === 'name_az') query = query.order('full_name', { ascending: true })
+    else if (sort === 'highest_rated') query = query.order('rating', { ascending: false })
+    else query = query.order('created_at', { ascending: false })
+
+    query = query.range(offset, offset + limitNum - 1)
 
     const { data, error, count } = await query
 
@@ -388,7 +586,83 @@ router.get('/users', async (req: any, res: any) => {
       return res.status(500).json({ error: 'Failed to fetch users' })
     }
 
-    return res.status(200).json({ users: data, total: count })
+    const users = data || []
+    const userIds = users.map((row: any) => row.id)
+
+    const [builderProjectsRes, contractorProjectsRes, kycDocsRes] = userIds.length > 0
+      ? await Promise.all([
+          supabase.from('projects').select('builder_id').in('builder_id', userIds),
+          supabase.from('projects').select('contractor_id').in('contractor_id', userIds),
+          supabase.from('kyc_documents').select('user_id, status').in('user_id', userIds),
+        ])
+      : [
+          { data: [] as any[] } as any,
+          { data: [] as any[] } as any,
+          { data: [] as any[] } as any,
+        ]
+
+    const builderCountMap = new Map<string, number>()
+    const contractorCountMap = new Map<string, number>()
+    const kycStatusMap = new Map<string, { pending: number; verified: number; rejected: number }>()
+
+    for (const row of builderProjectsRes.data || []) {
+      const key = String((row as any).builder_id || '')
+      if (!key) continue
+      builderCountMap.set(key, (builderCountMap.get(key) || 0) + 1)
+    }
+
+    for (const row of contractorProjectsRes.data || []) {
+      const key = String((row as any).contractor_id || '')
+      if (!key) continue
+      contractorCountMap.set(key, (contractorCountMap.get(key) || 0) + 1)
+    }
+
+    for (const row of kycDocsRes.data || []) {
+      const key = String((row as any).user_id || '')
+      if (!key) continue
+      if (!kycStatusMap.has(key)) {
+        kycStatusMap.set(key, { pending: 0, verified: 0, rejected: 0 })
+      }
+      const bucket = kycStatusMap.get(key)!
+      const statusValue = String((row as any).status || '').toLowerCase()
+      if (statusValue === 'pending') bucket.pending += 1
+      else if (statusValue === 'verified') bucket.verified += 1
+      else if (statusValue === 'rejected') bucket.rejected += 1
+    }
+
+    const enrichedUsers = users
+      .map((row: any) => {
+        const docStats = kycStatusMap.get(row.id) || { pending: 0, verified: 0, rejected: 0 }
+        const kycBadge = row.aadhaar_verified || (docStats.verified > 0 && docStats.pending === 0 && docStats.rejected === 0)
+          ? 'verified'
+          : docStats.pending > 0
+            ? 'pending'
+            : docStats.rejected > 0
+              ? 'failed'
+              : 'none'
+
+        return {
+          ...row,
+          builder_project_count: builderCountMap.get(row.id) || 0,
+          contractor_project_count: contractorCountMap.get(row.id) || 0,
+          verified_docs: docStats.verified,
+          kyc_status: kycBadge,
+        }
+      })
+      .filter((row: any) => {
+        if (kyc === 'all') return true
+        if (kyc === 'verified') return row.kyc_status === 'verified'
+        if (kyc === 'pending') return row.kyc_status === 'pending'
+        if (kyc === 'failed') return row.kyc_status === 'failed'
+        return true
+      })
+
+    return res.status(200).json({
+      users: enrichedUsers,
+      total: count || 0,
+      page: pageNum,
+      total_pages: Math.ceil((count || 0) / limitNum),
+    })
   } catch (err) {
     console.error('Error in /admin/users:', err)
     return res.status(500).json({ error: 'Failed to fetch users' })
@@ -402,10 +676,26 @@ router.get('/users', async (req: any, res: any) => {
 router.put('/users/:id/ban', async (req: any, res: any) => {
   try {
     const { id } = req.params
+    const reason = String(req.body?.reason || '').trim() || 'Suspended by admin'
+    const durationRaw = String(req.body?.duration || 'permanent').trim().toLowerCase()
+
+    let bannedUntil: string | null = null
+    if (durationRaw.includes('30')) {
+      bannedUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+    } else if (durationRaw.includes('7')) {
+      bannedUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+    } else if (durationRaw.includes('3')) {
+      bannedUntil = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString()
+    }
 
     const { data, error } = await supabase
       .from('users')
-      .update({ is_active: false })
+      .update({
+        is_active: false,
+        ban_reason: reason,
+        banned_until: bannedUntil,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', id)
       .neq('role', 'admin') // Prevent banning other admins
       .select()
@@ -419,7 +709,28 @@ router.put('/users/:id/ban', async (req: any, res: any) => {
       return res.status(404).json({ error: 'User not found or cannot be banned' })
     }
 
-    return res.status(200).json({ success: true, user: data[0] })
+    const bannedUser = data[0]
+
+    await supabase.from('notifications').insert({
+      user_id: bannedUser.id,
+      title: 'Account Suspended',
+      message: 'Your HAQ account has been suspended. Please contact support for details.',
+      type: 'system',
+      action_url: null,
+      is_read: false,
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'BAN_USER',
+      target_type: 'user',
+      target_id: id,
+      details: { reason, duration: durationRaw, banned_until: bannedUntil },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, user: bannedUser })
   } catch (err) {
     console.error('Error in ban user:', err)
     return res.status(500).json({ error: 'Failed to ban user' })
@@ -436,7 +747,12 @@ router.put('/users/:id/unban', async (req: any, res: any) => {
 
     const { data, error } = await supabase
       .from('users')
-      .update({ is_active: true })
+      .update({
+        is_active: true,
+        ban_reason: null,
+        banned_until: null,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', id)
       .select()
 
@@ -449,7 +765,28 @@ router.put('/users/:id/unban', async (req: any, res: any) => {
       return res.status(404).json({ error: 'User not found' })
     }
 
-    return res.status(200).json({ success: true, user: data[0] })
+    const unbannedUser = data[0]
+
+    await supabase.from('notifications').insert({
+      user_id: unbannedUser.id,
+      title: 'Account Restored',
+      message: 'Your HAQ account has been restored. You can now access the platform.',
+      type: 'system',
+      action_url: null,
+      is_read: false,
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'UNBAN_USER',
+      target_type: 'user',
+      target_id: id,
+      details: { restored: true },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, user: unbannedUser })
   } catch (err) {
     console.error('Error in unban user:', err)
     return res.status(500).json({ error: 'Failed to unban user' })
@@ -463,7 +800,19 @@ router.put('/users/:id/unban', async (req: any, res: any) => {
 // ─────────────────────────────────────────────
 router.get('/projects', async (req: any, res: any) => {
   try {
-    const { status, search, page = '1', limit = '20', builder_id, contractor_id } = req.query
+    const {
+      status,
+      search,
+      page = '1',
+      limit = '20',
+      builder_id,
+      contractor_id,
+      type,
+      city,
+      builder_name,
+      date_from,
+      date_to,
+    } = req.query
     const offset = (parseInt(page) - 1) * parseInt(limit)
 
     let query = supabase
@@ -484,6 +833,22 @@ router.get('/projects', async (req: any, res: any) => {
       query = query.ilike('title', `%${search}%`)
     }
 
+    if (type && type !== 'all') {
+      query = query.eq('project_type', type)
+    }
+
+    if (city && city !== 'all') {
+      query = query.ilike('city', `%${city}%`)
+    }
+
+    if (date_from) {
+      query = query.gte('created_at', date_from)
+    }
+
+    if (date_to) {
+      query = query.lte('created_at', `${date_to}T23:59:59`)
+    }
+
     if (builder_id) {
       query = query.eq('builder_id', builder_id)
     }
@@ -499,7 +864,43 @@ router.get('/projects', async (req: any, res: any) => {
       return res.status(500).json({ error: 'Failed to fetch projects' })
     }
 
-    return res.status(200).json({ projects: data, total: count })
+    let projects = data || []
+
+    if (builder_name) {
+      const needle = String(builder_name).toLowerCase()
+      projects = projects.filter((row: any) => String(row.builder?.full_name || '').toLowerCase().includes(needle))
+    }
+
+    const projectIds = projects.map((row: any) => row.id)
+    let milestoneMap = new Map<string, { total: number; paid: number; submitted: number }>()
+
+    if (projectIds.length > 0) {
+      const { data: milestones } = await supabase
+        .from('milestones')
+        .select('project_id, status')
+        .in('project_id', projectIds)
+
+      for (const row of milestones || []) {
+        const key = String((row as any).project_id)
+        if (!milestoneMap.has(key)) {
+          milestoneMap.set(key, { total: 0, paid: 0, submitted: 0 })
+        }
+        const bucket = milestoneMap.get(key)!
+        bucket.total += 1
+        if ((row as any).status === 'paid') bucket.paid += 1
+        if ((row as any).status === 'submitted') bucket.submitted += 1
+      }
+    }
+
+    const enriched = projects.map((row: any) => {
+      const counts = milestoneMap.get(String(row.id)) || { total: 0, paid: 0, submitted: 0 }
+      return {
+        ...row,
+        milestone_counts: counts,
+      }
+    })
+
+    return res.status(200).json({ projects: enriched, total: builder_name ? enriched.length : count || 0 })
   } catch (err) {
     console.error('Error in /admin/projects:', err)
     return res.status(500).json({ error: 'Failed to fetch projects' })
@@ -513,6 +914,19 @@ router.get('/projects', async (req: any, res: any) => {
 router.delete('/projects/:id', async (req: any, res: any) => {
   try {
     const { id } = req.params
+
+    const { count: txnCount, error: txnCountError } = await supabase
+      .from('transactions')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', id)
+
+    if (txnCountError) {
+      return res.status(500).json({ error: 'Failed to validate project transactions' })
+    }
+
+    if ((txnCount || 0) > 0) {
+      return res.status(400).json({ error: 'Project cannot be deleted because transactions exist' })
+    }
 
     // Delete milestones first (foreign key constraint)
     await supabase.from('milestones').delete().eq('project_id', id)
@@ -562,8 +976,19 @@ router.get('/disputes', async (req: any, res: any) => {
     let query = supabase
       .from('disputes')
       .select(`
-        *,
-        project:project_id (id, title),
+        id,
+        project_id,
+        milestone_id,
+        raised_by,
+        description,
+        evidence_urls,
+        status,
+        resolution_notes,
+        resolved_at,
+        created_at,
+        admin_notes,
+        admin_decision,
+        project:project_id (id, title, builder_id, contractor_id),
         raised_by_user:raised_by (id, full_name, email, role)
       `, { count: 'exact' })
       .order('created_at', { ascending: false })
@@ -588,7 +1013,40 @@ router.get('/disputes', async (req: any, res: any) => {
       return res.status(500).json({ error: 'Failed to fetch disputes' })
     }
 
-    return res.status(200).json({ disputes: data, total: count })
+    const disputes = data || []
+    const projectIds = disputes.map((row: any) => row.project_id).filter(Boolean)
+    const userIds = disputes
+      .flatMap((row: any) => [row.project?.builder_id, row.project?.contractor_id])
+      .filter(Boolean)
+
+    const { data: relatedUsers } = userIds.length > 0
+      ? await supabase.from('users').select('id, full_name, email, role').in('id', userIds as string[])
+      : { data: [] as any[] }
+
+    const { data: milestones } = projectIds.length > 0
+      ? await supabase.from('milestones').select('id, title, amount, status').in('project_id', projectIds as string[])
+      : { data: [] as any[] }
+
+    const userMap = new Map((relatedUsers || []).map((row: any) => [row.id, row]))
+    const milestoneMap = new Map((milestones || []).map((row: any) => [row.id, row]))
+
+    const enriched = disputes.map((row: any) => {
+      const builder = userMap.get(row.project?.builder_id) || null
+      const contractor = userMap.get(row.project?.contractor_id) || null
+      const milestone = milestoneMap.get(row.milestone_id) || null
+      const daysOpen = Math.max(0, Math.floor((Date.now() - new Date(row.created_at).getTime()) / (1000 * 60 * 60 * 24)))
+
+      return {
+        ...row,
+        builder,
+        contractor,
+        milestone,
+        days_open: daysOpen,
+        is_urgent: row.status === 'open' && daysOpen >= 2,
+      }
+    })
+
+    return res.status(200).json({ disputes: enriched, total: count })
   } catch (err) {
     console.error('Error in /admin/disputes:', err)
     return res.status(500).json({ error: 'Failed to fetch disputes' })
@@ -603,18 +1061,105 @@ router.get('/disputes', async (req: any, res: any) => {
 router.put('/disputes/:id/resolve', async (req: any, res: any) => {
   try {
     const { id } = req.params
-    const { resolution, notes } = req.body
+    const {
+      resolution,
+      notes,
+      decision,
+      resolution_notes,
+      contractor_amount,
+      builder_amount,
+      admin_notes,
+    } = req.body || {}
 
-    if (!resolution || !['resolved_builder', 'resolved_contractor'].includes(resolution)) {
-      return res.status(400).json({ error: 'Invalid resolution. Must be resolved_builder or resolved_contractor' })
+    const normalizedDecision = String(decision || '').trim() as
+      | 'release_to_contractor'
+      | 'refund_to_builder'
+      | 'split'
+      | ''
+
+    const legacyResolution = String(resolution || '').trim() as '' | 'resolved_builder' | 'resolved_contractor'
+    const finalDecision = normalizedDecision
+      || (legacyResolution === 'resolved_contractor' ? 'release_to_contractor' : legacyResolution === 'resolved_builder' ? 'refund_to_builder' : '')
+
+    if (!finalDecision || !['release_to_contractor', 'refund_to_builder', 'split'].includes(finalDecision)) {
+      return res.status(400).json({ error: 'Invalid decision. Use release_to_contractor, refund_to_builder, or split' })
     }
 
+    const finalNotes = String(resolution_notes || notes || '').trim()
+    if (finalNotes.length < 100) {
+      return res.status(400).json({ error: 'resolution_notes must be at least 100 characters' })
+    }
+
+    const { data: dispute, error: disputeError } = await supabase
+      .from('disputes')
+      .select('id, project_id, milestone_id, status')
+      .eq('id', id)
+      .single()
+
+    if (disputeError || !dispute) {
+      return res.status(404).json({ error: 'Dispute not found' })
+    }
+
+    const [{ data: project }, { data: milestone }] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('id, title, builder_id, contractor_id, escrow_amount')
+        .eq('id', dispute.project_id)
+        .single(),
+      dispute.milestone_id
+        ? supabase
+            .from('milestones')
+            .select('id, title, amount, status')
+            .eq('id', dispute.milestone_id)
+            .single()
+        : Promise.resolve({ data: null } as any),
+    ])
+
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found for dispute' })
+    }
+
+    const milestoneAmount = Number(milestone?.amount || 0)
+    let contractorAmount = Number(contractor_amount || 0)
+    let builderAmount = Number(builder_amount || 0)
+
+    if (finalDecision === 'release_to_contractor') {
+      contractorAmount = milestoneAmount > 0 ? milestoneAmount : Number(project.escrow_amount || 0)
+      builderAmount = 0
+    }
+
+    if (finalDecision === 'refund_to_builder') {
+      contractorAmount = 0
+      builderAmount = milestoneAmount > 0 ? milestoneAmount : Number(project.escrow_amount || 0)
+    }
+
+    if (finalDecision === 'split') {
+      if (!Number.isFinite(contractorAmount) || !Number.isFinite(builderAmount) || contractorAmount < 0 || builderAmount < 0) {
+        return res.status(400).json({ error: 'Split amounts must be valid positive numbers' })
+      }
+      const expected = milestoneAmount > 0 ? milestoneAmount : contractorAmount + builderAmount
+      if (Math.abs((contractorAmount + builderAmount) - expected) > 1) {
+        return res.status(400).json({ error: 'contractor_amount + builder_amount must match milestone amount' })
+      }
+    }
+
+    const resolvedStatus = finalDecision === 'refund_to_builder'
+      ? 'resolved_builder'
+      : finalDecision === 'release_to_contractor'
+        ? 'resolved_contractor'
+        : contractorAmount >= builderAmount
+          ? 'resolved_contractor'
+          : 'resolved_builder'
+
+    const resolvedAt = new Date().toISOString()
     const { data, error } = await supabase
       .from('disputes')
       .update({
-        status: resolution,
-        resolution_notes: notes || '',
-        resolved_at: new Date().toISOString(),
+        status: resolvedStatus,
+        resolution_notes: finalNotes,
+        admin_notes: String(admin_notes || '').trim() || null,
+        admin_decision: finalDecision,
+        resolved_at: resolvedAt,
       })
       .eq('id', id)
       .select()
@@ -625,10 +1170,120 @@ router.put('/disputes/:id/resolve', async (req: any, res: any) => {
     }
 
     if (!data || data.length === 0) {
-      return res.status(404).json({ error: 'Dispute not found' })
+      return res.status(500).json({ error: 'Dispute resolution update failed' })
     }
 
-    return res.status(200).json({ success: true, dispute: data[0] })
+    if (finalDecision === 'release_to_contractor' || finalDecision === 'split') {
+      if (milestone?.id) {
+        await supabase
+          .from('milestones')
+          .update({
+            status: 'paid',
+            approved_at: resolvedAt,
+            paid_at: resolvedAt,
+          })
+          .eq('id', milestone.id)
+      }
+
+      if (project.contractor_id && contractorAmount > 0) {
+        await supabase.from('transactions').insert({
+          project_id: project.id,
+          milestone_id: milestone?.id || null,
+          from_user_id: project.builder_id,
+          to_user_id: project.contractor_id,
+          amount: contractorAmount,
+          platform_fee: 0,
+          net_amount: contractorAmount,
+          tds_amount: 0,
+          type: 'milestone_release',
+          status: 'completed',
+        })
+
+        await supabase.from('notifications').insert({
+          user_id: project.contractor_id,
+          title: 'Dispute Resolved: Payment Released',
+          message: `Dispute #${id.slice(0, 8)} has been resolved. ₹${contractorAmount.toLocaleString('en-IN')} has been released.`,
+          type: 'dispute',
+          action_url: `/contractor/disputes/${id}`,
+          is_read: false,
+        })
+      }
+    }
+
+    if (finalDecision === 'refund_to_builder' || finalDecision === 'split') {
+      if (milestone?.id && finalDecision === 'refund_to_builder') {
+        await supabase
+          .from('milestones')
+          .update({
+            status: 'pending',
+            submitted_at: null,
+          })
+          .eq('id', milestone.id)
+      }
+
+      if (builderAmount > 0) {
+        await supabase.from('transactions').insert({
+          project_id: project.id,
+          milestone_id: milestone?.id || null,
+          from_user_id: project.contractor_id,
+          to_user_id: project.builder_id,
+          amount: builderAmount,
+          platform_fee: 0,
+          net_amount: builderAmount,
+          tds_amount: 0,
+          type: 'refund',
+          status: 'completed',
+        })
+      }
+
+      await supabase.from('notifications').insert({
+        user_id: project.builder_id,
+        title: 'Dispute Resolved',
+        message: `Dispute #${id.slice(0, 8)} has been resolved. ${finalDecision === 'refund_to_builder' ? 'Milestone was rejected and reset.' : 'A split decision was applied.'}`,
+        type: 'dispute',
+        action_url: `/builder/disputes/${id}`,
+        is_read: false,
+      })
+    }
+
+    if (project.builder_id && finalDecision !== 'refund_to_builder') {
+      await supabase.from('notifications').insert({
+        user_id: project.builder_id,
+        title: 'Dispute Resolved',
+        message: `Dispute #${id.slice(0, 8)} resolved. ${finalNotes.slice(0, 160)}`,
+        type: 'dispute',
+        action_url: `/builder/disputes/${id}`,
+        is_read: false,
+      })
+    }
+
+    if (project.contractor_id && finalDecision !== 'release_to_contractor') {
+      await supabase.from('notifications').insert({
+        user_id: project.contractor_id,
+        title: 'Dispute Resolved',
+        message: `Dispute #${id.slice(0, 8)} resolved. ${finalNotes.slice(0, 160)}`,
+        type: 'dispute',
+        action_url: `/contractor/disputes/${id}`,
+        is_read: false,
+      })
+    }
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'RESOLVE_DISPUTE',
+      target_type: 'dispute',
+      target_id: id,
+      details: {
+        decision: finalDecision,
+        status: resolvedStatus,
+        contractor_amount: contractorAmount,
+        builder_amount: builderAmount,
+      },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, dispute: data[0], decision: finalDecision })
   } catch (err) {
     console.error('Error in resolve dispute:', err)
     return res.status(500).json({ error: 'Failed to resolve dispute' })
@@ -1246,6 +1901,15 @@ router.put('/kyc/:userId/approve', async (req: any, res: any) => {
       .update({ aadhaar_verified: true })
       .eq('id', userId)
 
+    await supabase.from('notifications').insert({
+      user_id: userId,
+      title: 'KYC Verified ✅',
+      message: 'Your KYC verification has been approved. You now have full account access.',
+      type: 'system',
+      action_url: null,
+      is_read: false,
+    })
+
     await logAdminAction({
       adminId: req.adminUser?.id,
       actionType: 'APPROVE_KYC',
@@ -1255,6 +1919,16 @@ router.put('/kyc/:userId/approve', async (req: any, res: any) => {
       ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
       userAgent: req.headers['user-agent'],
       notes: 'KYC approved by admin',
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'VERIFY_KYC_USER',
+      target_type: 'kyc',
+      target_id: userId,
+      details: { status: 'approved' },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
     })
 
     return res.status(200).json({ success: true, user_id: userId, status: 'approved', updates })
@@ -1324,6 +1998,15 @@ router.put('/kyc/:userId/reject', async (req: any, res: any) => {
       .update({ aadhaar_verified: false })
       .eq('id', userId)
 
+    await supabase.from('notifications').insert({
+      user_id: userId,
+      title: 'KYC Verification Failed',
+      message: `Your KYC verification could not be approved. Reason: ${reason}`,
+      type: 'system',
+      action_url: null,
+      is_read: false,
+    })
+
     await logAdminAction({
       adminId: req.adminUser?.id,
       actionType: 'REJECT_KYC',
@@ -1333,6 +2016,16 @@ router.put('/kyc/:userId/reject', async (req: any, res: any) => {
       ipAddress: req.ip || (req.headers['x-forwarded-for'] as string),
       userAgent: req.headers['user-agent'],
       notes: 'KYC rejected by admin',
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'REJECT_KYC_USER',
+      target_type: 'kyc',
+      target_id: userId,
+      details: { status: 'rejected', reason },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
     })
 
     return res.status(200).json({ success: true, user_id: userId, status: 'rejected', updates })
@@ -1371,6 +2064,36 @@ router.get('/projects/:id/full', async (req: any, res: any) => {
       return res.status(404).json({ error: 'Project not found' })
     }
 
+    const [milestonesRes, transactionsRes, disputesRes] = await Promise.all([
+      supabase
+        .from('milestones')
+        .select('id, title, description, amount, sequence_order, deadline, status, submitted_at, approved_at, paid_at, rejection_reason')
+        .eq('project_id', id)
+        .order('sequence_order', { ascending: true }),
+      supabase
+        .from('transactions')
+        .select(`
+          id,
+          amount,
+          net_amount,
+          platform_fee,
+          tds_amount,
+          type,
+          status,
+          milestone_id,
+          created_at,
+          from_user:from_user_id(id, full_name),
+          to_user:to_user_id(id, full_name)
+        `)
+        .eq('project_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('disputes')
+        .select('id, status, description, created_at, resolved_at, resolution_notes')
+        .eq('project_id', id)
+        .order('created_at', { ascending: false }),
+    ])
+
     const project = {
       id: data.id,
       title: data.title,
@@ -1386,6 +2109,9 @@ router.get('/projects/:id/full', async (req: any, res: any) => {
       completion_date: data.end_date,
       builder: data.builder,
       contractor: data.contractor,
+      milestones: milestonesRes.data || [],
+      transactions: transactionsRes.data || [],
+      disputes: disputesRes.data || [],
     }
 
     return res.status(200).json({ project })
@@ -1872,6 +2598,66 @@ router.post('/escrow/transactions/:id/flag', async (req: any, res: any) => {
 // ─────────────────────────────────────────────
 router.get('/tds', async (req: any, res: any) => {
   try {
+    const fy = String(req.query?.fy || '').trim()
+
+    if (fy) {
+      const [startYearRaw = ''] = fy.split('-')
+      const startYear = Number.parseInt(startYearRaw, 10)
+      const safeStart = Number.isFinite(startYear) ? startYear : new Date().getUTCMonth() >= 3 ? new Date().getUTCFullYear() : new Date().getUTCFullYear() - 1
+      const fyStart = `${safeStart}-04-01T00:00:00.000Z`
+      const fyEnd = `${safeStart + 1}-03-31T23:59:59.999Z`
+
+      const { data: rows, error: rowsError } = await supabase
+        .from('transactions')
+        .select('id, to_user_id, amount, tds_amount, created_at, contractor:to_user_id(id, full_name, pan_number, gst_number)')
+        .eq('type', 'milestone_release')
+        .eq('status', 'completed')
+        .gte('created_at', fyStart)
+        .lte('created_at', fyEnd)
+
+      if (rowsError) {
+        return res.status(500).json({ error: 'Failed to fetch TDS FY data' })
+      }
+
+      const byContractor = new Map<string, any>()
+      for (const row of rows || []) {
+        const contractor = Array.isArray((row as any).contractor) ? (row as any).contractor[0] : (row as any).contractor
+        const contractorId = String((row as any).to_user_id || '')
+        if (!contractorId) continue
+
+        if (!byContractor.has(contractorId)) {
+          byContractor.set(contractorId, {
+            contractor_id: contractorId,
+            contractor_name: contractor?.full_name || 'Unknown',
+            pan: contractor?.pan_number || contractor?.gst_number || '—',
+            total_paid: 0,
+            tds_rate: 1,
+            tds_amount: 0,
+            form_16a_status: form16AStore.has(contractorId) ? 'generated' : 'pending',
+          })
+        }
+
+        const bucket = byContractor.get(contractorId)
+        bucket.total_paid += Number((row as any).amount || 0)
+        bucket.tds_amount += Number((row as any).tds_amount || 0)
+        bucket.tds_rate = bucket.total_paid > 0 ? Number(((bucket.tds_amount / bucket.total_paid) * 100).toFixed(2)) : 0
+      }
+
+      const contractors = Array.from(byContractor.values())
+      const totalTds = contractors.reduce((sum, row) => sum + Number(row.tds_amount || 0), 0)
+      const pendingForm16A = contractors.filter((row) => row.form_16a_status !== 'generated').length
+
+      return res.status(200).json({
+        financial_year: fy,
+        summary: {
+          total_tds_collected: totalTds,
+          contractors_paid: contractors.length,
+          pending_form_16a: pendingForm16A,
+        },
+        contractors,
+      })
+    }
+
     const { status = 'all' } = req.query
     const { data, error } = await supabase
       .from('transactions')
@@ -2013,6 +2799,39 @@ router.get('/tds/export/:quarter', async (req: any, res: any) => {
   } catch (err) {
     console.error('Error in /admin/tds/export/:quarter GET:', err)
     return res.status(500).json({ error: 'Failed to export TDS data' })
+  }
+})
+
+router.post('/tds/generate-16a/:contractorId', async (req: any, res: any) => {
+  try {
+    const { contractorId } = req.params
+    const generatedAt = new Date().toISOString()
+
+    form16AStore.set(contractorId, { generatedAt })
+
+    await supabase.from('notifications').insert({
+      user_id: contractorId,
+      title: 'Form 16A Generated',
+      message: 'Your quarterly Form 16A has been generated by HAQ admin and is ready for download.',
+      type: 'system',
+      action_url: '/contractor/tds',
+      is_read: false,
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'GENERATE_FORM_16A',
+      target_type: 'tds',
+      target_id: contractorId,
+      details: { generated_at: generatedAt },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, contractor_id: contractorId, status: 'generated', generated_at: generatedAt })
+  } catch (err: any) {
+    console.error('POST /admin/tds/generate-16a/:contractorId error:', err)
+    return res.status(500).json({ error: 'Failed to generate Form 16A' })
   }
 })
 
@@ -2201,53 +3020,147 @@ router.get('/analytics', async (req: any, res: any) => {
 })
 router.get('/audit', async (req: any, res: any) => {
   try {
-    const { resource_type, target_id, limit = '100' } = req.query
+    const { resource_type, target_id, action_type, actor_role, search = '', from_date, to_date, limit = '100' } = req.query
     const parsedLimit = Number.parseInt(String(limit), 10)
     const safeLimit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 500) : 100
 
-    let query = supabase
-      .from('audit_log')
-      .select(`
-        id,
-        admin_id,
-        action_type,
-        target_type,
-        target_id,
-        new_value,
-        ip_address,
-        created_at,
-        admin_users:admin_id (name, role)
-      `)
-      .order('created_at', { ascending: false })
-      .limit(safeLimit)
+    const applySharedFilters = (
+      query: any,
+      options: { supportsActionAlias: boolean; supportsActorRole: boolean },
+    ) => {
+      let q = query
 
-    if (resource_type && resource_type !== 'all') {
-      query = query.eq('target_type', resource_type)
+      if (resource_type && resource_type !== 'all') {
+        q = q.eq('target_type', resource_type)
+      }
+
+      if (target_id) {
+        q = q.eq('target_id', target_id)
+      }
+
+      if (action_type) {
+        q = options.supportsActionAlias
+          ? q.or(`action_type.eq.${action_type},action.eq.${action_type}`)
+          : q.eq('action_type', action_type)
+      }
+
+      if (actor_role && options.supportsActorRole) {
+        q = q.eq('actor_role', actor_role)
+      }
+
+      if (from_date) {
+        q = q.gte('created_at', from_date)
+      }
+
+      if (to_date) {
+        q = q.lte('created_at', `${to_date}T23:59:59`)
+      }
+
+      return q.order('created_at', { ascending: false }).limit(safeLimit)
     }
 
-    if (target_id) {
-      query = query.eq('target_id', target_id)
+    const fetchModern = async () => {
+      const modernQuery = supabase
+        .from('audit_log')
+        .select(`
+          id,
+          admin_id,
+          actor_id,
+          actor_role,
+          action_type,
+          action,
+          target_type,
+          target_id,
+          details,
+          new_value,
+          old_value,
+          notes,
+          ip_address,
+          created_at,
+          admin_users:admin_id (name, role)
+        `)
+
+      return applySharedFilters(modernQuery, { supportsActionAlias: true, supportsActorRole: true })
     }
 
-    const { data, error } = await query
+    const fetchLegacy = async (withJoin = true) => {
+      const selectClause = withJoin
+        ? `
+          id,
+          admin_id,
+          action_type,
+          target_type,
+          target_id,
+          old_value,
+          new_value,
+          notes,
+          ip_address,
+          created_at,
+          admin_users:admin_id (name, role)
+        `
+        : `
+          id,
+          admin_id,
+          action_type,
+          target_type,
+          target_id,
+          old_value,
+          new_value,
+          notes,
+          ip_address,
+          created_at
+        `
+
+      const legacyQuery = supabase.from('audit_log').select(selectClause)
+      return applySharedFilters(legacyQuery, { supportsActionAlias: false, supportsActorRole: false })
+    }
+
+    let { data, error } = await fetchModern()
+
+    if (error && isMissingColumnError(error)) {
+      const legacyResult = await fetchLegacy(true)
+      data = legacyResult.data
+      error = legacyResult.error
+    }
+
+    if (error && isMissingJoinError(error)) {
+      const legacyNoJoinResult = await fetchLegacy(false)
+      data = legacyNoJoinResult.data
+      error = legacyNoJoinResult.error
+    }
 
     if (error) {
        console.error('Audit log fetch error:', error)
        return res.status(500).json({ error: 'Failed to fetch audit logs' })
     }
 
-    const mapped = (data || []).map((log: any) => ({
+    let mapped = (data || []).map((log: any) => {
+      const adminUser = Array.isArray(log.admin_users) ? log.admin_users[0] : log.admin_users
+
+      return {
       id: log.id,
-      admin_id: log.admin_id,
-      admin_name: log.admin_users?.name || 'Unknown',
-      admin_role: log.admin_users?.role || 'admin',
-      action: log.action_type,
-      resource_type: log.target_type,
-      resource_id: log.target_id,
-      details: log.new_value || {},
-      ip_address: log.ip_address || 'unknown',
-      created_at: log.created_at
-    }))
+      admin_id: log.admin_id || log.actor_id || null,
+      admin_name: adminUser?.name || 'System',
+      admin_role: adminUser?.role || log.actor_role || 'admin',
+      action: log.action_type || log.action || 'UNKNOWN',
+      resource_type: log.target_type || 'unknown',
+      resource_id: String(log.target_id || ''),
+      details: log.details || log.new_value || {},
+      old_value: log.old_value || null,
+      notes: log.notes || null,
+      ip_address: log.ip_address || '—',
+      created_at: log.created_at,
+      }
+    })
+
+    if (search) {
+      const needle = String(search).toLowerCase()
+      mapped = mapped.filter((row: any) =>
+        String(row.admin_name || '').toLowerCase().includes(needle)
+          || String(row.action || '').toLowerCase().includes(needle)
+          || String(row.resource_id || '').toLowerCase().includes(needle),
+      )
+    }
 
     return res.status(200).json({ logs: mapped })
   } catch(err) {
@@ -2261,11 +3174,13 @@ router.get('/notifications', async (req: any, res: any) => {
       .select(`
         id,
         action_type,
+        action,
         new_value,
+        details,
         created_at,
         admin_users:admin_id (name)
       `)
-      .eq('action_type', 'ADMIN_BROADCAST')
+      .or('action_type.eq.ADMIN_BROADCAST,action.eq.ADMIN_BROADCAST')
       .order('created_at', { ascending: false })
       .limit(100)
 
@@ -2276,10 +3191,10 @@ router.get('/notifications', async (req: any, res: any) => {
 
     const logs = (data || []).map((row: any) => ({
       id: row.id,
-      title: row.new_value?.title || 'Untitled broadcast',
-      message: row.new_value?.message || '',
-      target_audience: row.new_value?.target_audience || 'all',
-      type: row.new_value?.type || 'info',
+      title: row.new_value?.title || row.details?.title || 'Untitled broadcast',
+      message: row.new_value?.message || row.details?.message || '',
+      target_audience: row.new_value?.target_audience || row.details?.target || 'all',
+      type: row.new_value?.type || row.details?.type || 'info',
       sent_by_name: row.admin_users?.name || 'Admin',
       sent_at: row.created_at,
     }))
@@ -2600,6 +3515,1480 @@ router.get('/settings/health', async (req: any, res: any) => {
   } catch (err) {
     console.error('Error in /admin/settings/health GET:', err)
     return res.status(500).json({ error: 'Failed to fetch settings health' })
+  }
+})
+
+// ─────────────────────────────────────────────
+// REQUIRED CONTRACT ENDPOINT ALIASES (REAL DATA)
+// ─────────────────────────────────────────────
+
+router.get('/sidebar-counts', async (req: any, res: any) => {
+  try {
+    const [
+      { count: openDisputes },
+      { count: pendingEscrow },
+      { count: flaggedTransactions },
+      { count: pendingDocs },
+      { count: unverifiedContractors },
+    ] = await Promise.all([
+      supabase.from('disputes').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+      supabase.from('escrow_funding_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending_verification'),
+      supabase.from('transactions').select('id', { count: 'exact', head: true }).gt('amount', 500000),
+      supabase.from('kyc_documents').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'contractor').eq('aadhaar_verified', false),
+    ])
+
+    return res.status(200).json({
+      open_disputes: openDisputes || 0,
+      pending_kyc: (pendingDocs || 0) + (unverifiedContractors || 0),
+      pending_escrow_verifications: pendingEscrow || 0,
+      flagged_transactions: flaggedTransactions || 0,
+    })
+  } catch (err: any) {
+    console.error('GET /admin/sidebar-counts error:', err)
+    return res.status(500).json({ error: 'Failed to fetch sidebar counts' })
+  }
+})
+
+router.get('/overview-stats', async (req: any, res: any) => {
+  try {
+    const current = getMonthBounds(0)
+    const previous = getMonthBounds(-1)
+    const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+
+    const [
+      { data: currentTxns },
+      { data: previousTxns },
+      { count: openDisputes },
+      { count: pendingDocs },
+      { count: urgentDocs },
+      { count: unverifiedContractors },
+    ] = await Promise.all([
+      supabase
+        .from('transactions')
+        .select('amount, platform_fee')
+        .eq('type', 'milestone_release')
+        .eq('status', 'completed')
+        .gte('created_at', current.startIso)
+        .lt('created_at', current.endIso),
+      supabase
+        .from('transactions')
+        .select('amount, platform_fee')
+        .eq('type', 'milestone_release')
+        .eq('status', 'completed')
+        .gte('created_at', previous.startIso)
+        .lt('created_at', previous.endIso),
+      supabase.from('disputes').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+      supabase.from('kyc_documents').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase
+        .from('kyc_documents')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+        .lt('created_at', threeDaysAgo),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'contractor').eq('aadhaar_verified', false),
+    ])
+
+    const releasedThisMonth = (currentTxns || []).reduce((sum: number, txn: any) => sum + Number(txn.amount || 0), 0)
+    const releasedLastMonth = (previousTxns || []).reduce((sum: number, txn: any) => sum + Number(txn.amount || 0), 0)
+    const revenueThisMonth = (currentTxns || []).reduce((sum: number, txn: any) => sum + Number(txn.platform_fee || 0), 0)
+    const revenueLastMonth = (previousTxns || []).reduce((sum: number, txn: any) => sum + Number(txn.platform_fee || 0), 0)
+
+    return res.status(200).json({
+      released_this_month: releasedThisMonth,
+      released_last_month: releasedLastMonth,
+      released_trend_pct: percentChange(releasedThisMonth, releasedLastMonth),
+      open_disputes: openDisputes || 0,
+      pending_kyc: (pendingDocs || 0) + (unverifiedContractors || 0),
+      urgent_kyc: urgentDocs || 0,
+      platform_revenue_mtd: revenueThisMonth,
+      platform_revenue_last_month: revenueLastMonth,
+      platform_revenue_trend_pct: percentChange(revenueThisMonth, revenueLastMonth),
+    })
+  } catch (err: any) {
+    console.error('GET /admin/overview-stats error:', err)
+    return res.status(500).json({ error: 'Failed to fetch overview stats' })
+  }
+})
+
+router.get('/charts/escrow-flow', async (req: any, res: any) => {
+  try {
+    const now = new Date()
+    const start = new Date(now.getTime() - 28 * 24 * 60 * 60 * 1000)
+    const weekMs = 7 * 24 * 60 * 60 * 1000
+    const buckets = [
+      { week: 'Week 1', funded: 0, released: 0, fees: 0 },
+      { week: 'Week 2', funded: 0, released: 0, fees: 0 },
+      { week: 'Week 3', funded: 0, released: 0, fees: 0 },
+      { week: 'Week 4', funded: 0, released: 0, fees: 0 },
+    ]
+
+    const [{ data: fundedRows }, { data: transactionRows }] = await Promise.all([
+      supabase
+        .from('escrow_funding_requests')
+        .select('amount, created_at')
+        .eq('status', 'verified')
+        .gte('created_at', start.toISOString()),
+      supabase
+        .from('transactions')
+        .select('amount, platform_fee, type, status, created_at')
+        .eq('status', 'completed')
+        .gte('created_at', start.toISOString()),
+    ])
+
+    for (const row of fundedRows || []) {
+      const idx = Math.min(3, Math.max(0, Math.floor((new Date(String((row as any).created_at)).getTime() - start.getTime()) / weekMs)))
+      const bucket = buckets[idx]
+      if (!bucket) continue
+      bucket.funded += Number((row as any).amount || 0)
+    }
+
+    for (const row of transactionRows || []) {
+      const idx = Math.min(3, Math.max(0, Math.floor((new Date(String((row as any).created_at)).getTime() - start.getTime()) / weekMs)))
+      const bucket = buckets[idx]
+      if (!bucket) continue
+      bucket.fees += Number((row as any).platform_fee || 0)
+      if ((row as any).type === 'milestone_release') {
+        bucket.released += Number((row as any).amount || 0)
+      }
+    }
+
+    return res.status(200).json({ weeks: buckets })
+  } catch (err: any) {
+    console.error('GET /admin/charts/escrow-flow error:', err)
+    return res.status(500).json({ error: 'Failed to fetch escrow flow chart' })
+  }
+})
+
+router.get('/charts/project-status', async (req: any, res: any) => {
+  try {
+    const { data } = await supabase.from('projects').select('status')
+    const counts = {
+      open: 0,
+      funded: 0,
+      in_progress: 0,
+      completed: 0,
+      disputed: 0,
+      cancelled: 0,
+      total: 0,
+    }
+
+    for (const row of data || []) {
+      const key = String((row as any).status || '') as keyof typeof counts
+      if (key in counts && key !== 'total') counts[key] += 1
+      counts.total += 1
+    }
+
+    return res.status(200).json(counts)
+  } catch (err: any) {
+    console.error('GET /admin/charts/project-status error:', err)
+    return res.status(500).json({ error: 'Failed to fetch project status chart' })
+  }
+})
+
+router.get('/charts/user-growth', async (req: any, res: any) => {
+  try {
+    const now = new Date()
+    const start = new Date(now.getTime() - 28 * 24 * 60 * 60 * 1000)
+    const weekMs = 7 * 24 * 60 * 60 * 1000
+    const buckets = [
+      { week: 'W1', contractors: 0, builders: 0 },
+      { week: 'W2', contractors: 0, builders: 0 },
+      { week: 'W3', contractors: 0, builders: 0 },
+      { week: 'W4', contractors: 0, builders: 0 },
+    ]
+
+    const { data } = await supabase
+      .from('users')
+      .select('role, created_at')
+      .gte('created_at', start.toISOString())
+      .in('role', ['builder', 'contractor'])
+
+    for (const row of data || []) {
+      const idx = Math.min(3, Math.max(0, Math.floor((new Date(String((row as any).created_at)).getTime() - start.getTime()) / weekMs)))
+      const bucket = buckets[idx]
+      if (!bucket) continue
+      if ((row as any).role === 'builder') bucket.builders += 1
+      if ((row as any).role === 'contractor') bucket.contractors += 1
+    }
+
+    return res.status(200).json({ weeks: buckets })
+  } catch (err: any) {
+    console.error('GET /admin/charts/user-growth error:', err)
+    return res.status(500).json({ error: 'Failed to fetch user growth chart' })
+  }
+})
+
+router.get('/activity-feed', async (req: any, res: any) => {
+  try {
+    const limit = parseLimit(req.query.limit, 10, 50)
+
+    const [usersRes, fundedRes, releasedRes, disputesRes, kycRes, projectsRes] = await Promise.all([
+      supabase
+        .from('users')
+        .select('id, full_name, role, city, created_at')
+        .order('created_at', { ascending: false })
+        .limit(limit * 2),
+      supabase
+        .from('escrow_funding_requests')
+        .select('id, project_id, amount, created_at, status')
+        .eq('status', 'verified')
+        .order('created_at', { ascending: false })
+        .limit(limit * 2),
+      supabase
+        .from('transactions')
+        .select('id, project_id, amount, created_at, type, status')
+        .eq('type', 'milestone_release')
+        .eq('status', 'completed')
+        .order('created_at', { ascending: false })
+        .limit(limit * 2),
+      supabase
+        .from('disputes')
+        .select('id, project_id, created_at')
+        .order('created_at', { ascending: false })
+        .limit(limit * 2),
+      supabase
+        .from('kyc_documents')
+        .select('id, user_id, document_type, created_at, user:user_id(full_name, role)')
+        .order('created_at', { ascending: false })
+        .limit(limit * 2),
+      supabase
+        .from('projects')
+        .select('id, title, total_amount, created_at')
+        .order('created_at', { ascending: false })
+        .limit(limit * 2),
+    ])
+
+    const events: Array<any> = []
+
+    for (const row of usersRes.data || []) {
+      events.push({
+        type: 'user_registered',
+        message: `New ${(row as any).role || 'user'} registered - ${(row as any).full_name || 'User'}${(row as any).city ? `, ${(row as any).city}` : ''}`,
+        timestamp: (row as any).created_at,
+        icon: 'user-plus',
+        user_id: (row as any).id,
+      })
+    }
+
+    for (const row of fundedRes.data || []) {
+      events.push({
+        type: 'escrow_funded',
+        message: `Escrow funded - Project #${String((row as any).project_id || '').slice(0, 8)} ₹${Number((row as any).amount || 0).toLocaleString('en-IN')}`,
+        timestamp: (row as any).created_at,
+        icon: 'wallet',
+        project_id: (row as any).project_id,
+      })
+    }
+
+    for (const row of releasedRes.data || []) {
+      events.push({
+        type: 'milestone_approved',
+        message: `Milestone approved - Project #${String((row as any).project_id || '').slice(0, 8)}`,
+        timestamp: (row as any).created_at,
+        icon: 'badge-check',
+        project_id: (row as any).project_id,
+      })
+    }
+
+    for (const row of disputesRes.data || []) {
+      events.push({
+        type: 'dispute_raised',
+        message: `Dispute raised - Project #${String((row as any).project_id || '').slice(0, 8)}`,
+        timestamp: (row as any).created_at,
+        icon: 'alert-triangle',
+        project_id: (row as any).project_id,
+      })
+    }
+
+    for (const row of kycRes.data || []) {
+      const linkedUser = Array.isArray((row as any).user) ? (row as any).user[0] : (row as any).user
+      events.push({
+        type: 'kyc_submitted',
+        message: `KYC submitted - ${(linkedUser?.role || 'user')}: ${linkedUser?.full_name || 'Unknown'}`,
+        timestamp: (row as any).created_at,
+        icon: 'shield-check',
+        user_id: (row as any).user_id,
+      })
+    }
+
+    for (const row of projectsRes.data || []) {
+      events.push({
+        type: 'project_created',
+        message: `New project posted - ${(row as any).title || 'Untitled'} ₹${Number((row as any).total_amount || 0).toLocaleString('en-IN')}`,
+        timestamp: (row as any).created_at,
+        icon: 'folder-plus',
+        project_id: (row as any).id,
+      })
+    }
+
+    events.sort((a, b) => new Date(String(b.timestamp)).getTime() - new Date(String(a.timestamp)).getTime())
+
+    return res.status(200).json({ events: events.slice(0, limit) })
+  } catch (err: any) {
+    console.error('GET /admin/activity-feed error:', err)
+    return res.status(500).json({ error: 'Failed to fetch activity feed' })
+  }
+})
+
+router.get('/action-queue', async (req: any, res: any) => {
+  try {
+    const now = new Date()
+    const cutoff48h = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString()
+    const cutoff4h = new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString()
+    const cutoff7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const weekStart = new Date(now)
+    weekStart.setUTCDate(now.getUTCDate() - ((now.getUTCDay() + 6) % 7))
+    weekStart.setUTCHours(0, 0, 0, 0)
+
+    const [
+      { count: agedDisputes },
+      { count: pendingKycDocs },
+      { count: largeTransactions },
+      { count: pendingEscrow },
+      { count: newContractorsPending },
+      { count: staleOpenProjects },
+    ] = await Promise.all([
+      supabase
+        .from('disputes')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open')
+        .lt('created_at', cutoff48h),
+      supabase
+        .from('kyc_documents')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+        .in('document_type', ['aadhaar', 'gst']),
+      supabase.from('transactions').select('id', { count: 'exact', head: true }).gt('amount', 500000),
+      supabase
+        .from('escrow_funding_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending_verification')
+        .lt('created_at', cutoff4h),
+      supabase
+        .from('users')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'contractor')
+        .eq('aadhaar_verified', false)
+        .gte('created_at', weekStart.toISOString()),
+      supabase
+        .from('projects')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open')
+        .is('contractor_id', null)
+        .lt('created_at', cutoff7d),
+    ])
+
+    const urgent = [
+      {
+        key: 'urgent_disputes',
+        label: `${agedDisputes || 0} disputes awaiting resolution (>48 hours)`,
+        count: agedDisputes || 0,
+        href: '/admin/disputes?filter=urgent',
+      },
+      {
+        key: 'pending_kyc_docs',
+        label: `${pendingKycDocs || 0} KYC documents need manual review`,
+        count: pendingKycDocs || 0,
+        href: '/admin/kyc?filter=pending',
+      },
+      {
+        key: 'large_transactions',
+        label: `${largeTransactions || 0} transactions above ₹5L need AML review`,
+        count: largeTransactions || 0,
+        href: '/admin/escrow?filter=large',
+      },
+      {
+        key: 'pending_escrow_verification',
+        label: `${pendingEscrow || 0} escrow funding requests pending >4 hours`,
+        count: pendingEscrow || 0,
+        href: '/admin/escrow?filter=pending',
+      },
+    ]
+
+    const thisWeek = [
+      {
+        key: 'new_contractors_pending_verification',
+        label: `${newContractorsPending || 0} new contractors pending verification`,
+        count: newContractorsPending || 0,
+        href: '/admin/users?status=unverified&role=contractor',
+      },
+      {
+        key: 'stale_open_projects',
+        label: `${staleOpenProjects || 0} projects open for >7 days with no contractor`,
+        count: staleOpenProjects || 0,
+        href: '/admin/projects?status=open&filter=stale',
+      },
+    ]
+
+    return res.status(200).json({ urgent, this_week: thisWeek, normal: thisWeek })
+  } catch (err: any) {
+    console.error('GET /admin/action-queue error:', err)
+    return res.status(500).json({ error: 'Failed to fetch action queue' })
+  }
+})
+
+router.get('/users/counts', async (req: any, res: any) => {
+  try {
+    const [
+      { count: total },
+      { count: builders },
+      { count: contractors },
+      { count: verified },
+      { count: banned },
+    ] = await Promise.all([
+      supabase.from('users').select('id', { count: 'exact', head: true }).neq('role', 'admin'),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'builder'),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'contractor'),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('aadhaar_verified', true),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('is_active', false),
+    ])
+
+    return res.status(200).json({
+      total: total || 0,
+      builders: builders || 0,
+      contractors: contractors || 0,
+      verified: verified || 0,
+      banned: banned || 0,
+    })
+  } catch (err: any) {
+    console.error('GET /admin/users/counts error:', err)
+    return res.status(500).json({ error: 'Failed to fetch user counts' })
+  }
+})
+
+router.get('/users/export', async (req: any, res: any) => {
+  try {
+    const { role = 'all', status = 'all', search = '' } = req.query as Record<string, string>
+
+    let query = supabase
+      .from('users')
+      .select('id, full_name, email, role, city, aadhaar_verified, is_active, created_at')
+      .neq('role', 'admin')
+      .order('created_at', { ascending: false })
+      .limit(5000)
+
+    if (role !== 'all') query = query.eq('role', role)
+    if (status === 'active') query = query.eq('is_active', true)
+    if (status === 'banned') query = query.eq('is_active', false)
+    if (search) query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%,city.ilike.%${search}%`)
+
+    const { data, error } = await query
+    if (error) return res.status(500).json({ error: 'Failed to export users' })
+
+    const headers = ['id', 'full_name', 'email', 'role', 'city', 'aadhaar_verified', 'is_active', 'created_at']
+    const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+    const rows = (data || []).map((row: any) => headers.map((key) => escapeCsv(row[key])))
+    const csv = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n')
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename=users-${new Date().toISOString().slice(0, 10)}.csv`)
+    return res.status(200).send(csv)
+  } catch (err: any) {
+    console.error('GET /admin/users/export error:', err)
+    return res.status(500).json({ error: 'Failed to export users' })
+  }
+})
+
+router.get('/projects/:id', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select('id, title, description, status, city, state, project_type, total_amount, escrow_amount, builder_id, contractor_id, created_at')
+      .eq('id', id)
+      .single()
+
+    if (projectError || !project) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    const [milestonesRes, transactionsRes, disputesRes, partiesRes] = await Promise.all([
+      supabase
+        .from('milestones')
+        .select('id, title, amount, status, sequence_order, submitted_at, approved_at, paid_at, rejection_reason')
+        .eq('project_id', id)
+        .order('sequence_order', { ascending: true }),
+      supabase
+        .from('transactions')
+        .select('id, amount, net_amount, platform_fee, tds_amount, type, status, created_at, milestone_id, from_user_id, to_user_id')
+        .eq('project_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('disputes')
+        .select('id, status, description, created_at, resolved_at, resolution_notes')
+        .eq('project_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('users')
+        .select('id, full_name, email, role')
+        .in('id', [project.builder_id, project.contractor_id].filter(Boolean) as string[]),
+    ])
+
+    const usersById = new Map((partiesRes.data || []).map((u: any) => [u.id, u]))
+
+    return res.status(200).json({
+      project: {
+        ...project,
+        builder: usersById.get(project.builder_id) || null,
+        contractor: project.contractor_id ? usersById.get(project.contractor_id) || null : null,
+      },
+      milestones: milestonesRes.data || [],
+      transactions: transactionsRes.data || [],
+      disputes: disputesRes.data || [],
+    })
+  } catch (err: any) {
+    console.error('GET /admin/projects/:id error:', err)
+    return res.status(500).json({ error: 'Failed to fetch project detail' })
+  }
+})
+
+router.get('/users/:id', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+
+    const { data: userRow, error: userError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    if (userError || !userRow) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    const [{ data: projects }, { data: transactions }, { data: kycDocs }, { data: notifications }, { data: auditLogs }] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('id, title, status, total_amount, escrow_amount, builder_id, contractor_id, created_at')
+        .or(`builder_id.eq.${id},contractor_id.eq.${id}`)
+        .order('created_at', { ascending: false })
+        .limit(200),
+      supabase
+        .from('transactions')
+        .select('id, project_id, type, amount, net_amount, status, created_at, from_user_id, to_user_id')
+        .or(`from_user_id.eq.${id},to_user_id.eq.${id}`)
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase
+        .from('kyc_documents')
+        .select('id, document_type, file_url, status, rejection_reason, created_at, verified_at')
+        .eq('user_id', id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('notifications')
+        .select('id, title, message, type, is_read, action_url, created_at')
+        .eq('user_id', id)
+        .order('created_at', { ascending: false })
+        .limit(5),
+      supabase
+        .from('audit_log')
+        .select('id, created_at, action_type, action, target_type, target_id, details, new_value, notes')
+        .eq('target_id', id)
+        .order('created_at', { ascending: false })
+        .limit(200),
+    ])
+
+    const role = String(userRow.role || '')
+    const userProjects = projects || []
+    const userTransactions = transactions || []
+
+    const quickStats = role === 'builder'
+      ? {
+          total_projects: userProjects.filter((p: any) => p.builder_id === id).length,
+          active_escrow: userProjects
+            .filter((p: any) => p.builder_id === id && ['funded', 'in_progress'].includes(String(p.status || '')))
+            .reduce((sum: number, p: any) => sum + Number(p.escrow_amount || 0), 0),
+          total_released: userTransactions
+            .filter((t: any) => t.from_user_id === id && t.type === 'milestone_release' && t.status === 'completed')
+            .reduce((sum: number, t: any) => sum + Number(t.amount || 0), 0),
+          disputes: 0,
+        }
+      : {
+          active_projects: userProjects.filter((p: any) => p.contractor_id === id && ['funded', 'in_progress'].includes(String(p.status || ''))).length,
+          total_earned: userTransactions
+            .filter((t: any) => t.to_user_id === id && t.type === 'milestone_release' && t.status === 'completed')
+            .reduce((sum: number, t: any) => sum + Number(t.net_amount || t.amount || 0), 0),
+          completed_milestones: userTransactions.filter((t: any) => t.to_user_id === id && t.type === 'milestone_release' && t.status === 'completed').length,
+          rating: Number(userRow.rating || 0),
+        }
+
+    return res.status(200).json({
+      user: userRow,
+      quick_stats: quickStats,
+      projects: userProjects,
+      transactions: userTransactions,
+      kyc_documents: kycDocs || [],
+      notifications: notifications || [],
+      activity_log: auditLogs || [],
+    })
+  } catch (err: any) {
+    console.error('GET /admin/users/:id error:', err)
+    return res.status(500).json({ error: 'Failed to fetch user detail' })
+  }
+})
+
+router.delete('/users/:id', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+
+    const [activeProjectsRes, pendingTransactionsRes] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('id', { count: 'exact', head: true })
+        .or(`builder_id.eq.${id},contractor_id.eq.${id}`)
+        .in('status', ['open', 'funded', 'in_progress', 'disputed']),
+      supabase
+        .from('transactions')
+        .select('id', { count: 'exact', head: true })
+        .or(`from_user_id.eq.${id},to_user_id.eq.${id}`)
+        .in('status', ['pending', 'processing']),
+    ])
+
+    if ((activeProjectsRes.count || 0) > 0 || (pendingTransactionsRes.count || 0) > 0) {
+      return res.status(400).json({ error: 'User has active projects or pending transactions' })
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .update({ is_active: false, deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id, full_name, email')
+      .single()
+
+    if (error || !data) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'DELETE_USER_SOFT',
+      target_type: 'user',
+      target_id: id,
+      details: { deleted_at: new Date().toISOString() },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, user: data })
+  } catch (err: any) {
+    console.error('DELETE /admin/users/:id error:', err)
+    return res.status(500).json({ error: 'Failed to delete user' })
+  }
+})
+
+router.get('/disputes/:id', async (req: any, res: any) => {
+  try {
+    const { id } = req.params
+
+    const { data: dispute, error: disputeError } = await supabase
+      .from('disputes')
+      .select('id, project_id, milestone_id, raised_by, description, evidence_urls, status, resolution_notes, resolved_at, created_at, admin_notes, admin_decision, against_user')
+      .eq('id', id)
+      .single()
+
+    if (disputeError || !dispute) {
+      return res.status(404).json({ error: 'Dispute not found' })
+    }
+
+    const [projectRes, milestoneRes, responsesRes] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('id, title, total_amount, builder_id, contractor_id, escrow_amount, builder:builder_id(id, full_name, email, role), contractor:contractor_id(id, full_name, email, role)')
+        .eq('id', dispute.project_id)
+        .single(),
+      dispute.milestone_id
+        ? supabase.from('milestones').select('id, title, amount, status, sequence_order').eq('id', dispute.milestone_id).single()
+        : Promise.resolve({ data: null } as any),
+      supabase
+        .from('dispute_responses')
+        .select('id, dispute_id, author_id, author_role, message, evidence_urls, created_at, author:author_id(id, full_name, role)')
+        .eq('dispute_id', id)
+        .order('created_at', { ascending: true }),
+    ])
+
+    const projectRaw: any = projectRes.data || null
+    const builder = Array.isArray(projectRaw?.builder) ? projectRaw.builder[0] : projectRaw?.builder || null
+    const contractor = Array.isArray(projectRaw?.contractor) ? projectRaw.contractor[0] : projectRaw?.contractor || null
+
+    const relatedUserIds = [dispute.raised_by, dispute.against_user].filter(Boolean) as string[]
+    const { data: relatedUsers } = relatedUserIds.length
+      ? await supabase.from('users').select('id, full_name, email, role').in('id', relatedUserIds)
+      : { data: [] as any[] }
+
+    const usersById = new Map((relatedUsers || []).map((row: any) => [row.id, row]))
+    const raisedByUser = usersById.get(dispute.raised_by) || null
+
+    const fallbackAgainst = raisedByUser?.role === 'builder' ? contractor : builder
+    const againstUser = usersById.get(dispute.against_user) || fallbackAgainst || null
+
+    const createdAtMs = new Date(String(dispute.created_at)).getTime()
+    const ageHours = Number.isFinite(createdAtMs) ? (Date.now() - createdAtMs) / (1000 * 60 * 60) : 0
+    const priority = dispute.status === 'escalated' || ageHours > 72 ? 'high' : ageHours > 24 ? 'medium' : 'low'
+
+    const resolutionWinner = dispute.status === 'resolved_builder'
+      ? 'builder'
+      : dispute.status === 'resolved_contractor'
+        ? 'contractor'
+        : null
+
+    const milestoneAmount = Number((milestoneRes as any).data?.amount || 0)
+    const resolutionAmount = milestoneAmount > 0 ? milestoneAmount : Number((projectRaw as any)?.escrow_amount || 0)
+
+    return res.status(200).json({
+      dispute: {
+        ...dispute,
+        priority,
+        resolution_winner: resolutionWinner,
+        resolution_amount: resolutionAmount,
+        project: projectRaw
+          ? {
+              ...projectRaw,
+              builder,
+              contractor,
+            }
+          : null,
+        milestone: milestoneRes.data || null,
+        raised_by_user: raisedByUser,
+        against_user: againstUser,
+        responses: responsesRes.data || [],
+      },
+    })
+  } catch (err: any) {
+    console.error('GET /admin/disputes/:id error:', err)
+    return res.status(500).json({ error: 'Failed to fetch dispute detail' })
+  }
+})
+
+router.get('/kyc', async (req: any, res: any) => {
+  try {
+    const { type = 'all', status = 'pending', page = '1', limit = '20' } = req.query as Record<string, string>
+    const pageNum = parseLimit(page, 1, 500)
+    const limitNum = parseLimit(limit, 20, 100)
+    const from = (pageNum - 1) * limitNum
+    const to = from + limitNum - 1
+
+    let query = supabase
+      .from('kyc_documents')
+      .select('id, user_id, document_type, file_url, status, rejection_reason, created_at, verified_at, user:user_id(id, full_name, role, email)', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(from, to)
+
+    if (type !== 'all') query = query.eq('document_type', type)
+    if (status !== 'all') query = query.eq('status', status === 'verified' ? 'verified' : status)
+
+    const { data, error, count } = await query
+    if (error) {
+      return res.status(500).json({ error: 'Failed to fetch KYC queue' })
+    }
+
+    return res.status(200).json({ documents: data || [], total: count || 0, page: pageNum, total_pages: Math.ceil((count || 0) / limitNum) })
+  } catch (err: any) {
+    console.error('GET /admin/kyc error:', err)
+    return res.status(500).json({ error: 'Failed to fetch KYC queue' })
+  }
+})
+
+router.put('/kyc/:docId/verify', async (req: any, res: any) => {
+  try {
+    const { docId } = req.params
+    const reviewedAt = new Date().toISOString()
+
+    if (String(docId).startsWith('gst-')) {
+      const userId = String(docId).replace('gst-', '')
+      const { error: userError } = await supabase
+        .from('users')
+        .update({ updated_at: reviewedAt })
+        .eq('id', userId)
+
+      if (userError) return res.status(500).json({ error: 'Failed to verify GST number' })
+
+      await supabase.from('notifications').insert({
+        user_id: userId,
+        title: 'GST Verification Complete ✅',
+        message: 'Your GST details have been verified by HAQ admin.',
+        type: 'system',
+        action_url: null,
+      })
+
+      await logAudit({
+        actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+        actor_role: 'admin',
+        action: 'VERIFY_GST_NUMBER',
+        target_type: 'kyc',
+        target_id: userId,
+        details: { source: 'gst_number_only' },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+
+      return res.status(200).json({ success: true, user_id: userId, status: 'verified' })
+    }
+
+    const { data: doc, error: docError } = await supabase
+      .from('kyc_documents')
+      .select('id, user_id, document_type, status')
+      .eq('id', docId)
+      .single()
+
+    if (docError || !doc) return res.status(404).json({ error: 'KYC document not found' })
+
+    const { data: updatedDoc, error: updateError } = await supabase
+      .from('kyc_documents')
+      .update({
+        status: 'verified',
+        rejection_reason: null,
+        verified_by: req.adminUser?.app_user_id || null,
+        verified_at: reviewedAt,
+      })
+      .eq('id', docId)
+      .select('*')
+      .single()
+
+    if (updateError || !updatedDoc) {
+      return res.status(500).json({ error: 'Failed to verify KYC document' })
+    }
+
+    const updates: Record<string, any> = { updated_at: reviewedAt }
+    if (doc.document_type === 'aadhaar') updates.aadhaar_verified = true
+    if (doc.document_type === 'bocw') updates.bocw_verified = true
+    if (doc.document_type === 'insurance') updates.insurance_verified = true
+    if (doc.document_type === 'pan') updates.pan_verified = true
+
+    await supabase.from('users').update(updates).eq('id', doc.user_id)
+
+    await supabase.from('notifications').insert({
+      user_id: doc.user_id,
+      title: `${String(doc.document_type).toUpperCase()} Verified ✅`,
+      message: `Your ${doc.document_type} document has been verified.`,
+      type: 'system',
+      action_url: null,
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'VERIFY_KYC_DOCUMENT',
+      target_type: 'kyc',
+      target_id: String(doc.id),
+      details: { user_id: doc.user_id, document_type: doc.document_type },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, document: updatedDoc })
+  } catch (err: any) {
+    console.error('PUT /admin/kyc/:docId/verify error:', err)
+    return res.status(500).json({ error: 'Failed to verify KYC document' })
+  }
+})
+
+router.put('/kyc/:docId/reject', async (req: any, res: any) => {
+  try {
+    const { docId } = req.params
+    const reason = String(req.body?.reason || '').trim()
+    if (!reason) return res.status(400).json({ error: 'Rejection reason is required' })
+
+    const { data: doc, error: docError } = await supabase
+      .from('kyc_documents')
+      .select('id, user_id, document_type')
+      .eq('id', docId)
+      .single()
+
+    if (docError || !doc) return res.status(404).json({ error: 'KYC document not found' })
+
+    const reviewedAt = new Date().toISOString()
+    const { data: updatedDoc, error: updateError } = await supabase
+      .from('kyc_documents')
+      .update({
+        status: 'rejected',
+        rejection_reason: reason,
+        verified_by: req.adminUser?.app_user_id || null,
+        verified_at: reviewedAt,
+      })
+      .eq('id', docId)
+      .select('*')
+      .single()
+
+    if (updateError || !updatedDoc) {
+      return res.status(500).json({ error: 'Failed to reject KYC document' })
+    }
+
+    await supabase.from('notifications').insert({
+      user_id: doc.user_id,
+      title: `${String(doc.document_type).toUpperCase()} Verification Failed`,
+      message: `Your ${doc.document_type} verification failed. Reason: ${reason}`,
+      type: 'system',
+      action_url: null,
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'REJECT_KYC_DOCUMENT',
+      target_type: 'kyc',
+      target_id: String(doc.id),
+      details: { user_id: doc.user_id, document_type: doc.document_type, reason },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, document: updatedDoc })
+  } catch (err: any) {
+    console.error('PUT /admin/kyc/:docId/reject error:', err)
+    return res.status(500).json({ error: 'Failed to reject KYC document' })
+  }
+})
+
+router.get('/escrow/funding-requests', async (req: any, res: any) => {
+  try {
+    const { status = 'all' } = req.query as Record<string, string>
+
+    let query = supabase
+      .from('escrow_funding_requests')
+      .select('id, project_id, builder_id, amount, utr_number, screenshot_url, status, rejection_reason, created_at, verified_at, project:project_id(id, title, status), builder:builder_id(id, full_name, email)')
+      .order('created_at', { ascending: false })
+      .limit(500)
+
+    if (status !== 'all') query = query.eq('status', status)
+
+    const { data, error } = await query
+    if (error) return res.status(500).json({ error: 'Failed to fetch funding requests' })
+
+    const rows = (data || []).map((row: any) => ({
+      ...row,
+      short_id: String(row.id).slice(0, 8).toUpperCase(),
+      submitted_hours_ago: Math.max(0, Math.floor((Date.now() - new Date(row.created_at).getTime()) / (1000 * 60 * 60))),
+    }))
+
+    return res.status(200).json({ requests: rows })
+  } catch (err: any) {
+    console.error('GET /admin/escrow/funding-requests error:', err)
+    return res.status(500).json({ error: 'Failed to fetch funding requests' })
+  }
+})
+
+router.put('/escrow/:requestId/verify', async (req: any, res: any) => {
+  try {
+    const { requestId } = req.params
+
+    const { data: request, error: requestError } = await supabase
+      .from('escrow_funding_requests')
+      .select('id, project_id, builder_id, amount, status')
+      .eq('id', requestId)
+      .single()
+
+    if (requestError || !request) return res.status(404).json({ error: 'Funding request not found' })
+    if (request.status !== 'pending_verification') {
+      return res.status(400).json({ error: `Cannot verify request in status: ${request.status}` })
+    }
+
+    const nowIso = new Date().toISOString()
+    const [{ error: requestUpdateError }, { data: project }] = await Promise.all([
+      supabase
+        .from('escrow_funding_requests')
+        .update({
+          status: 'verified',
+          verified_by: req.adminUser?.app_user_id || null,
+          verified_at: nowIso,
+          updated_at: nowIso,
+        })
+        .eq('id', requestId),
+      supabase.from('projects').select('id, title, status, escrow_amount').eq('id', request.project_id).single(),
+    ])
+
+    if (requestUpdateError) {
+      return res.status(500).json({ error: 'Failed to verify funding request' })
+    }
+
+    const currentEscrow = Number(project?.escrow_amount || 0)
+    const nextEscrow = currentEscrow + Number(request.amount || 0)
+    const nextStatus = project?.status === 'open' ? 'funded' : project?.status
+
+    // BUG FIX: ensure escrow amount and status are updated atomically on verification.
+    const { error: projectUpdateError } = await supabase
+      .from('projects')
+      .update({ escrow_amount: nextEscrow, status: nextStatus, updated_at: nowIso })
+      .eq('id', request.project_id)
+
+    if (projectUpdateError) {
+      return res.status(500).json({ error: 'Funding verified but failed to update project escrow' })
+    }
+
+    await supabase.from('transactions').insert({
+      project_id: request.project_id,
+      milestone_id: null,
+      from_user_id: request.builder_id,
+      to_user_id: null,
+      amount: Number(request.amount || 0),
+      platform_fee: 0,
+      net_amount: Number(request.amount || 0),
+      tds_amount: 0,
+      type: 'escrow_deposit',
+      status: 'completed',
+      utr_number: null,
+      created_at: nowIso,
+    })
+
+    await supabase.from('notifications').insert({
+      user_id: request.builder_id,
+      title: 'Escrow Payment Verified ✅',
+      message: `Your escrow payment of ₹${Number(request.amount || 0).toLocaleString('en-IN')} has been verified. Your project is now active for contractors.`,
+      type: 'payment',
+      action_url: '/builder/payments',
+      is_read: false,
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'VERIFY_ESCROW_FUNDING',
+      target_type: 'payment',
+      target_id: requestId,
+      details: { project_id: request.project_id, amount: Number(request.amount || 0), escrow_after: nextEscrow, project_status: nextStatus },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, project_id: request.project_id, escrow_amount: nextEscrow, status: nextStatus })
+  } catch (err: any) {
+    console.error('PUT /admin/escrow/:requestId/verify error:', err)
+    return res.status(500).json({ error: 'Failed to verify escrow funding request' })
+  }
+})
+
+router.put('/escrow/:requestId/reject', async (req: any, res: any) => {
+  try {
+    const { requestId } = req.params
+    const reason = String(req.body?.reason || '').trim()
+    if (!reason) return res.status(400).json({ error: 'Rejection reason is required' })
+
+    const { data: request, error: requestError } = await supabase
+      .from('escrow_funding_requests')
+      .select('id, project_id, builder_id, amount, status')
+      .eq('id', requestId)
+      .single()
+
+    if (requestError || !request) return res.status(404).json({ error: 'Funding request not found' })
+
+    const nowIso = new Date().toISOString()
+    const { error: updateError } = await supabase
+      .from('escrow_funding_requests')
+      .update({ status: 'rejected', rejection_reason: reason, verified_by: req.adminUser?.app_user_id || null, verified_at: nowIso, updated_at: nowIso })
+      .eq('id', requestId)
+
+    if (updateError) return res.status(500).json({ error: 'Failed to reject funding request' })
+
+    await supabase.from('notifications').insert({
+      user_id: request.builder_id,
+      title: 'Escrow Verification Failed',
+      message: `Your escrow payment could not be verified. Reason: ${reason}. Please contact support@haq.in`,
+      type: 'payment',
+      action_url: '/builder/payments',
+      is_read: false,
+    })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'REJECT_ESCROW_FUNDING',
+      target_type: 'payment',
+      target_id: requestId,
+      details: { project_id: request.project_id, amount: Number(request.amount || 0), reason },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true })
+  } catch (err: any) {
+    console.error('PUT /admin/escrow/:requestId/reject error:', err)
+    return res.status(500).json({ error: 'Failed to reject escrow funding request' })
+  }
+})
+
+router.get('/analytics/platform-overview', async (req: any, res: any) => {
+  try {
+    const { period, from, to } = req.query as Record<string, string>
+    const range = getPeriodRange(period, from, to)
+    const buckets = buildBucketSeries(range.start, range.end, range.bucket)
+
+    const [usersRes, projectsRes, fundedRes, revenueRes] = await Promise.all([
+      supabase
+        .from('users')
+        .select('created_at, role')
+        .gte('created_at', range.start.toISOString())
+        .lte('created_at', range.end.toISOString())
+        .in('role', ['builder', 'contractor']),
+      supabase
+        .from('projects')
+        .select('created_at')
+        .gte('created_at', range.start.toISOString())
+        .lte('created_at', range.end.toISOString()),
+      supabase
+        .from('escrow_funding_requests')
+        .select('created_at, amount')
+        .eq('status', 'verified')
+        .gte('created_at', range.start.toISOString())
+        .lte('created_at', range.end.toISOString()),
+      supabase
+        .from('transactions')
+        .select('created_at, platform_fee')
+        .eq('type', 'milestone_release')
+        .eq('status', 'completed')
+        .gte('created_at', range.start.toISOString())
+        .lte('created_at', range.end.toISOString()),
+    ])
+
+    const userMap = new Map<string, number>()
+    const projectMap = new Map<string, number>()
+    const escrowMap = new Map<string, number>()
+    const revenueMap = new Map<string, number>()
+
+    for (const row of usersRes.data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      userMap.set(key, (userMap.get(key) || 0) + 1)
+    }
+
+    for (const row of projectsRes.data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      projectMap.set(key, (projectMap.get(key) || 0) + 1)
+    }
+
+    for (const row of fundedRes.data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      escrowMap.set(key, (escrowMap.get(key) || 0) + Number((row as any).amount || 0))
+    }
+
+    for (const row of revenueRes.data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      revenueMap.set(key, (revenueMap.get(key) || 0) + Number((row as any).platform_fee || 0))
+    }
+
+    const points = buckets.map((bucket) => ({
+      label: bucket.label,
+      new_users: userMap.get(bucket.key) || 0,
+      new_projects: projectMap.get(bucket.key) || 0,
+      escrow_funded: Math.round(escrowMap.get(bucket.key) || 0),
+      revenue: Math.round(revenueMap.get(bucket.key) || 0),
+    }))
+
+    return res.status(200).json({ points })
+  } catch (err: any) {
+    console.error('GET /admin/analytics/platform-overview error:', err)
+    return res.status(500).json({ error: 'Failed to fetch platform overview analytics' })
+  }
+})
+
+router.get('/analytics/revenue', async (req: any, res: any) => {
+  try {
+    const { period, from, to } = req.query as Record<string, string>
+    const range = getPeriodRange(period, from, to)
+    const buckets = buildBucketSeries(range.start, range.end, range.bucket)
+
+    const { data } = await supabase
+      .from('transactions')
+      .select('created_at, platform_fee, tds_amount')
+      .eq('type', 'milestone_release')
+      .eq('status', 'completed')
+      .gte('created_at', range.start.toISOString())
+      .lte('created_at', range.end.toISOString())
+
+    const feeMap = new Map<string, number>()
+    const tdsMap = new Map<string, number>()
+
+    for (const row of data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      feeMap.set(key, (feeMap.get(key) || 0) + Number((row as any).platform_fee || 0))
+      tdsMap.set(key, (tdsMap.get(key) || 0) + Number((row as any).tds_amount || 0))
+    }
+
+    const points = buckets.map((bucket) => ({
+      label: bucket.label,
+      platform_fees: Math.round(feeMap.get(bucket.key) || 0),
+      tds_collected: Math.round(tdsMap.get(bucket.key) || 0),
+    }))
+
+    return res.status(200).json({ points })
+  } catch (err: any) {
+    console.error('GET /admin/analytics/revenue error:', err)
+    return res.status(500).json({ error: 'Failed to fetch revenue analytics' })
+  }
+})
+
+router.get('/analytics/users', async (req: any, res: any) => {
+  try {
+    const { period, from, to } = req.query as Record<string, string>
+    const range = getPeriodRange(period, from, to)
+    const buckets = buildBucketSeries(range.start, range.end, range.bucket)
+
+    const { data } = await supabase
+      .from('users')
+      .select('created_at, role')
+      .gte('created_at', range.start.toISOString())
+      .lte('created_at', range.end.toISOString())
+      .in('role', ['builder', 'contractor'])
+
+    const buildersMap = new Map<string, number>()
+    const contractorsMap = new Map<string, number>()
+
+    for (const row of data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      if ((row as any).role === 'builder') buildersMap.set(key, (buildersMap.get(key) || 0) + 1)
+      if ((row as any).role === 'contractor') contractorsMap.set(key, (contractorsMap.get(key) || 0) + 1)
+    }
+
+    const points = buckets.map((bucket) => ({
+      label: bucket.label,
+      builders: buildersMap.get(bucket.key) || 0,
+      contractors: contractorsMap.get(bucket.key) || 0,
+    }))
+
+    return res.status(200).json({ points })
+  } catch (err: any) {
+    console.error('GET /admin/analytics/users error:', err)
+    return res.status(500).json({ error: 'Failed to fetch user analytics' })
+  }
+})
+
+router.get('/analytics/dispute-rate', async (req: any, res: any) => {
+  try {
+    const { period, from, to } = req.query as Record<string, string>
+    const range = getPeriodRange(period, from, to)
+    const buckets = buildBucketSeries(range.start, range.end, range.bucket)
+
+    const [projectsRes, disputesRes] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('created_at')
+        .gte('created_at', range.start.toISOString())
+        .lte('created_at', range.end.toISOString()),
+      supabase
+        .from('disputes')
+        .select('created_at')
+        .gte('created_at', range.start.toISOString())
+        .lte('created_at', range.end.toISOString()),
+    ])
+
+    const projectMap = new Map<string, number>()
+    const disputeMap = new Map<string, number>()
+
+    for (const row of projectsRes.data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      projectMap.set(key, (projectMap.get(key) || 0) + 1)
+    }
+
+    for (const row of disputesRes.data || []) {
+      const key = getBucketKey((row as any).created_at, range.bucket)
+      if (!key) continue
+      disputeMap.set(key, (disputeMap.get(key) || 0) + 1)
+    }
+
+    const points = buckets.map((bucket) => {
+      const projectCount = projectMap.get(bucket.key) || 0
+      const disputeCount = disputeMap.get(bucket.key) || 0
+      return {
+        label: bucket.label,
+        dispute_rate: projectCount === 0 ? 0 : Number(((disputeCount / projectCount) * 100).toFixed(2)),
+      }
+    })
+
+    return res.status(200).json({ points })
+  } catch (err: any) {
+    console.error('GET /admin/analytics/dispute-rate error:', err)
+    return res.status(500).json({ error: 'Failed to fetch dispute-rate analytics' })
+  }
+})
+
+router.get('/analytics/top-cities', async (req: any, res: any) => {
+  try {
+    const [{ data: projects }, { data: contractors }] = await Promise.all([
+      supabase.from('projects').select('city'),
+      supabase.from('users').select('city').eq('role', 'contractor'),
+    ])
+
+    const byCity = new Map<string, { city: string; projects: number; contractors: number }>()
+
+    for (const row of projects || []) {
+      const city = String((row as any).city || '').trim()
+      if (!city) continue
+      if (!byCity.has(city)) byCity.set(city, { city, projects: 0, contractors: 0 })
+      byCity.get(city)!.projects += 1
+    }
+
+    for (const row of contractors || []) {
+      const city = String((row as any).city || '').trim()
+      if (!city) continue
+      if (!byCity.has(city)) byCity.set(city, { city, projects: 0, contractors: 0 })
+      byCity.get(city)!.contractors += 1
+    }
+
+    const cities = Array.from(byCity.values())
+      .sort((a, b) => (b.projects + b.contractors) - (a.projects + a.contractors))
+      .slice(0, 12)
+
+    return res.status(200).json({ cities })
+  } catch (err: any) {
+    console.error('GET /admin/analytics/top-cities error:', err)
+    return res.status(500).json({ error: 'Failed to fetch top cities analytics' })
+  }
+})
+
+router.post('/notifications/broadcast', async (req: any, res: any) => {
+  try {
+    const title = String(req.body?.title || '').trim()
+    const message = String(req.body?.message || '').trim()
+    const type = String(req.body?.type || 'system').trim().toLowerCase()
+    const actionUrl = req.body?.action_url ? String(req.body.action_url) : null
+    const targetRaw = String(req.body?.target || 'all_users').trim().toLowerCase()
+    const specificUserId = req.body?.user_id ? String(req.body.user_id) : null
+
+    if (!title || !message) {
+      return res.status(400).json({ error: 'title and message are required' })
+    }
+
+    let recipients: Array<{ id: string }> = []
+    if (targetRaw === 'specific_user') {
+      if (!specificUserId) return res.status(400).json({ error: 'user_id is required for specific_user target' })
+      recipients = [{ id: specificUserId }]
+    } else {
+      let usersQuery = supabase.from('users').select('id').eq('is_active', true)
+
+      if (targetRaw === 'all_builders' || targetRaw === 'builders') usersQuery = usersQuery.eq('role', 'builder')
+      else if (targetRaw === 'all_contractors' || targetRaw === 'contractors') usersQuery = usersQuery.eq('role', 'contractor')
+      else usersQuery = usersQuery.in('role', ['builder', 'contractor'])
+
+      const { data: usersData, error: usersError } = await usersQuery
+      if (usersError) return res.status(500).json({ error: 'Failed to resolve recipients' })
+      recipients = (usersData || []) as Array<{ id: string }>
+    }
+
+    if (recipients.length > 0) {
+      await supabase.from('notifications').insert(
+        recipients.map((recipient) => ({
+          user_id: recipient.id,
+          title,
+          message,
+          type: ['payment', 'milestone', 'dispute', 'system'].includes(type) ? type : 'system',
+          action_url: actionUrl,
+          is_read: false,
+        })),
+      )
+    }
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'ADMIN_BROADCAST',
+      target_type: 'notification',
+      target_id: null,
+      details: { title, target: targetRaw, recipients: recipients.length, type, action_url: actionUrl },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, recipients: recipients.length })
+  } catch (err: any) {
+    console.error('POST /admin/notifications/broadcast error:', err)
+    return res.status(500).json({ error: 'Failed to send notifications broadcast' })
+  }
+})
+
+router.post('/settings', async (req: any, res: any) => {
+  try {
+    const key = String(req.body?.key || '').trim()
+    const rawValue = req.body?.value
+    if (!key) return res.status(400).json({ error: 'key is required' })
+
+    const value = typeof rawValue === 'string' ? rawValue : JSON.stringify(rawValue)
+    const now = new Date().toISOString()
+
+    const { error } = await supabase
+      .from('platform_settings')
+      .upsert(
+        {
+          key,
+          value,
+          updated_by: req.adminUser?.id || null,
+          updated_at: now,
+        },
+        { onConflict: 'key' },
+      )
+
+    if (error) return res.status(500).json({ error: 'Failed to update platform setting' })
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'UPDATE_PLATFORM_SETTING',
+      target_type: 'settings',
+      target_id: key,
+      details: { key, value: rawValue },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, key, value: rawValue })
+  } catch (err: any) {
+    console.error('POST /admin/settings error:', err)
+    return res.status(500).json({ error: 'Failed to update platform setting' })
+  }
+})
+
+router.post('/add-admin', async (req: any, res: any) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase()
+    if (!email) return res.status(400).json({ error: 'email is required' })
+
+    const { data: userRow, error: userError } = await supabase
+      .from('users')
+      .select('id, clerk_id, full_name, email')
+      .eq('email', email)
+      .single()
+
+    if (userError || !userRow) return res.status(404).json({ error: 'User not found' })
+
+    await supabase
+      .from('users')
+      .update({ role: 'admin', updated_at: new Date().toISOString() })
+      .eq('id', userRow.id)
+
+    await supabase.from('admin_users').upsert(
+      {
+        clerk_id: userRow.clerk_id,
+        email: userRow.email,
+        name: userRow.full_name,
+        role: 'super_admin',
+        is_active: true,
+        last_login: new Date().toISOString(),
+      },
+      { onConflict: 'clerk_id' },
+    )
+
+    if (userRow.clerk_id) {
+      try {
+        const clerkUser = await clerkClient.users.getUser(userRow.clerk_id)
+        await clerkClient.users.updateUser(userRow.clerk_id, {
+          publicMetadata: { ...(clerkUser.publicMetadata || {}), role: 'admin' },
+          unsafeMetadata: { ...(clerkUser.unsafeMetadata || {}), role: 'admin' },
+        })
+      } catch (clerkErr) {
+        console.error('POST /admin/add-admin Clerk metadata sync failed:', clerkErr)
+      }
+    }
+
+    await logAudit({
+      actor_id: req.adminUser?.app_user_id || req.adminUser?.id || null,
+      actor_role: 'admin',
+      action: 'ADD_ADMIN',
+      target_type: 'user',
+      target_id: userRow.id,
+      details: { email },
+      ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+    })
+
+    return res.status(200).json({ success: true, user_id: userRow.id })
+  } catch (err: any) {
+    console.error('POST /admin/add-admin error:', err)
+    return res.status(500).json({ error: 'Failed to add admin' })
   }
 })
 

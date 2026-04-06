@@ -1,263 +1,336 @@
 'use client'
 
-import { useRef, useState, useEffect, useMemo } from 'react'
-import { gsap, useGSAP } from '@/lib/gsap'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { TrendingUp, Users, AlertTriangle, Shield, Download } from 'lucide-react'
-import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, Legend, LineChart, Line
-} from 'recharts'
 import axios from 'axios'
 import toast from 'react-hot-toast'
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { BarChart3, Download, RefreshCcw } from 'lucide-react'
+import { gsap, useGSAP } from '@/lib/gsap'
 import { AdminGuard } from '@/components/ui/AdminGuard'
 
-type AnalyticsRow = Record<string, string | number>
+type Period = '7d' | '30d' | '90d' | 'year'
 
-interface AnalyticsData {
-   revenue_trends: AnalyticsRow[]
-   user_growth: AnalyticsRow[]
-   dispute_metrics: AnalyticsRow[]
+type PlatformPoint = {
+  label: string
+  new_users: number
+  new_projects: number
+  escrow_funded: number
+  revenue: number
 }
 
+type RevenuePoint = {
+  label: string
+  platform_fees: number
+  tds_collected: number
+}
+
+type UserPoint = {
+  label: string
+  builders: number
+  contractors: number
+}
+
+type DisputePoint = {
+  label: string
+  dispute_rate: number
+}
+
+type CityPoint = {
+  city: string
+  projects: number
+  contractors: number
+}
+
+const resolveApiBase = () => {
+  const raw = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+  return raw.endsWith('/api') ? raw : `${raw}/api`
+}
+
+const API_BASE = resolveApiBase()
+const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}` } : {})
+
+const formatMoney = (value: number) => `₹${Number(value || 0).toLocaleString('en-IN')}`
+
 export default function AdminAnalyticsPage() {
-  const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
+  const containerRef = useRef<HTMLDivElement>(null)
 
   const [loading, setLoading] = useState(true)
-  const [data, setData] = useState<AnalyticsData>({
-     revenue_trends: [],
-     user_growth: [],
-     dispute_metrics: []
-  })
+  const [period, setPeriod] = useState<Period>('30d')
+  const [platformOverview, setPlatformOverview] = useState<PlatformPoint[]>([])
+  const [revenueData, setRevenueData] = useState<RevenuePoint[]>([])
+  const [usersData, setUsersData] = useState<UserPoint[]>([])
+  const [disputeData, setDisputeData] = useState<DisputePoint[]>([])
+  const [topCities, setTopCities] = useState<CityPoint[]>([])
 
-   const metrics = useMemo(() => {
-      const latestRevenue = data.revenue_trends.at(-1) || {}
-      const latestGrowth = data.user_growth.at(-1) || {}
-      const latestDisputes = data.dispute_metrics.at(-1) || {}
+  const fetchAnalytics = useCallback(async () => {
+    if (!user?.id) return
+    setLoading(true)
 
-      const asNumber = (value: string | number | undefined) => {
-         const num = Number(value)
-         return Number.isFinite(num) ? num : 0
-      }
+    try {
+      const [overviewRes, revenueRes, usersRes, disputeRes, citiesRes] = await Promise.all([
+        axios.get<{ points: PlatformPoint[] }>(`${API_BASE}/admin/analytics/platform-overview`, {
+          headers: authHeaders(user.id),
+          params: { period },
+        }),
+        axios.get<{ points: RevenuePoint[] }>(`${API_BASE}/admin/analytics/revenue`, {
+          headers: authHeaders(user.id),
+          params: { period },
+        }),
+        axios.get<{ points: UserPoint[] }>(`${API_BASE}/admin/analytics/users`, {
+          headers: authHeaders(user.id),
+          params: { period },
+        }),
+        axios.get<{ points: DisputePoint[] }>(`${API_BASE}/admin/analytics/dispute-rate`, {
+          headers: authHeaders(user.id),
+          params: { period },
+        }),
+        axios.get<{ cities: CityPoint[] }>(`${API_BASE}/admin/analytics/top-cities`, {
+          headers: authHeaders(user.id),
+        }),
+      ])
 
-      return {
-         escrow: asNumber(latestRevenue.escrow as string | number | undefined),
-         revenue: asNumber(latestRevenue.revenue as string | number | undefined),
-         contractors: asNumber(latestGrowth.contractors as string | number | undefined),
-         builders: asNumber(latestGrowth.builders as string | number | undefined),
-         resolved: asNumber(latestDisputes.resolved as string | number | undefined),
-         escalated: asNumber(latestDisputes.escalated as string | number | undefined),
-      }
-   }, [data])
-
-   const hasAnyData =
-      data.revenue_trends.length > 0 ||
-      data.user_growth.length > 0 ||
-      data.dispute_metrics.length > 0
+      setPlatformOverview(overviewRes.data.points || [])
+      setRevenueData(revenueRes.data.points || [])
+      setUsersData(usersRes.data.points || [])
+      setDisputeData(disputeRes.data.points || [])
+      setTopCities(citiesRes.data.cities || [])
+    } catch (err) {
+      console.error('Failed to fetch admin analytics:', err)
+      toast.error('Failed to load analytics data')
+    } finally {
+      setLoading(false)
+    }
+  }, [period, user?.id])
 
   useEffect(() => {
-    const fetchAnalytics = async () => {
-      if (!user?.id) return
-      setLoading(true)
-      try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/analytics`, {
-          headers: { Authorization: `Bearer ${user.id}` }
-        })
-        setData(res.data)
-      } catch {
-        toast.error('Failed to load analytics data')
-      } finally {
-        setLoading(false)
-      }
-    }
     fetchAnalytics()
-  }, [user?.id])
+  }, [fetchAnalytics])
 
   useGSAP(() => {
     if (loading) return
-    gsap.fromTo('.chart-panel', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: 'power2.out' })
-  }, { scope: containerRef, dependencies: [loading, data] })
+    gsap.fromTo('.metric-card', { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.08, ease: 'power2.out' })
+    gsap.fromTo('.chart-panel', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: 'power3.out' })
+  }, { scope: containerRef, dependencies: [loading] })
 
-   const handleExportCsv = () => {
-      const sections = [
-         ...(data.revenue_trends || []).map((row) => ({ section: 'revenue_trends', ...row })),
-         ...(data.user_growth || []).map((row) => ({ section: 'user_growth', ...row })),
-         ...(data.dispute_metrics || []).map((row) => ({ section: 'dispute_metrics', ...row })),
-      ]
+  const summary = useMemo(() => {
+    const totalEscrow = platformOverview.reduce((sum, row) => sum + Number(row.escrow_funded || 0), 0)
+    const totalRevenue = revenueData.reduce((sum, row) => sum + Number(row.platform_fees || 0), 0)
+    const totalUsers = usersData.reduce((sum, row) => sum + Number(row.builders || 0) + Number(row.contractors || 0), 0)
+    const avgDisputeRate = disputeData.length
+      ? disputeData.reduce((sum, row) => sum + Number(row.dispute_rate || 0), 0) / disputeData.length
+      : 0
 
-      if (sections.length === 0) {
-         toast.error('No analytics data to export')
-         return
-      }
+    return {
+      totalEscrow,
+      totalRevenue,
+      totalUsers,
+      avgDisputeRate,
+    }
+  }, [platformOverview, revenueData, usersData, disputeData])
 
-      const keys = Array.from(new Set(sections.flatMap((row) => Object.keys(row))))
-      const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
-      const csv = [
-         keys.join(','),
-         ...sections.map((row) => keys.map((key) => escapeCsv(row[key as keyof typeof row])).join(',')),
-      ].join('\n')
+  const cityChartData = useMemo(() => {
+    return (topCities || []).slice(0, 8).map((row) => ({
+      city: row.city,
+      total: Number(row.projects || 0) + Number(row.contractors || 0),
+      projects: Number(row.projects || 0),
+      contractors: Number(row.contractors || 0),
+    }))
+  }, [topCities])
 
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `admin-analytics-${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-      toast.success('Analytics CSV exported')
-   }
+  const exportCsv = () => {
+    const rows: Array<Record<string, unknown>> = [
+      ...platformOverview.map((row) => ({ section: 'platform_overview', ...row })),
+      ...revenueData.map((row) => ({ section: 'revenue', ...row })),
+      ...usersData.map((row) => ({ section: 'users', ...row })),
+      ...disputeData.map((row) => ({ section: 'dispute_rate', ...row })),
+      ...topCities.map((row) => ({ section: 'top_cities', ...row })),
+    ]
+
+    if (!rows.length) {
+      toast.error('No analytics data to export')
+      return
+    }
+
+    const keys = Array.from(new Set(rows.flatMap((row) => Object.keys(row))))
+    const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
+    const csv = [
+      keys.join(','),
+      ...rows.map((row) => keys.map((key) => escapeCsv(row[key])).join(',')),
+    ].join('\n')
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `admin-analytics-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast.success('Analytics CSV exported')
+  }
 
   return (
     <AdminGuard allowedRoles={['super_admin', 'finance']}>
-         <div ref={containerRef} className="w-full min-h-[calc(100vh-9rem)] space-y-8 pb-8">
-        
-        {/* Header */}
-      <div className="border-b border-border/50 pb-6 flex flex-col md:flex-row md:justify-between md:items-end gap-4">
+      <div ref={containerRef} className="space-y-6">
+        <div className="border-b border-border/50 pb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="flex items-center gap-3 mb-1">
+            <div className="mb-1 flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 text-blue-500" />
+                <BarChart3 className="w-4 h-4 text-blue-500" />
               </div>
               <span className="text-xs font-mono font-semibold text-blue-500 uppercase tracking-widest">Platform Telemetry</span>
             </div>
             <h1 className="font-syne font-bold text-3xl text-text">Analytics Dashboard</h1>
-            <p className="text-muted text-sm mt-1">Macro-level insights into platform liquidity, user adoption, and dispute rates.</p>
+            <p className="text-muted text-sm mt-1">Live analytics sourced from split admin endpoints.</p>
           </div>
 
-               <button
-                  onClick={handleExportCsv}
-                  disabled={loading}
-                  className="flex items-center gap-2 px-4 py-2 border border-border/50 text-text rounded-xl font-bold bg-surface hover:bg-card transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-               >
-            <Download className="w-4 h-4" /> Export CSV
-          </button>
+          <div className="flex items-center gap-2">
+            <select
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as Period)}
+              className="px-3 py-2 rounded-xl bg-card border border-border/50 text-sm text-text"
+            >
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="90d">Last 90 days</option>
+              <option value="year">This year</option>
+            </select>
+            <button
+              onClick={fetchAnalytics}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-border/50 bg-card text-sm font-semibold text-text hover:border-primary/40"
+            >
+              <RefreshCcw className="w-4 h-4" /> Refresh
+            </button>
+            <button
+              onClick={exportCsv}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-bg text-sm font-semibold hover:bg-primary/90"
+            >
+              <Download className="w-4 h-4" /> Export CSV
+            </button>
+          </div>
         </div>
 
-            {loading ? (
-           <div className="flex justify-center py-20"><div className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin"/></div>
-            ) : !hasAnyData ? (
-               <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-10 min-h-[360px] flex flex-col items-center justify-center text-center">
-                  <h2 className="font-syne font-bold text-2xl text-text mb-2">No analytics data yet</h2>
-                  <p className="text-muted max-w-xl">Once users and transactions are active, this dashboard will automatically populate with revenue trends, growth metrics, and dispute telemetry.</p>
-               </div>
-        ) : (
-          <div className="space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                     <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
-                        <p className="text-xs uppercase tracking-wider text-muted mb-2">Escrow (latest)</p>
-                        <p className="font-mono text-2xl font-bold text-text">₹{metrics.escrow.toLocaleString('en-IN')}</p>
-                     </div>
-                     <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
-                        <p className="text-xs uppercase tracking-wider text-muted mb-2">Platform Revenue</p>
-                        <p className="font-mono text-2xl font-bold text-green">₹{metrics.revenue.toLocaleString('en-IN')}</p>
-                     </div>
-                     <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
-                        <p className="text-xs uppercase tracking-wider text-muted mb-2">New Users (latest)</p>
-                        <p className="font-mono text-2xl font-bold text-text">{(metrics.builders + metrics.contractors).toLocaleString('en-IN')}</p>
-                     </div>
-                     <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
-                        <p className="text-xs uppercase tracking-wider text-muted mb-2">Dispute Resolution</p>
-                        <p className="font-mono text-2xl font-bold text-text">{metrics.resolved} <span className="text-sm text-muted font-medium">resolved / {metrics.escalated} escalated</span></p>
-                     </div>
-                  </div>
-
-             {/* Main Chart - Revenue & Escrow */}
-             <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-6">
-                <div className="mb-6">
-                   <h2 className="font-syne font-bold text-xl text-text flex items-center gap-2">
-                       <Shield className="w-5 h-5 text-primary" />
-                       Escrow vs Platform Revenue (6 Months)
-                   </h2>
-                </div>
-                
-                <div className="h-[420px] w-full">
-                   <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={data.revenue_trends}>
-                         <defs>
-                           <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                             <stop offset="5%" stopColor="#22C55E" stopOpacity={0.3}/>
-                             <stop offset="95%" stopColor="#22C55E" stopOpacity={0}/>
-                           </linearGradient>
-                           <linearGradient id="colorEscrow" x1="0" y1="0" x2="0" y2="1">
-                             <stop offset="5%" stopColor="#F5A623" stopOpacity={0.3}/>
-                             <stop offset="95%" stopColor="#F5A623" stopOpacity={0}/>
-                           </linearGradient>
-                         </defs>
-                         <CartesianGrid strokeDasharray="3 3" stroke="#2A2A2A" vertical={false} />
-                         <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                         <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => `₹${(val/1000).toFixed(0)}k`} />
-                         <Tooltip 
-                            contentStyle={{ backgroundColor: '#1A1A1A', borderColor: '#2A2A2A', borderRadius: '12px', fontWeight: 'bold' }}
-                            itemStyle={{ color: '#F0F0F0' }}
-                         />
-                         <Legend />
-                         <Area type="monotone" dataKey="escrow" name="Total Escrow Value (₹)" stroke="#F5A623" fillOpacity={1} fill="url(#colorEscrow)" strokeWidth={3} />
-                         <Area type="monotone" dataKey="revenue" name="Net Platform Fee (₹)" stroke="#22C55E" fillOpacity={1} fill="url(#colorRevenue)" strokeWidth={3} />
-                      </AreaChart>
-                   </ResponsiveContainer>
-                </div>
-             </div>
-
-             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                
-                {/* User Growth Chart */}
-                <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-6">
-                   <div className="mb-6">
-                      <h2 className="font-syne font-bold text-lg text-text flex items-center gap-2">
-                          <Users className="w-4 h-4 text-blue-500" />
-                          User Adoption Rate
-                      </h2>
-                   </div>
-                   
-                   <div className="h-[320px] w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                         <BarChart data={data.user_growth}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#2A2A2A" vertical={false} />
-                            <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                            <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                            <Tooltip 
-                               cursor={{fill: '#2A2A2A'}}
-                               contentStyle={{ backgroundColor: '#1A1A1A', borderColor: '#2A2A2A', borderRadius: '12px' }}
-                            />
-                            <Legend />
-                            <Bar dataKey="contractors" name="New Contractors" fill="#3B82F6" radius={[4, 4, 0, 0]} />
-                            <Bar dataKey="builders" name="New Builders" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
-                         </BarChart>
-                      </ResponsiveContainer>
-                   </div>
-                </div>
-
-                {/* Dispute Metrics Chart */}
-                <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-6">
-                   <div className="mb-6">
-                      <h2 className="font-syne font-bold text-lg text-text flex items-center gap-2">
-                          <AlertTriangle className="w-4 h-4 text-red" />
-                          Dispute Resolution Velocity
-                      </h2>
-                   </div>
-                   
-                   <div className="h-[320px] w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                         <LineChart data={data.dispute_metrics}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#2A2A2A" vertical={false} />
-                            <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                            <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                            <Tooltip 
-                               contentStyle={{ backgroundColor: '#1A1A1A', borderColor: '#2A2A2A', borderRadius: '12px' }}
-                            />
-                            <Legend />
-                            <Line type="monotone" dataKey="resolved" name="Resolved Disputes" stroke="#22C55E" strokeWidth={3} dot={{r: 4}} activeDot={{r: 6}} />
-                            <Line type="monotone" dataKey="escalated" name="Escalated to Legal" stroke="#EF4444" strokeWidth={3} dot={{r: 4}} activeDot={{r: 6}} />
-                         </LineChart>
-                      </ResponsiveContainer>
-                   </div>
-                </div>
-
-             </div>
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
           </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div className="metric-card bg-surface border border-border/60 rounded-2xl p-5">
+                <p className="text-xs uppercase tracking-wider text-muted mb-2">Escrow Funded</p>
+                <p className="font-syne text-2xl font-bold text-text">{formatMoney(summary.totalEscrow)}</p>
+              </div>
+              <div className="metric-card bg-surface border border-border/60 rounded-2xl p-5">
+                <p className="text-xs uppercase tracking-wider text-muted mb-2">Platform Fees</p>
+                <p className="font-syne text-2xl font-bold text-green">{formatMoney(summary.totalRevenue)}</p>
+              </div>
+              <div className="metric-card bg-surface border border-border/60 rounded-2xl p-5">
+                <p className="text-xs uppercase tracking-wider text-muted mb-2">New Users</p>
+                <p className="font-syne text-2xl font-bold text-text">{summary.totalUsers.toLocaleString('en-IN')}</p>
+              </div>
+              <div className="metric-card bg-surface border border-border/60 rounded-2xl p-5">
+                <p className="text-xs uppercase tracking-wider text-muted mb-2">Avg Dispute Rate</p>
+                <p className="font-syne text-2xl font-bold text-red">{summary.avgDisputeRate.toFixed(2)}%</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
+                <h3 className="text-sm font-semibold text-text mb-4">Platform Overview</h3>
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={platformOverview}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2A2A2A" />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <Tooltip contentStyle={{ backgroundColor: '#111', borderColor: '#2A2A2A', borderRadius: '8px' }} />
+                      <Area type="monotone" dataKey="escrow_funded" stroke="#F5A623" fill="#F5A62333" />
+                      <Area type="monotone" dataKey="revenue" stroke="#22C55E" fill="#22C55E33" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
+                <h3 className="text-sm font-semibold text-text mb-4">Revenue vs TDS</h3>
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={revenueData}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2A2A2A" />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <Tooltip contentStyle={{ backgroundColor: '#111', borderColor: '#2A2A2A', borderRadius: '8px' }} />
+                      <Bar dataKey="platform_fees" fill="#22C55E" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="tds_collected" fill="#60A5FA" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
+                <h3 className="text-sm font-semibold text-text mb-4">User Growth</h3>
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={usersData}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2A2A2A" />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <Tooltip contentStyle={{ backgroundColor: '#111', borderColor: '#2A2A2A', borderRadius: '8px' }} />
+                      <Bar dataKey="builders" fill="#F5A623" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="contractors" fill="#22C55E" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
+                <h3 className="text-sm font-semibold text-text mb-4">Dispute Rate Trend</h3>
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={disputeData}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2A2A2A" />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                      <Tooltip contentStyle={{ backgroundColor: '#111', borderColor: '#2A2A2A', borderRadius: '8px' }} />
+                      <Line type="monotone" dataKey="dispute_rate" stroke="#EF4444" strokeWidth={2.5} dot={{ r: 3 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+
+            <div className="chart-panel bg-surface border border-border/60 rounded-2xl p-5">
+              <h3 className="text-sm font-semibold text-text mb-4">Top Cities</h3>
+              <div className="h-[320px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={cityChartData} layout="vertical" margin={{ left: 20, right: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#2A2A2A" />
+                    <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} />
+                    <YAxis dataKey="city" type="category" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#888' }} width={80} />
+                    <Tooltip contentStyle={{ backgroundColor: '#111', borderColor: '#2A2A2A', borderRadius: '8px' }} />
+                    <Bar dataKey="projects" fill="#F5A623" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="contractors" fill="#22C55E" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </AdminGuard>

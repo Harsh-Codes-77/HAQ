@@ -26,6 +26,11 @@ interface Project {
   contractor: { id: string; full_name: string; email: string } | null
 }
 
+const isAdminRole = (rawRole?: string) => {
+  const role = String(rawRole || '').toLowerCase()
+  return ['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(role)
+}
+
 export default function AdminProjectsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -47,7 +52,7 @@ export default function AdminProjectsPage() {
   const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string)
 
   useEffect(() => {
-    if (role && role !== 'admin') router.replace('/builder')
+    if (role && !isAdminRole(role)) router.replace('/builder')
   }, [role, router])
 
   const fetchProjects = useCallback(async () => {

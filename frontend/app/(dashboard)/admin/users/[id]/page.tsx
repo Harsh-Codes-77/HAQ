@@ -84,6 +84,34 @@ interface KycSnapshot {
   documents?: KycDocumentRecord[]
 }
 
+interface UserTransactionLite {
+  id: string
+  project_id: string
+  type: string
+  amount: number
+  net_amount: number | null
+  status: string
+  created_at: string
+}
+
+interface UserActivityLogRow {
+  id: string
+  action_type?: string
+  action?: string
+  target_type?: string
+  target_id?: string
+  created_at: string
+}
+
+interface AdminUserDetailResponse {
+  user: Partial<UserProfile> & { aadhaar_verified?: boolean }
+  quick_stats: Record<string, number>
+  projects: UserProject[]
+  transactions: UserTransactionLite[]
+  kyc_documents: KycDocumentRecord[]
+  activity_log: UserActivityLogRow[]
+}
+
 export default function UserDeepProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const userId = resolvedParams.id
@@ -118,10 +146,79 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
     const fetchProfile = async () => {
       if (!user?.id) return
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${userId}/full`, {
+        const res = await axios.get<AdminUserDetailResponse>(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${userId}`, {
           headers: { Authorization: `Bearer ${user.id}` }
         })
-        setProfile(res.data.user)
+
+        const payload = res.data || {}
+        const userRow = payload.user || {}
+        const quick = payload.quick_stats || {}
+        const projects = payload.projects || []
+        const transactions = payload.transactions || []
+        const kycDocuments = payload.kyc_documents || []
+        const activityLog = payload.activity_log || []
+        const projectLookup = new Map(projects.map((p) => [String(p.id), String(p.title || p.id)]))
+
+        const kycStatus: UserProfile['kyc_status'] = userRow.aadhaar_verified
+          ? 'approved'
+          : kycDocuments.some((doc) => doc.status === 'pending')
+            ? 'pending'
+            : kycDocuments.some((doc) => doc.status === 'rejected')
+              ? 'rejected'
+              : 'none'
+
+        const normalizedProfile: UserProfile = {
+          id: String(userRow.id || userId),
+          clerk_id: String(userRow.clerk_id || ''),
+          full_name: String(userRow.full_name || 'Unknown User'),
+          email: String(userRow.email || ''),
+          role: String(userRow.role || 'builder'),
+          phone: String(userRow.phone || ''),
+          city: String(userRow.city || ''),
+          state: String(userRow.state || ''),
+          address: String(userRow.address || ''),
+          rating: Number(userRow.rating || 0),
+          total_reviews: Number(userRow.total_reviews || 0),
+          is_active: Boolean(userRow.is_active ?? true),
+          created_at: String(userRow.created_at || new Date(0).toISOString()),
+          kyc_status: kycStatus,
+          kyc_data: { source: 'admin_users_detail', documents: kycDocuments },
+          metrics: {
+            total_projects: Number(quick.total_projects || quick.active_projects || projects.length || 0),
+            active_projects: Number(
+              quick.active_projects
+              || projects.filter((p) => ['funded', 'in_progress', 'open'].includes(String(p.status || ''))).length
+              || 0,
+            ),
+            total_escrow_volume: Number(quick.active_escrow || quick.total_earned || 0),
+            open_disputes: 0,
+          },
+        }
+
+        setProfile(normalizedProfile)
+
+        setRelatedProjects(projects)
+        setRelatedEscrow(
+          transactions.map((txn) => ({
+            id: txn.id,
+            project_id: txn.project_id,
+            project_title: projectLookup.get(String(txn.project_id || '')) || String(txn.project_id || 'Unknown Project'),
+            amount: Number(txn.net_amount || txn.amount || 0),
+            status: txn.status,
+            type: txn.type,
+            created_at: txn.created_at,
+          })),
+        )
+        setRelatedAudit(
+          activityLog.map((log) => ({
+            id: log.id,
+            action: log.action_type || log.action || 'admin_action',
+            resource_type: log.target_type || 'user',
+            resource_id: log.target_id || userId,
+            admin_name: 'Admin',
+            created_at: log.created_at,
+          })),
+        )
       } catch {
         toast.error('Failed to load user profile')
       } finally {
@@ -143,39 +240,15 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
 
       setRelatedLoading(true)
       try {
-        const projectParams = profile.role === 'contractor'
-          ? { contractor_id: profile.id, status: 'all', page: 1, limit: 8 }
-          : { builder_id: profile.id, status: 'all', page: 1, limit: 8 }
+        const disputesRes = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
+          headers: { Authorization: `Bearer ${user.id}` },
+          params: { user_id: profile.id, status: 'all', page: 1, limit: 20 },
+        })
 
-        const [projectsRes, escrowRes, disputesRes, auditRes] = await Promise.all([
-          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects`, {
-            headers: { Authorization: `Bearer ${user.id}` },
-            params: projectParams,
-          }),
-          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/escrow`, {
-            headers: { Authorization: `Bearer ${user.id}` },
-            params: { user_id: profile.id, status: 'all', limit: 20 },
-          }),
-          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
-            headers: { Authorization: `Bearer ${user.id}` },
-            params: { user_id: profile.id, status: 'all', page: 1, limit: 20 },
-          }),
-          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
-            headers: { Authorization: `Bearer ${user.id}` },
-            params: { target_id: profile.id, limit: 20 },
-          }),
-        ])
-
-        setRelatedProjects(projectsRes.data.projects || [])
-        setRelatedEscrow(escrowRes.data.transactions || [])
         setRelatedDisputes(disputesRes.data.disputes || [])
-        setRelatedAudit(auditRes.data.logs || [])
       } catch (err) {
         console.error('Failed to load user related admin data:', err)
-        setRelatedProjects([])
-        setRelatedEscrow([])
         setRelatedDisputes([])
-        setRelatedAudit([])
       } finally {
         setRelatedLoading(false)
       }
