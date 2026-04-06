@@ -50,6 +50,18 @@ const getDashboardPathFromRole = (role?: string | null) => {
   return '/onboarding'
 }
 
+const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const timeoutPromise = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs)
+    })
+    return (await Promise.race([promise, timeoutPromise])) as T | null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 export async function GET() {
   const { userId, sessionClaims } = await auth()
   if (!userId) {
@@ -60,7 +72,7 @@ export async function GET() {
 
   if (!role) {
     try {
-      const user = await currentUser()
+      const user = await withTimeout(currentUser(), 4000)
       role = normalizeRole(
         user?.publicMetadata?.role
         || user?.unsafeMetadata?.role,
@@ -75,18 +87,21 @@ export async function GET() {
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 8000)
 
-      const response = await fetch(`${API_BASE}/users/me`, {
-        method: 'GET',
-        cache: 'no-store',
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${userId}`,
-        },
-      })
+      let response: Response | null = null
+      try {
+        response = await fetch(`${API_BASE}/users/me`, {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${userId}`,
+          },
+        })
+      } finally {
+        clearTimeout(timeout)
+      }
 
-      clearTimeout(timeout)
-
-      if (response.ok) {
+      if (response?.ok) {
         const profile = (await response.json()) as { role?: unknown }
         role = normalizeRole(profile.role)
       }
