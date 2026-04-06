@@ -63,8 +63,11 @@ export default function AdminNotificationsPage() {
      if (!title.trim() || !message.trim()) return toast.error('Title and Message are required')
      setSending(true)
      try {
-       await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
-         title, message, target_audience: target, type
+       await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications/broadcast`, {
+         title,
+         message,
+         target: target === 'all' ? 'all_users' : target,
+         type,
        }, { headers: { Authorization: `Bearer ${user?.id}` } })
        
        toast.success('Broadcast sent successfully')

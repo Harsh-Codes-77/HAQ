@@ -5,11 +5,11 @@ import { clerkClient } from '@clerk/clerk-sdk-node'
 const router = Router()
 
 const normalizeRole = (rawRole?: unknown) => {
-  if (typeof rawRole !== 'string') return 'builder'
+  if (typeof rawRole !== 'string') return null
   const role = rawRole.toLowerCase()
   if (role === 'builder' || role === 'contractor' || role === 'admin') return role
   if (role === 'super_admin' || role === 'kyc_reviewer' || role === 'finance' || role === 'dispute_admin') return 'admin'
-  return 'builder'
+  return null
 }
 
 // Middleware to mock auth checks. In reality, you'd use Clerk SDK's `requireAuth()`
@@ -63,20 +63,22 @@ router.put('/categories', requireClerkId, async (req: any, res: any) => {
       if (clerkUser) {
         const primaryEmail = clerkUser.emailAddresses[0]?.emailAddress || ''
         const fullName = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim()
-          const role =
-            normalizeRole(clerkUser.publicMetadata?.role) ||
-            normalizeRole(clerkUser.unsafeMetadata?.role)
+          const role = normalizeRole(clerkUser.publicMetadata?.role) || normalizeRole(clerkUser.unsafeMetadata?.role)
+
+        const upsertPayload: Record<string, unknown> = {
+          clerk_id: req.clerkId,
+          email: primaryEmail,
+          full_name: fullName,
+          categories: categories,
+          is_active: true,
+        }
+        if (role) {
+          upsertPayload.role = role
+        }
         
         const { data: upsertData, error: upsertError } = await supabase
           .from('users')
-          .upsert({
-            clerk_id: req.clerkId,
-            email: primaryEmail,
-            full_name: fullName,
-            role: role,
-            categories: categories,
-            is_active: true
-          }, { onConflict: 'clerk_id' })
+          .upsert(upsertPayload, { onConflict: 'clerk_id' })
           .select()
 
         if (!upsertError && upsertData && upsertData.length > 0) {

@@ -60,7 +60,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${disputeId}/full`, {
+      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${disputeId}`, {
         headers: { Authorization: `Bearer ${user.id}` }
       })
       setDispute(res.data.dispute)
@@ -83,15 +83,25 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
   const handleResolve = async () => {
     if (!user?.id || !dispute) return
     if (!winner) return toast.error('Please select an adjudication outcome')
-    if (!notes.trim()) return toast.error('Resolution notes are required')
+    if (notes.trim().length < 100) return toast.error('Resolution notes must be at least 100 characters')
+
+    const escrowAtStake = Number(dispute.project?.escrow_amount || 0)
+    const enteredAmount = Number(refundAmount || 0)
+    const finalAmount = enteredAmount > 0 ? enteredAmount : escrowAtStake
+
+    if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+      return toast.error('Please provide a valid transfer amount')
+    }
 
     setActionLoading(true)
     try {
       await axios.put(
         `${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${dispute.id}/resolve`,
         {
-          resolution: winner === 'builder' ? 'resolved_builder' : 'resolved_contractor',
-          notes,
+          decision: winner === 'builder' ? 'refund_to_builder' : 'release_to_contractor',
+          resolution_notes: notes.trim(),
+          contractor_amount: winner === 'contractor' ? finalAmount : 0,
+          builder_amount: winner === 'builder' ? finalAmount : 0,
         },
         { headers: { Authorization: `Bearer ${user.id}` } },
       )

@@ -81,6 +81,7 @@ export default function BuilderContractorsPage() {
   const hasInitialAnimated = useRef(false)
   const shouldRefreshAnimation = useRef(false)
   const modalRef = useRef<HTMLDivElement | null>(null)
+  const cardsGridRef = useRef<HTMLDivElement | null>(null)
 
   const { contractors, cities, total, totalPages, loading, error, refetch } = useContractors({
     search: searchValue,
@@ -109,33 +110,55 @@ export default function BuilderContractorsPage() {
   useEffect(() => {
     if (loading || contractors.length === 0) return
 
+    const cards = cardsGridRef.current?.querySelectorAll<HTMLElement>('.contractor-card')
+    if (!cards || cards.length === 0) return
+
+    gsap.killTweensOf(cards)
+    gsap.set(cards, { clearProps: 'transform' })
+
     if (!hasInitialAnimated.current) {
-      gsap.from('.contractor-card', {
-        y: 24,
-        opacity: 0,
-        duration: 0.4,
-        stagger: 0.07,
-        ease: 'power2.out',
-        delay: 0.1,
-      })
+      gsap.fromTo(
+        cards,
+        { y: 24 },
+        {
+          y: 0,
+          duration: 0.4,
+          stagger: 0.07,
+          ease: 'power2.out',
+          delay: 0.05,
+          overwrite: 'auto',
+          clearProps: 'transform',
+        },
+      )
       hasInitialAnimated.current = true
+      shouldRefreshAnimation.current = false
       return
     }
 
     if (shouldRefreshAnimation.current) {
       gsap.fromTo(
-        '.contractor-card',
-        { opacity: 0, y: 16 },
-        { opacity: 1, y: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out' },
+        cards,
+        { y: 16 },
+        {
+          y: 0,
+          duration: 0.35,
+          stagger: 0.06,
+          ease: 'power2.out',
+          overwrite: 'auto',
+          clearProps: 'transform',
+        },
       )
       shouldRefreshAnimation.current = false
+      return
     }
+
+    gsap.set(cards, { y: 0, clearProps: 'transform' })
   }, [contractors, loading])
 
   useEffect(() => {
-    if (!inviteContractor) return
+    if (!inviteContractor || !modalRef.current) return
     gsap.fromTo(
-      '.invite-modal',
+      modalRef.current,
       { scale: 0.9, opacity: 0 },
       { scale: 1, opacity: 1, duration: 0.25, ease: 'back.out(1.7)' },
     )
@@ -162,7 +185,7 @@ export default function BuilderContractorsPage() {
       return
     }
 
-    gsap.to('.invite-modal', {
+    gsap.to(modalRef.current, {
       scale: 0.9,
       opacity: 0,
       duration: 0.2,
@@ -411,7 +434,7 @@ export default function BuilderContractorsPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div ref={cardsGridRef} className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {contractors.map((contractor) => {
               const skills = contractor.specializations || []
               const latestReview = contractor.latest_review

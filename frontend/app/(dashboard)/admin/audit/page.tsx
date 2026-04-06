@@ -149,6 +149,8 @@ export default function AdminAuditPage() {
             <option value="project">Projects (project)</option>
             <option value="dispute">Disputes (dispute)</option>
             <option value="kyc">KYC (kyc)</option>
+            <option value="payment">Payments (payment)</option>
+            <option value="auth">Auth (auth)</option>
             <option value="settings">Platform Settings</option>
           </select>
         </div>

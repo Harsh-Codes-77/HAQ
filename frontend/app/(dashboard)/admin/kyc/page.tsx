@@ -1,125 +1,160 @@
 'use client'
 
-import { useRef, useState, useEffect } from 'react'
-import { gsap, useGSAP } from '@/lib/gsap'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { Search, Shield, FileCheck, X, Check, AlertTriangle, Eye } from 'lucide-react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
+import { Check, Eye, FileCheck, Search, Shield, X } from 'lucide-react'
+import { gsap, useGSAP } from '@/lib/gsap'
 import { AdminGuard } from '@/components/ui/AdminGuard'
 
-interface KycSubmission {
+type KycStatus = 'pending' | 'verified' | 'rejected'
+type KycType = 'all' | 'aadhaar' | 'pan' | 'gst' | 'bank' | 'bocw' | 'insurance'
+
+type KycDocument = {
   id: string
   user_id: string
-  user_name: string
-  user_role: string
-  aadhaar_url: string
-  pan_url: string
-  gst_url: string | null
-  bank_url: string
-  status: 'pending' | 'approved' | 'rejected'
-  rejection_reasons?: string[]
-  submitted_at: string
+  document_type: string
+  file_url: string
+  status: KycStatus
+  rejection_reason: string | null
+  created_at: string
+  verified_at: string | null
+  user?: {
+    id: string
+    full_name: string
+    role: string
+    email: string
+  } | null
 }
 
+const resolveApiBase = () => {
+  const raw = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+  return raw.endsWith('/api') ? raw : `${raw}/api`
+}
+
+const API_BASE = resolveApiBase()
+const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}` } : {})
+
 export default function AdminKycPage() {
-  const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
+  const containerRef = useRef<HTMLDivElement>(null)
 
-  const [submissions, setSubmissions] = useState<KycSubmission[]>([])
   const [loading, setLoading] = useState(true)
-  const [statusFilter, setStatusFilter] = useState('pending')
+  const [statusFilter, setStatusFilter] = useState<'all' | KycStatus>('pending')
+  const [typeFilter, setTypeFilter] = useState<KycType>('all')
   const [search, setSearch] = useState('')
+  const [documents, setDocuments] = useState<KycDocument[]>([])
 
-  // Modal State
-  const [selectedKyc, setSelectedKyc] = useState<KycSubmission | null>(null)
-  const [activeDocTab, setActiveDocTab] = useState<'aadhaar' | 'pan' | 'gst' | 'bank'>('aadhaar')
+  const [selectedDoc, setSelectedDoc] = useState<KycDocument | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
-  const [checks, setChecks] = useState({ matchName: false, clearImage: false, validId: false })
+
+  const fetchDocs = useCallback(async () => {
+    if (!user?.id) return
+    setLoading(true)
+
+    try {
+      const res = await axios.get<{ documents: KycDocument[] }>(`${API_BASE}/admin/kyc`, {
+        headers: authHeaders(user.id),
+        params: {
+          status: statusFilter,
+          type: typeFilter,
+          page: 1,
+          limit: 100,
+        },
+      })
+      setDocuments(res.data.documents || [])
+    } catch (err) {
+      console.error('Failed to fetch KYC documents:', err)
+      toast.error('Failed to load KYC queue')
+    } finally {
+      setLoading(false)
+    }
+  }, [statusFilter, typeFilter, user?.id])
 
   useEffect(() => {
-    const fetchKycQueue = async () => {
-      if (!user?.id) return
-      setLoading(true)
-      try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/kyc/queue`, {
-          headers: { Authorization: `Bearer ${user.id}` },
-          params: { status: statusFilter }
-        })
-        setSubmissions(res.data.queue || [])
-      } catch {
-        toast.error('Failed to load KYC queue')
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchKycQueue()
-  }, [user?.id, statusFilter])
+    fetchDocs()
+  }, [fetchDocs])
 
   useGSAP(() => {
     if (loading) return
-    gsap.fromTo('.kyc-row', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power2.out' })
-  }, { scope: containerRef, dependencies: [loading, submissions] })
+    gsap.fromTo('.kyc-row', { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.05, ease: 'power2.out' })
+  }, { scope: containerRef, dependencies: [loading, documents] })
 
-  const handleApprove = async () => {
-    if (!selectedKyc) return
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    if (!needle) return documents
+
+    return documents.filter((doc) => {
+      const userName = String(doc.user?.full_name || '').toLowerCase()
+      const userEmail = String(doc.user?.email || '').toLowerCase()
+      const docType = String(doc.document_type || '').toLowerCase()
+      return userName.includes(needle) || userEmail.includes(needle) || docType.includes(needle)
+    })
+  }, [documents, search])
+
+  const pendingCount = documents.filter((doc) => doc.status === 'pending').length
+
+  const openDoc = (doc: KycDocument) => {
+    setSelectedDoc(doc)
+    setRejectionReason('')
+  }
+
+  const closeDoc = () => {
+    setSelectedDoc(null)
+    setRejectionReason('')
+  }
+
+  const verifyDoc = async () => {
+    if (!selectedDoc || !user?.id) return
     setActionLoading(true)
     try {
-      await axios.put(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/kyc/${selectedKyc.user_id}/approve`, {}, {
-        headers: { Authorization: `Bearer ${user?.id}` }
-      })
-      toast.success('KYC Approved')
-      setSubmissions(s => s.filter(x => x.id !== selectedKyc.id))
-      closeModal()
-    } catch {
-      toast.error('Failed to approve KYC')
+      await axios.put(`${API_BASE}/admin/kyc/${selectedDoc.id}/verify`, {}, { headers: authHeaders(user.id) })
+      toast.success('Document verified')
+      closeDoc()
+      fetchDocs()
+    } catch (err: unknown) {
+      const message = axios.isAxiosError(err)
+        ? String(err.response?.data?.error || 'Failed to verify document')
+        : 'Failed to verify document'
+      toast.error(message)
     } finally {
       setActionLoading(false)
     }
   }
 
-  const handleReject = async () => {
-    if (!selectedKyc) return
+  const rejectDoc = async () => {
+    if (!selectedDoc || !user?.id) return
     if (!rejectionReason.trim()) {
-      toast.error('Please provide a rejection reason')
+      toast.error('Rejection reason is required')
       return
     }
+
     setActionLoading(true)
     try {
-      await axios.put(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/kyc/${selectedKyc.user_id}/reject`, {
-        reason: rejectionReason
-      }, {
-        headers: { Authorization: `Bearer ${user?.id}` }
-      })
-      toast.success('KYC Rejected')
-      setSubmissions(s => s.filter(x => x.id !== selectedKyc.id))
-      closeModal()
-    } catch {
-      toast.error('Failed to reject KYC')
+      await axios.put(
+        `${API_BASE}/admin/kyc/${selectedDoc.id}/reject`,
+        { reason: rejectionReason.trim() },
+        { headers: authHeaders(user.id) },
+      )
+      toast.success('Document rejected')
+      closeDoc()
+      fetchDocs()
+    } catch (err: unknown) {
+      const message = axios.isAxiosError(err)
+        ? String(err.response?.data?.error || 'Failed to reject document')
+        : 'Failed to reject document'
+      toast.error(message)
     } finally {
       setActionLoading(false)
     }
   }
-
-  const closeModal = () => {
-    setSelectedKyc(null)
-    setRejectionReason('')
-    setChecks({ matchName: false, clearImage: false, validId: false })
-    setActiveDocTab('aadhaar')
-  }
-
-  const filteredSubmissions = submissions.filter(s => 
-    s.user_name.toLowerCase().includes(search.toLowerCase())
-  )
-
-  const isApprovalReady = checks.matchName && checks.clearImage && checks.validId
 
   return (
     <AdminGuard allowedRoles={['super_admin', 'kyc_reviewer']}>
       <div ref={containerRef} className="space-y-6">
-        {/* Header */}
-        <div className="border-b border-border/50 pb-6 flex flex-col md:flex-row md:justify-between md:items-end gap-4">
+        <div className="border-b border-border/50 pb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-1">
               <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center">
@@ -128,93 +163,108 @@ export default function AdminKycPage() {
               <span className="text-xs font-mono font-semibold text-orange-500 uppercase tracking-widest">Compliance</span>
             </div>
             <h1 className="font-syne font-bold text-3xl text-text">KYC Verification Queue</h1>
-            <p className="text-muted text-sm mt-1">Review and approve user compliance documents.</p>
+            <p className="text-muted text-sm mt-1">Document-level review for Aadhaar, PAN, GST and supporting files.</p>
           </div>
-          <div className="bg-surface border border-border/50 rounded-xl px-4 py-2 flex items-center gap-3 shadow-sm self-start md:self-auto">
-            <span className="text-xs text-muted font-mono uppercase">Pending</span>
-            <span className="text-xl font-bold font-syne text-orange-500">{submissions.length}</span>
+          <div className="bg-surface border border-border/50 rounded-xl px-4 py-2 flex items-center gap-3 shadow-sm">
+            <span className="text-xs text-muted font-mono uppercase">Pending Documents</span>
+            <span className="text-xl font-bold font-syne text-orange-500">{pendingCount}</span>
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="relative flex-1">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="relative md:col-span-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
             <input
               type="text"
-              placeholder="Search by name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-card border border-border/50 text-text text-sm placeholder:text-muted/60 focus:outline-none focus:border-primary/50 transition-colors"
+              placeholder="Search by user name, email or document type..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-card border border-border/50 text-text text-sm placeholder:text-muted/60"
             />
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-4 py-2.5 rounded-xl bg-card border border-border/50 text-text text-sm focus:outline-none focus:border-primary/50 transition-colors appearance-none cursor-pointer min-w-[140px]"
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | KycStatus)}
+              className="flex-1 px-3 py-2.5 rounded-xl bg-card border border-border/50 text-sm text-text"
             >
+              <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
+              <option value="verified">Verified</option>
               <option value="rejected">Rejected</option>
+            </select>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as KycType)}
+              className="flex-1 px-3 py-2.5 rounded-xl bg-card border border-border/50 text-sm text-text"
+            >
+              <option value="all">All Types</option>
+              <option value="aadhaar">Aadhaar</option>
+              <option value="pan">PAN</option>
+              <option value="gst">GST</option>
+              <option value="bank">Bank</option>
+              <option value="bocw">BOCW</option>
+              <option value="insurance">Insurance</option>
             </select>
           </div>
         </div>
 
-        {/* Queue Table */}
         <div className="bg-surface border border-border/60 rounded-2xl overflow-hidden shadow-sm">
           {loading ? (
             <div className="flex items-center justify-center py-20">
               <div className="w-6 h-6 rounded-full border-2 border-primary border-t-transparent animate-spin" />
             </div>
-          ) : filteredSubmissions.length === 0 ? (
+          ) : filtered.length === 0 ? (
             <div className="text-center py-20">
               <FileCheck className="w-12 h-12 text-border mx-auto mb-4" />
-              <p className="font-syne font-semibold text-lg text-text">Queue is empty</p>
-              <p className="text-muted text-sm mt-1">There are no KYC submissions matching the current filter.</p>
+              <p className="font-syne font-semibold text-lg text-text">No KYC documents found</p>
+              <p className="text-muted text-sm mt-1">Try changing your filters.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-card/50 text-muted font-mono text-xs tracking-wider uppercase">
-                    <th className="px-6 py-4 font-medium border-b border-border/50">User</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Role</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Submitted</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Status</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50 text-right">Action</th>
+                    <th className="px-6 py-4 border-b border-border/50">User</th>
+                    <th className="px-6 py-4 border-b border-border/50">Document</th>
+                    <th className="px-6 py-4 border-b border-border/50">Submitted</th>
+                    <th className="px-6 py-4 border-b border-border/50">Status</th>
+                    <th className="px-6 py-4 border-b border-border/50 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
-                  {filteredSubmissions.map((s) => (
-                    <tr key={s.id} className="kyc-row hover:bg-card/50 transition-colors group">
+                  {filtered.map((doc) => (
+                    <tr key={doc.id} className="kyc-row hover:bg-card/50 transition-colors">
                       <td className="px-6 py-4">
-                        <p className="font-syne font-semibold text-text">{s.user_name}</p>
-                        <p className="text-xs text-muted font-mono">{s.user_id}</p>
+                        <p className="font-syne font-semibold text-text">{doc.user?.full_name || 'Unknown User'}</p>
+                        <p className="text-xs text-muted mt-1">{doc.user?.email || doc.user_id}</p>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-semibold capitalize ${
-                          s.user_role === 'builder' ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-green/10 text-green border border-green/20'
-                        }`}>
-                          {s.user_role}
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold capitalize bg-card border border-border/60 text-text">
+                          {String(doc.document_type || 'document')}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-sm text-muted">
-                        {new Date(s.submitted_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {new Date(doc.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                       </td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-500/10 text-orange-500 border border-orange-500/20">
-                          <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
-                          Pending Review
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                          doc.status === 'verified'
+                            ? 'bg-green/10 text-green border-green/20'
+                            : doc.status === 'rejected'
+                              ? 'bg-red/10 text-red border-red/20'
+                              : 'bg-orange-500/10 text-orange-500 border-orange-500/20'
+                        }`}>
+                          {doc.status}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
                         <button
-                          onClick={() => setSelectedKyc(s)}
-                          className="inline-flex items-center gap-2 text-xs font-bold text-bg bg-primary hover:bg-primary/90 px-4 py-2 rounded-xl transition-all shadow-[0_0_15px_rgba(245,166,35,0.2)] hover:shadow-[0_0_20px_rgba(245,166,35,0.4)]"
+                          onClick={() => openDoc(doc)}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary text-bg text-xs font-bold hover:bg-primary/90"
                         >
-                          <Eye className="w-4 h-4" /> Review
+                          <Eye className="w-3.5 h-3.5" /> Review
                         </button>
                       </td>
                     </tr>
@@ -225,102 +275,57 @@ export default function AdminKycPage() {
           )}
         </div>
 
-        {/* Split-Screen Verification Modal */}
-        {selectedKyc && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 md:p-4 animate-in fade-in duration-200">
-            <div className="bg-surface border border-border/60 rounded-2xl w-full max-w-6xl h-[90vh] md:h-[85vh] shadow-2xl flex overflow-hidden lg:flex-row flex-col">
-              
-              {/* Left Side: Document Viewer */}
-              <div className="lg:w-2/3 w-full bg-black/50 border-r border-border/50 flex flex-col h-[45%] lg:h-full">
-                <div className="h-14 border-b border-border/50 flex items-center px-2 overflow-x-auto bg-card/30">
-                  <button onClick={()=>setActiveDocTab('aadhaar')} className={`px-4 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeDocTab==='aadhaar'?'border-primary text-primary':'border-transparent text-muted hover:text-text'}`}>Aadhaar Card</button>
-                  <button onClick={()=>setActiveDocTab('pan')} className={`px-4 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeDocTab==='pan'?'border-primary text-primary':'border-transparent text-muted hover:text-text'}`}>PAN Card</button>
-                  <button onClick={()=>setActiveDocTab('bank')} className={`px-4 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeDocTab==='bank'?'border-primary text-primary':'border-transparent text-muted hover:text-text'}`}>Bank Proof</button>
-                  {selectedKyc.gst_url && (
-                    <button onClick={()=>setActiveDocTab('gst')} className={`px-4 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeDocTab==='gst'?'border-primary text-primary':'border-transparent text-muted hover:text-text'}`}>GST Certificate</button>
-                  )}
-                </div>
-                <div className="flex-1 p-6 flex items-center justify-center overflow-auto relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img 
-                    src={selectedKyc[`${activeDocTab}_url` as keyof KycSubmission] as string} 
-                    alt={`Document ${activeDocTab}`}
-                    className="max-w-full max-h-full object-contain rounded-xl border border-border/50 shadow-2xl"
-                  />
-                  {/* Watermark overlay */}
-                  <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.03]">
-                    <span className="font-syne font-extrabold text-9xl text-white transform -rotate-45">HAQ ADMIN</span>
-                  </div>
-                </div>
+        {selectedDoc && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="w-full max-w-5xl h-[86vh] bg-surface border border-border/60 rounded-2xl overflow-hidden flex flex-col lg:flex-row">
+              <div className="lg:w-2/3 border-r border-border/50 bg-black/40 flex items-center justify-center p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedDoc.file_url}
+                  alt={selectedDoc.document_type}
+                  className="max-h-full max-w-full rounded-xl border border-border/50 object-contain"
+                />
               </div>
 
-              {/* Right Side: Verification Panel */}
-              <div className="lg:w-1/3 w-full bg-surface flex flex-col flex-1 lg:h-full relative overflow-hidden">
-                <div className="p-6 border-b border-border/50 flex justify-between items-start">
+              <div className="lg:w-1/3 flex flex-col">
+                <div className="p-5 border-b border-border/50 flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="font-syne font-bold text-xl text-text">Verify Documents</h3>
-                    <p className="text-sm text-muted mt-1">{selectedKyc.user_name}</p>
+                    <h3 className="font-syne text-lg font-bold text-text">Review Document</h3>
+                    <p className="text-xs text-muted mt-1 capitalize">{selectedDoc.document_type} • {selectedDoc.user?.full_name || selectedDoc.user_id}</p>
                   </div>
-                  <button onClick={closeModal} className="text-muted hover:text-text p-2 -mr-2 -mt-2"><X className="w-5 h-5"/></button>
-                </div>
-
-                <div className="p-6 flex-1 overflow-y-auto space-y-6">
-                  <div className="space-y-3">
-                    <h4 className="text-xs font-mono font-bold tracking-widest text-muted uppercase">Verification Checklist</h4>
-                    
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-border/50 bg-card/30 cursor-pointer hover:border-primary/50 transition-colors">
-                      <input type="checkbox" checked={checks.matchName} onChange={(e) => setChecks(c => ({...c, matchName: e.target.checked}))} className="mt-0.5 accent-primary w-4 h-4" />
-                      <div>
-                        <p className="text-sm font-medium text-text">Name Matches Profile</p>
-                        <p className="text-xs text-muted mt-0.5">The name on the document exactly matches &quot;{selectedKyc.user_name}&quot;.</p>
-                      </div>
-                    </label>
-
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-border/50 bg-card/30 cursor-pointer hover:border-primary/50 transition-colors">
-                      <input type="checkbox" checked={checks.clearImage} onChange={(e) => setChecks(c => ({...c, clearImage: e.target.checked}))} className="mt-0.5 accent-primary w-4 h-4" />
-                      <div>
-                        <p className="text-sm font-medium text-text">Image is Clear & Legible</p>
-                        <p className="text-xs text-muted mt-0.5">No glare, blur, or cut-out edges.</p>
-                      </div>
-                    </label>
-
-                    <label className="flex items-start gap-3 p-3 rounded-xl border border-border/50 bg-card/30 cursor-pointer hover:border-primary/50 transition-colors">
-                      <input type="checkbox" checked={checks.validId} onChange={(e) => setChecks(c => ({...c, validId: e.target.checked}))} className="mt-0.5 accent-primary w-4 h-4" />
-                      <div>
-                        <p className="text-sm font-medium text-text">Valid ID Numbers</p>
-                        <p className="text-xs text-muted mt-0.5">ID numbers correspond to correct formats.</p>
-                      </div>
-                    </label>
-                  </div>
-
-                  <div className="space-y-3 pt-4 border-t border-border/50">
-                    <h4 className="text-xs font-mono font-bold tracking-widest text-muted uppercase flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4 text-red" /> Rejection (Optional)
-                    </h4>
-                    <textarea 
-                      value={rejectionReason}
-                      onChange={(e) => setRejectionReason(e.target.value)}
-                      placeholder="Enter reason for rejection if documents are invalid..."
-                      className="w-full h-24 px-4 py-3 rounded-xl bg-card border border-border/50 text-text text-sm focus:outline-none focus:border-red/50 transition-colors resize-none placeholder:text-muted/50"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-6 border-t border-border/50 bg-card/30 space-y-3">
-                  <button 
-                    onClick={handleApprove}
-                    disabled={actionLoading || !isApprovalReady || rejectionReason.length > 0}
-                    className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-green text-bg font-bold text-sm hover:bg-green/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <Check className="w-4 h-4" /> Approve KYC
+                  <button onClick={closeDoc} className="text-muted hover:text-text">
+                    <X className="w-5 h-5" />
                   </button>
+                </div>
 
-                  <button 
-                    onClick={handleReject}
-                    disabled={actionLoading || rejectionReason.trim().length === 0}
-                    className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-red/10 text-red border border-red/20 font-bold text-sm hover:bg-red hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                <div className="p-5 space-y-3 flex-1 overflow-y-auto">
+                  <p className="text-xs text-muted">Submitted: {new Date(selectedDoc.created_at).toLocaleString('en-IN')}</p>
+                  <a href={selectedDoc.file_url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline break-all">
+                    Open Original Document
+                  </a>
+
+                  <textarea
+                    value={rejectionReason}
+                    onChange={(e) => setRejectionReason(e.target.value)}
+                    placeholder="Rejection reason (required to reject)"
+                    className="w-full h-28 px-3 py-2 rounded-xl bg-card border border-border/50 text-sm text-text resize-none"
+                  />
+                </div>
+
+                <div className="p-5 border-t border-border/50 space-y-2 bg-card/30">
+                  <button
+                    onClick={verifyDoc}
+                    disabled={actionLoading}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-green text-bg font-bold text-sm disabled:opacity-60"
                   >
-                    <AlertTriangle className="w-4 h-4" /> Reject & Request Resubmission
+                    <Check className="w-4 h-4" /> Verify Document
+                  </button>
+                  <button
+                    onClick={rejectDoc}
+                    disabled={actionLoading || !rejectionReason.trim()}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-red/10 border border-red/20 text-red font-bold text-sm disabled:opacity-60"
+                  >
+                    <X className="w-4 h-4" /> Reject Document
                   </button>
                 </div>
               </div>

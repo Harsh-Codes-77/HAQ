@@ -6,7 +6,8 @@ export default function SignInPage() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
         <div className="z-10 relative">
             <SignIn
-                forceRedirectUrl="/onboarding"
+                forceRedirectUrl="/auth-redirect"
+                fallbackRedirectUrl="/auth-redirect"
                 appearance={{
                     elements: {
                         rootBox: "mx-auto",

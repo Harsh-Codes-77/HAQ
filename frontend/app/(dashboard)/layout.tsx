@@ -2,7 +2,7 @@
 
 import { useUser, SignOutButton } from '@clerk/nextjs'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { 
   Home, FolderKanban, Users, ShieldAlert, Settings, LogOut,
@@ -16,6 +16,7 @@ import { useDashboardStore } from '@/lib/dashboardStore'
 import { useBuilderSummary } from '@/hooks/useBuilderSummary'
 import { useNotificationCounts } from '@/hooks/useNotificationCounts'
 import { useDisputeCounts } from '@/hooks/useDisputeCounts'
+import { useAdminSidebarCounts } from '@/hooks/useAdminSidebarCounts'
 import toast from 'react-hot-toast'
 
 type BadgeType = 'disputes' | 'kyc'
@@ -37,6 +38,7 @@ const getMostSpecificActiveHref = (pathname: string, hrefs: string[]) => {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoaded } = useUser()
   const pathname = usePathname()
+  const router = useRouter()
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
@@ -46,7 +48,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (storedTheme === 'dark' || storedTheme === 'light') return storedTheme
     return 'dark'
   })
-  const badges = { disputes: 3, kyc: 8 }
   const {
     unreadNotifications,
     openDisputes,
@@ -54,15 +55,29 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setOpenDisputes,
   } = useDashboardStore()
 
-  const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || 'builder'
+  const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string) || null
   // Backwards compatibility for role string
   const mappedRole = role === 'admin' ? 'super_admin' : role
   const isBuilder = mappedRole === 'builder'
-  const isAdmin = ['super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(mappedRole)
+  const isAdmin = ['super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(String(mappedRole || ''))
 
   const { data: builderSummary } = useBuilderSummary()
   const { totalUnread } = useNotificationCounts()
   const { counts: disputeCounts } = useDisputeCounts(isBuilder)
+  const { counts: adminCounts } = useAdminSidebarCounts(isAdmin)
+
+  const badges = {
+    disputes: Number(adminCounts.open_disputes || 0),
+    kyc: Number(adminCounts.pending_kyc || 0),
+  }
+
+  useEffect(() => {
+    if (!isLoaded) return
+    const isOnboarding = pathname.startsWith('/onboarding')
+    if (!role && !isOnboarding) {
+      router.replace('/auth-redirect')
+    }
+  }, [isLoaded, pathname, role, router])
 
   useEffect(() => {
     setUnreadNotifications(totalUnread)
@@ -108,6 +123,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const contractorProfileLinks: NavLink[] = [
     { name: '🔔 Notifications', href: '/contractor/notifications', icon: Bell },
+    { name: '⚖️ Disputes', href: '/contractor/disputes', icon: Gavel },
     { name: '👤 My Profile & KYC', href: '/contractor/profile', icon: UserCircle },
     { name: '⚙️ Settings', href: '/contractor/settings', icon: Settings },
   ]
@@ -158,6 +174,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/contractor/earnings': { title: 'Earnings & Payments', subtitle: 'Your payment history and pending releases' },
       '/contractor/tds': { title: 'TDS Records', subtitle: 'Tax deducted at source records' },
       '/contractor/notifications': { title: 'Notifications', subtitle: 'Stay updated with project and payment events' },
+      '/contractor/disputes': { title: 'Disputes', subtitle: 'Respond to builder disputes and track admin rulings' },
       '/contractor/profile': { title: 'Profile & KYC', subtitle: 'Manage your profile, documents and availability' },
       '/contractor/settings': { title: 'Settings', subtitle: 'Manage your account and preferences' },
     }

@@ -84,9 +84,21 @@ export default function AdminSettingsPage() {
     e.preventDefault()
     setSaving(true)
     try {
-      await axios.put(`${API_URL}/api/admin/settings`, formData, {
-        headers: { Authorization: `Bearer ${user?.id}` }
-      })
+      const updates = [
+        { key: 'platform_fee_percentage', value: formData.platform_fee_percentage },
+        { key: 'min_project_value', value: formData.minimun_project_value },
+        { key: 'dispute_timeout_days', value: formData.dispute_timeout_days },
+        { key: 'maintenance_mode', value: formData.maintenance_mode },
+        { key: 'kyc_required', value: formData.kyc_required },
+        { key: 'auto_release_escrow', value: formData.auto_release_escrow },
+      ]
+
+      await Promise.all(
+        updates.map((payload) => axios.post(`${API_URL}/api/admin/settings`, payload, {
+          headers: { Authorization: `Bearer ${user?.id}` },
+        })),
+      )
+
       toast.success('Platform settings updated successfully')
       setSettings(formData)
     } catch (err) {

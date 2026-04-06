@@ -4,7 +4,6 @@ import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 import { useState, useEffect, useMemo } from 'react'
 import { Building2, HardHat, ArrowRight, ArrowLeft, Check, Search, Loader2 } from 'lucide-react'
-import { useAuth } from '@clerk/nextjs'
 import toast from 'react-hot-toast'
 
 const BUILDER_CATEGORIES = [
@@ -37,9 +36,18 @@ const CONTRACTOR_CATEGORIES = [
 
 const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
 
+const ADMIN_ROLES = new Set(['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'])
+
+const resolveDashboardPath = (rawRole?: string | null) => {
+  const role = String(rawRole || '').toLowerCase()
+  if (!role) return null
+  if (role === 'builder' || role === 'contractor') return `/${role}`
+  if (ADMIN_ROLES.has(role)) return '/admin'
+  return null
+}
+
 export default function OnboardingPage() {
   const { user, isLoaded } = useUser()
-  const { getToken } = useAuth()
   const router = useRouter()
   
   const [step, setStep] = useState<1 | 2>(1)
@@ -49,17 +57,45 @@ export default function OnboardingPage() {
   const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => {
-    if (isLoaded) {
-      if (!user) {
-        router.push('/sign-in')
-      } else {
-        const role = (user.publicMetadata?.role as string) || (user.unsafeMetadata?.role as string)
-        if (role) {
-          router.push(`/${role}`)
+    if (!isLoaded) return
+
+    if (!user) {
+      router.push('/sign-in')
+      return
+    }
+
+    const role = (user.publicMetadata?.role as string) || (user.unsafeMetadata?.role as string)
+    const dashboardPath = resolveDashboardPath(role)
+    if (dashboardPath) {
+      router.push(dashboardPath)
+      return
+    }
+
+    let active = true
+    const resolveFallbackRole = async () => {
+      try {
+        const response = await fetch('/api/auth/resolve-role', {
+          method: 'GET',
+          cache: 'no-store',
+        })
+
+        if (!active || !response.ok) return
+
+        const payload = (await response.json()) as { dashboardPath?: string }
+        if (payload.dashboardPath && payload.dashboardPath !== '/onboarding') {
+          router.push(payload.dashboardPath)
         }
+      } catch {
+        // Keep user on onboarding when role cannot be resolved.
       }
     }
-  }, [isLoaded, user, router])
+
+    void resolveFallbackRole()
+
+    return () => {
+      active = false
+    }
+  }, [isLoaded, router, user])
 
   const availableCategories = selectedRole === 'builder' ? BUILDER_CATEGORIES : CONTRACTOR_CATEGORIES
   
@@ -70,7 +106,8 @@ export default function OnboardingPage() {
   if (!isLoaded || !user) return <div className="min-h-screen bg-bg flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
   
   // If already onboarded, render nothing while redirecting
-  if (user.publicMetadata?.role || user.unsafeMetadata?.role) {
+  const existingRole = ((user.publicMetadata?.role as string) || (user.unsafeMetadata?.role as string) || null)
+  if (resolveDashboardPath(existingRole)) {
     return <div className="min-h-screen bg-bg flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
   }
 
@@ -105,10 +142,7 @@ export default function OnboardingPage() {
         } 
       })
 
-      // 2. Fetch JWT from Clerk to authenticate the backend request
-      const token = await getToken()
-      
-      // 3. Send Categories to backend (skip while in dummy mode)
+      // 2. Send Categories to backend (skip while in dummy mode)
       if (!USE_DUMMY_DATA) {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
         const response = await fetch(`${apiUrl}/api/users/categories`, {

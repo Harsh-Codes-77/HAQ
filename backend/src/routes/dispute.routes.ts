@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { supabase } from '../services/supabase.js'
 import { syncAndGetUser } from '../services/user.service.js'
+import { logAudit } from '../services/audit.service.js'
 
 const router = Router()
 
@@ -72,7 +73,7 @@ router.get('/my/counts', requireAuth, async (req: AuthedRequest, res: Response) 
     const { data: projects, error: projectsError } = await supabase
       .from('projects')
       .select('id')
-      .eq('builder_id', dbUser.id)
+      .or(`builder_id.eq.${dbUser.id},contractor_id.eq.${dbUser.id}`)
 
     if (projectsError) throw projectsError
 
@@ -121,13 +122,13 @@ router.get('/my', requireAuth, async (req: AuthedRequest, res: Response) => {
 
     const { data: projects, error: projectsError } = await supabase
       .from('projects')
-      .select('id, title, status, contractor_id')
-      .eq('builder_id', dbUser.id)
+      .select('id, title, status, contractor_id, builder_id')
+      .or(`builder_id.eq.${dbUser.id},contractor_id.eq.${dbUser.id}`)
       .order('created_at', { ascending: false })
 
     if (projectsError) throw projectsError
 
-    const projectRows = (projects || []) as Array<{ id: string; title: string; status: string; contractor_id: string | null }>
+    const projectRows = (projects || []) as Array<{ id: string; title: string; status: string; contractor_id: string | null; builder_id: string | null }>
     const projectIds = projectRows.map((p) => p.id)
     const projectTitleMap = new Map(projectRows.map((p) => [p.id, p.title]))
 
@@ -340,6 +341,20 @@ router.post('/', requireAuth, async (req: AuthedRequest, res: Response) => {
       })
     }
 
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: 'builder',
+        action: 'DISPUTE_RAISED',
+        target_type: 'dispute',
+        target_id: dispute.id,
+        details: { project_id, milestone_id },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
+    }
+
     console.log(`[DISPUTE][ADMIN] New dispute raised for project ${project.id}, milestone ${milestone_id}, dispute ${dispute.id}`)
 
     return res.json({
@@ -514,6 +529,20 @@ router.post('/:id/respond', requireAuth, async (req: AuthedRequest, res: Respons
       })
     }
 
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: authorRole,
+        action: 'DISPUTE_RESPONDED',
+        target_type: 'dispute',
+        target_id: id,
+        details: { project_id: project.id, response_id: responseRow.id },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
+    }
+
     return res.json({ success: true, response: responseRow })
   } catch (err: any) {
     console.error('POST /api/disputes/:id/respond error:', err)
@@ -585,6 +614,20 @@ router.put('/:id/withdraw', requireAuth, async (req: AuthedRequest, res: Respons
         type: 'dispute',
         action_url: `/contractor/projects/${dispute.project_id}`,
       })
+    }
+
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: 'builder',
+        action: 'DISPUTE_WITHDRAWN',
+        target_type: 'dispute',
+        target_id: id,
+        details: { project_id: dispute.project_id },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
     }
 
     return res.json({ success: true })

@@ -19,8 +19,14 @@ interface User {
   rating: number
   total_reviews: number
   is_active: boolean
+  kyc_status?: 'verified' | 'pending' | 'failed' | 'none'
   city: string
   created_at: string
+}
+
+const isAdminRole = (rawRole?: string) => {
+  const role = String(rawRole || '').toLowerCase()
+  return ['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(role)
 }
 
 export default function AdminUsersPage() {
@@ -46,7 +52,7 @@ export default function AdminUsersPage() {
   const role = (user?.publicMetadata?.role as string) || (user?.unsafeMetadata?.role as string)
 
   useEffect(() => {
-    if (role && role !== 'admin') router.replace('/builder')
+    if (role && !isAdminRole(role)) router.replace('/builder')
   }, [role, router])
 
   const fetchUsers = useCallback(async () => {
@@ -183,6 +189,7 @@ export default function AdminUsersPage() {
                   <th className="px-6 py-4 font-medium border-b border-border/50">Role</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50">Rating</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50">City</th>
+                  <th className="px-6 py-4 font-medium border-b border-border/50">KYC</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50">Status</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50">Joined</th>
                   <th className="px-6 py-4 font-medium border-b border-border/50 text-right">Actions</th>
@@ -214,7 +221,19 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-6 py-4 text-sm text-muted">{u.city || '—'}</td>
                     <td className="px-6 py-4">
-                      {/* KYC Status Badge (Mocking kyc_status for now since backend needs join) */}
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                        u.kyc_status === 'verified'
+                          ? 'bg-green/10 text-green border-green/20'
+                          : u.kyc_status === 'failed'
+                            ? 'bg-red/10 text-red border-red/20'
+                            : u.kyc_status === 'pending'
+                              ? 'bg-orange-500/10 text-orange-500 border-orange-500/20'
+                              : 'bg-card text-muted border-border/50'
+                      }`}>
+                        {u.kyc_status || 'none'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
                       {u.is_active ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-green/10 text-green border border-green/20">
                           <span className="w-1.5 h-1.5 rounded-full bg-green" />

@@ -29,8 +29,8 @@ interface ProjectDetail {
   status: string
   created_at: string
   completion_date: string | null
-  builder: { id: string; full_name: string; email: string; phone: string } | null
-  contractor: { id: string; full_name: string; email: string; phone: string } | null
+  builder: { id: string; full_name: string; email: string; phone?: string } | null
+  contractor: { id: string; full_name: string; email: string; phone?: string } | null
 }
 
 interface ProjectEscrowTxn {
@@ -87,7 +87,7 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${projectId}/full`, {
+      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${projectId}`, {
         headers: { Authorization: `Bearer ${user.id}` }
       })
       setProject(res.data.project)
@@ -291,7 +291,7 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
                     <Link href={`/admin/users/${project.builder.id}`} className="font-bold text-text hover:text-primary transition-colors block mb-1">
                       {project.builder.full_name}
                     </Link>
-                    <p className="text-sm text-muted">{project.builder.email} • {project.builder.phone}</p>
+                    <p className="text-sm text-muted">{project.builder.email}{project.builder.phone ? ` • ${project.builder.phone}` : ''}</p>
                   </div>
                 ) : (
                   <p className="text-sm text-muted">No builder assigned.</p>
@@ -305,7 +305,7 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
                     <Link href={`/admin/users/${project.contractor.id}`} className="font-bold text-text hover:text-green transition-colors block mb-1">
                       {project.contractor.full_name}
                     </Link>
-                    <p className="text-sm text-muted">{project.contractor.email} • {project.contractor.phone}</p>
+                    <p className="text-sm text-muted">{project.contractor.email}{project.contractor.phone ? ` • ${project.contractor.phone}` : ''}</p>
                   </div>
                 ) : (
                   <p className="text-sm text-muted italic">Awaiting contractor bids.</p>
