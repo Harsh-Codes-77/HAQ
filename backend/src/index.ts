@@ -8,12 +8,30 @@ dotenv.config()
 
 const app = express()
 
-// Middleware
+const configuredOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/$/, ''))
+  .filter(Boolean)
+
+const localOrigins = ['http://localhost:3000', 'http://127.0.0.1:3000']
+const allowedOrigins = Array.from(new Set([...configuredOrigins, ...localOrigins]))
+const allowAllOrigins = process.env.NODE_ENV === 'production' && configuredOrigins.length === 0
+
 // Middleware
 app.use(helmet())
-app.use(cors({ 
-  origin: [process.env.FRONTEND_URL || 'http://localhost:3000', 'http://localhost:3000', 'http://127.0.0.1:3000'],
-  credentials: true 
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true)
+
+    const normalizedOrigin = origin.replace(/\/$/, '')
+    if (allowedOrigins.includes(normalizedOrigin) || allowAllOrigins) {
+      return callback(null, true)
+    }
+
+    console.warn(`CORS blocked request from origin: ${origin}`)
+    return callback(new Error('Not allowed by CORS'))
+  },
+  credentials: true,
 }))
 app.use(morgan('dev'))
 

@@ -17,7 +17,7 @@ interface PlatformSettings {
   kyc_required: boolean
   auto_release_escrow: boolean
 }
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
+const API_URL = process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')
 
 const DEFAULT_SETTINGS: PlatformSettings = {
   id: 'default',

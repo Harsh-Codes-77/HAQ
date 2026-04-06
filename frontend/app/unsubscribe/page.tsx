@@ -25,7 +25,7 @@ function UnsubscribeContent() {
           return
         }
 
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')
         const response = await fetch(`${apiUrl}/api/users/unsubscribe?email=${encodeURIComponent(email)}`)
         
         if (response.ok) {

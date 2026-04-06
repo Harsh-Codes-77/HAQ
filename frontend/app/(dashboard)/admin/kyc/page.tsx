@@ -29,7 +29,7 @@ type KycDocument = {
 }
 
 const resolveApiBase = () => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000').replace(/\/$/, '')
+  const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
   return raw.endsWith('/api') ? raw : `${raw}/api`
 }
 

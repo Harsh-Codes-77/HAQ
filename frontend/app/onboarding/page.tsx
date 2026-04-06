@@ -144,7 +144,7 @@ export default function OnboardingPage() {
 
       // 2. Send Categories to backend (skip while in dummy mode)
       if (!USE_DUMMY_DATA) {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')
         const response = await fetch(`${apiUrl}/api/users/categories`, {
           method: 'PUT',
           headers: {
