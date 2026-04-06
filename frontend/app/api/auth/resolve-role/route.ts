@@ -1,4 +1,4 @@
-import { auth } from '@clerk/nextjs/server'
+import { auth, currentUser } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 
 type SessionClaimsWithRole = {
@@ -60,13 +60,31 @@ export async function GET() {
 
   if (!role) {
     try {
+      const user = await currentUser()
+      role = normalizeRole(
+        user?.publicMetadata?.role
+        || user?.unsafeMetadata?.role,
+      )
+    } catch {
+      // Fallback to backend lookup below.
+    }
+  }
+
+  if (!role) {
+    try {
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 8000)
+
       const response = await fetch(`${API_BASE}/users/me`, {
         method: 'GET',
         cache: 'no-store',
+        signal: controller.signal,
         headers: {
           Authorization: `Bearer ${userId}`,
         },
       })
+
+      clearTimeout(timeout)
 
       if (response.ok) {
         const profile = (await response.json()) as { role?: unknown }

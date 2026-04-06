@@ -9,6 +9,16 @@ type ResolveRoleResponse = {
   dashboardPath: string
 }
 
+const ADMIN_ROLES = new Set(['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'])
+
+const getDashboardPathFromRole = (rawRole?: string | null) => {
+  const role = String(rawRole || '').toLowerCase()
+  if (!role) return null
+  if (role === 'builder' || role === 'contractor') return `/${role}`
+  if (ADMIN_ROLES.has(role)) return '/admin'
+  return null
+}
+
 export default function AuthRedirectPage() {
   const { user, isLoaded } = useUser()
   const router = useRouter()
@@ -21,13 +31,28 @@ export default function AuthRedirectPage() {
       return
     }
 
+    const metadataRole =
+      (user.publicMetadata?.role as string | undefined)
+      || (user.unsafeMetadata?.role as string | undefined)
+    const metadataDashboardPath = getDashboardPathFromRole(metadataRole)
+    if (metadataDashboardPath) {
+      router.replace(metadataDashboardPath)
+      return
+    }
+
     let active = true
     const resolveAndRedirect = async () => {
       try {
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 8000)
+
         const response = await fetch('/api/auth/resolve-role', {
           method: 'GET',
           cache: 'no-store',
+          signal: controller.signal,
         })
+
+        clearTimeout(timeout)
 
         if (!active) return
 

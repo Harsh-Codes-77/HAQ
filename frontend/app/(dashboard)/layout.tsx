@@ -42,6 +42,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const [resolvedRole, setResolvedRole] = useState<string | null>(null)
   const [isResolvingRole, setIsResolvingRole] = useState(false)
+  const [hasAttemptedRoleResolution, setHasAttemptedRoleResolution] = useState(false)
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
@@ -80,11 +81,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (clerkRole) {
       setResolvedRole(null)
       setIsResolvingRole(false)
+      setHasAttemptedRoleResolution(true)
       return
     }
 
     let active = true
     setIsResolvingRole(true)
+    setHasAttemptedRoleResolution(false)
 
     const resolveRole = async () => {
       try {
@@ -116,6 +119,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       } finally {
         if (active) {
           setIsResolvingRole(false)
+          setHasAttemptedRoleResolution(true)
         }
       }
     }
@@ -129,10 +133,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (!isLoaded || !user || isResolvingRole) return
+    if (!hasAttemptedRoleResolution) return
     if (!clerkRole && !resolvedRole) {
       router.replace('/onboarding')
     }
-  }, [clerkRole, isLoaded, isResolvingRole, resolvedRole, router, user])
+  }, [clerkRole, hasAttemptedRoleResolution, isLoaded, isResolvingRole, resolvedRole, router, user])
 
   useEffect(() => {
     setUnreadNotifications(totalUnread)
