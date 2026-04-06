@@ -106,13 +106,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         const nextRole = String(payload.role || '').toLowerCase() || null
         setResolvedRole(nextRole)
 
+        const dashboardPath = payload.dashboardPath
         const shouldRedirect =
-          payload.dashboardPath &&
-          payload.dashboardPath !== '/onboarding' &&
-          !pathname.startsWith(payload.dashboardPath)
+          typeof dashboardPath === 'string' &&
+          dashboardPath !== '/onboarding' &&
+          !pathname.startsWith(dashboardPath)
 
         if (shouldRedirect) {
-          router.replace(payload.dashboardPath)
+          router.replace(dashboardPath)
         }
       } catch {
         // Keep user on current route. Middleware still enforces auth.
