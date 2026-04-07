@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, use, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { 
@@ -59,6 +60,8 @@ interface ProjectAuditLog {
   created_at: string
 }
 
+const API_BASE = resolveApiBase()
+
 export default function ProjectDeepProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const projectId = resolvedParams.id
@@ -87,22 +90,22 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${projectId}`, {
+      const res = await axios.get(`${API_BASE}/admin/projects/${projectId}`, {
         headers: { Authorization: `Bearer ${user.id}` }
       })
       setProject(res.data.project)
 
       try {
         const [escrowRes, disputesRes, auditRes] = await Promise.all([
-          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/escrow`, {
+          axios.get(`${API_BASE}/admin/escrow`, {
             headers: { Authorization: `Bearer ${user.id}` },
             params: { project_id: projectId, status: 'all', limit: 50 },
           }),
-          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
+          axios.get(`${API_BASE}/admin/disputes`, {
             headers: { Authorization: `Bearer ${user.id}` },
             params: { project_id: projectId, status: 'all', page: 1, limit: 20 },
           }),
-          axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
+          axios.get(`${API_BASE}/admin/audit`, {
             headers: { Authorization: `Bearer ${user.id}` },
             params: { resource_type: 'project', target_id: projectId, limit: 20 },
           }),
@@ -148,21 +151,21 @@ export default function ProjectDeepProfilePage({ params }: { params: Promise<{ i
     try {
       if (modalAction === 'freeze') {
         await axios.put(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${project.id}/freeze`,
+          `${API_BASE}/admin/projects/${project.id}/freeze`,
           {},
           { headers: { Authorization: `Bearer ${user.id}` } },
         )
         toast.success('Project frozen successfully')
       } else if (modalAction === 'force_release') {
         await axios.post(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${project.id}/force-release`,
+          `${API_BASE}/admin/projects/${project.id}/force-release`,
           {},
           { headers: { Authorization: `Bearer ${user.id}` } },
         )
         toast.success('Funds released to contractor')
       } else if (modalAction === 'force_refund') {
         await axios.post(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${project.id}/force-refund`,
+          `${API_BASE}/admin/projects/${project.id}/force-refund`,
           {},
           { headers: { Authorization: `Bearer ${user.id}` } },
         )

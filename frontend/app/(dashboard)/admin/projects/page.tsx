@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 import { Search, Trash2, Shield } from 'lucide-react'
@@ -31,6 +32,8 @@ const isAdminRole = (rawRole?: string) => {
   return ['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(role)
 }
 
+const API_BASE = resolveApiBase()
+
 export default function AdminProjectsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -59,7 +62,7 @@ export default function AdminProjectsPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects`, {
+      const res = await axios.get(`${API_BASE}/admin/projects`, {
         headers: { Authorization: `Bearer ${user.id}` },
         params: { status: statusFilter, search, page, limit }
       })
@@ -86,7 +89,7 @@ export default function AdminProjectsPage() {
     setActionLoading(true)
     try {
       await axios.delete(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/projects/${selectedProject.id}`,
+        `${API_BASE}/admin/projects/${selectedProject.id}`,
         { headers: { Authorization: `Bearer ${user?.id}` } }
       )
       toast.success('Project deleted successfully')

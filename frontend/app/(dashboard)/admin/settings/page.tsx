@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import { Settings, Save, AlertTriangle, ShieldCheck, Zap, Power } from 'lucide-react'
 import axios from 'axios'
@@ -17,7 +18,7 @@ interface PlatformSettings {
   kyc_required: boolean
   auto_release_escrow: boolean
 }
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'
+const API_BASE = resolveApiBase()
 
 const DEFAULT_SETTINGS: PlatformSettings = {
   id: 'default',
@@ -60,7 +61,7 @@ export default function AdminSettingsPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${API_URL}/api/admin/settings`, {
+        const res = await axios.get(`${API_BASE}/admin/settings`, {
           headers: { Authorization: `Bearer ${user.id}` }
         })
         const safe = sanitizeSettings(res.data.settings)
@@ -94,7 +95,7 @@ export default function AdminSettingsPage() {
       ]
 
       await Promise.all(
-        updates.map((payload) => axios.post(`${API_URL}/api/admin/settings`, payload, {
+        updates.map((payload) => axios.post(`${API_BASE}/admin/settings`, payload, {
           headers: { Authorization: `Bearer ${user?.id}` },
         })),
       )

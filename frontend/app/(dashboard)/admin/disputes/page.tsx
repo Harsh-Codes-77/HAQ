@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { Shield, Gavel, CheckCircle2, AlertTriangle, Eye, ArrowUpRight } from 'lucide-react'
@@ -22,6 +23,8 @@ interface Dispute {
   raised_by_user: { id: string; full_name: string; email: string; role: string } | null
 }
 
+const API_BASE = resolveApiBase()
+
 export default function AdminDisputesPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -38,7 +41,7 @@ export default function AdminDisputesPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
+      const res = await axios.get(`${API_BASE}/admin/disputes`, {
         headers: { Authorization: `Bearer ${user.id}` },
         params: { status: statusFilter, page, limit }
       })

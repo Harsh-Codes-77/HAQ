@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, type ChangeEvent } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import { FileStack, Search, Download, Upload, CheckCircle2, AlertTriangle, Filter } from 'lucide-react'
 import axios from 'axios'
@@ -26,6 +27,8 @@ interface TDSLog {
   created_at: string
 }
 
+const API_BASE = resolveApiBase()
+
 export default function AdminTDSPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const uploadInputRef = useRef<HTMLInputElement>(null)
@@ -43,7 +46,7 @@ export default function AdminTDSPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds`, {
+        const res = await axios.get(`${API_BASE}/admin/tds`, {
           headers: { Authorization: `Bearer ${user.id}` },
           params: { status: statusFilter }
         })
@@ -105,7 +108,7 @@ export default function AdminTDSPage() {
   const handleGenerateAutoChallan = async () => {
     if (!user?.id) return
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds/export/current`, {
+      const res = await axios.get(`${API_BASE}/admin/tds/export/current`, {
         headers: { Authorization: `Bearer ${user.id}` },
         responseType: 'blob',
       })
@@ -142,7 +145,7 @@ export default function AdminTDSPage() {
     setUploadingId(logId)
     try {
       const res = await axios.put(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/tds/${logId}/mark-deposited`,
+        `${API_BASE}/admin/tds/${logId}/mark-deposited`,
         { challan_file_name: file.name },
         { headers: { Authorization: `Bearer ${user.id}` } }
       )

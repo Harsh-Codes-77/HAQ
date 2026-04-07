@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import { Bell, Send, Users, User, HardHat, AlertCircle, Info, CheckCircle2 } from 'lucide-react'
 import axios from 'axios'
@@ -20,6 +21,7 @@ interface BroadcastLog {
 }
 const TITLE_MAX_LENGTH = 120
 const MESSAGE_MAX_LENGTH = 3000
+const API_BASE = resolveApiBase()
 
 export default function AdminNotificationsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -39,7 +41,7 @@ export default function AdminNotificationsPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications`, {
+      const res = await axios.get(`${API_BASE}/admin/notifications`, {
         headers: { Authorization: `Bearer ${user.id}` }
       })
       setLogs(res.data.logs || [])
@@ -63,7 +65,7 @@ export default function AdminNotificationsPage() {
      if (!title.trim() || !message.trim()) return toast.error('Title and Message are required')
      setSending(true)
      try {
-       await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/notifications/broadcast`, {
+       await axios.post(`${API_BASE}/admin/notifications/broadcast`, {
          title,
          message,
          target: target === 'all' ? 'all_users' : target,

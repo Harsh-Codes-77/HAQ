@@ -12,12 +12,22 @@ type SessionClaimsWithRole = {
 
 const ADMIN_ROLES = new Set(['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'])
 
-const resolveApiBase = () => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000').replace(/\/$/, '')
-  return raw.endsWith('/api') ? raw : `${raw}/api`
-}
+const resolveApiBase = (request?: Request) => {
+  const raw = (process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || '').replace(/\/$/, '')
+  if (raw) {
+    return raw.endsWith('/api') ? raw : `${raw}/api`
+  }
 
-const API_BASE = resolveApiBase()
+  if (request) {
+    try {
+      return new URL('/api', request.url).toString().replace(/\/$/, '')
+    } catch {
+      // Fall through to local development fallback.
+    }
+  }
+
+  return 'http://localhost:5000/api'
+}
 
 const normalizeRole = (rawRole?: unknown) => {
   if (typeof rawRole !== 'string') return null
@@ -62,11 +72,13 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number) => {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const { userId, sessionClaims } = await auth()
   if (!userId) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+
+  const API_BASE = resolveApiBase(request)
 
   let role = getRoleFromSessionClaims(sessionClaims)
 
