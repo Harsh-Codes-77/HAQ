@@ -3,6 +3,7 @@
 import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 import { useState, useEffect, useMemo } from 'react'
+import { resolveApiBase } from '@/lib/api'
 import { Building2, HardHat, ArrowRight, ArrowLeft, Check, Search, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -35,6 +36,7 @@ const CONTRACTOR_CATEGORIES = [
 ]
 
 const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+const API_BASE = resolveApiBase()
 
 const ADMIN_ROLES = new Set(['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'])
 
@@ -144,8 +146,7 @@ export default function OnboardingPage() {
 
       // 2. Send Categories to backend (skip while in dummy mode)
       if (!USE_DUMMY_DATA) {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')
-        const response = await fetch(`${apiUrl}/api/users/categories`, {
+        const response = await fetch(`${API_BASE}/users/categories`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',

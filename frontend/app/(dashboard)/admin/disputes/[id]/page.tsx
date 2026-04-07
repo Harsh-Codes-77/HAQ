@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, use, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { 
@@ -38,6 +39,8 @@ interface DisputeDetail {
   against_user: { id: string; full_name: string; email: string; role: string } | null
 }
 
+const API_BASE = resolveApiBase()
+
 export default function DisputeResolutionPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const disputeId = resolvedParams.id
@@ -60,7 +63,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${disputeId}`, {
+      const res = await axios.get(`${API_BASE}/admin/disputes/${disputeId}`, {
         headers: { Authorization: `Bearer ${user.id}` }
       })
       setDispute(res.data.dispute)
@@ -96,7 +99,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
     setActionLoading(true)
     try {
       await axios.put(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes/${dispute.id}/resolve`,
+        `${API_BASE}/admin/disputes/${dispute.id}/resolve`,
         {
           decision: winner === 'builder' ? 'refund_to_builder' : 'release_to_contractor',
           resolution_notes: notes.trim(),

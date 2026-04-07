@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, use } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { 
@@ -112,6 +113,8 @@ interface AdminUserDetailResponse {
   activity_log: UserActivityLogRow[]
 }
 
+const API_BASE = resolveApiBase()
+
 export default function UserDeepProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const userId = resolvedParams.id
@@ -146,7 +149,7 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
     const fetchProfile = async () => {
       if (!user?.id) return
       try {
-        const res = await axios.get<AdminUserDetailResponse>(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${userId}`, {
+        const res = await axios.get<AdminUserDetailResponse>(`${API_BASE}/admin/users/${userId}`, {
           headers: { Authorization: `Bearer ${user.id}` }
         })
 
@@ -240,7 +243,7 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
 
       setRelatedLoading(true)
       try {
-        const disputesRes = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/disputes`, {
+        const disputesRes = await axios.get(`${API_BASE}/admin/disputes`, {
           headers: { Authorization: `Bearer ${user.id}` },
           params: { user_id: profile.id, status: 'all', page: 1, limit: 20 },
         })
@@ -270,7 +273,7 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
     try {
       const endpoint = modalAction === 'ban' ? 'ban' : 'unban'
       await axios.put(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${profile.id}/${endpoint}`,
+        `${API_BASE}/admin/users/${profile.id}/${endpoint}`,
         {},
         { headers: { Authorization: `Bearer ${user.id}` } },
       )

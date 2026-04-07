@@ -3,9 +3,11 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { resolveApiBase } from '@/lib/api'
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react'
 
 const USE_DUMMY_DATA = process.env.NEXT_PUBLIC_FORCE_DUMMY_DATA !== 'false'
+const API_BASE = resolveApiBase()
 
 function UnsubscribeContent() {
   const searchParams = useSearchParams()
@@ -25,8 +27,7 @@ function UnsubscribeContent() {
           return
         }
 
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')
-        const response = await fetch(`${apiUrl}/api/users/unsubscribe?email=${encodeURIComponent(email)}`)
+        const response = await fetch(`${API_BASE}/users/unsubscribe?email=${encodeURIComponent(email)}`)
         
         if (response.ok) {
           setStatus('success')
@@ -61,7 +62,7 @@ function UnsubscribeContent() {
             You will no longer receive login alerts or marketing emails at <strong className="text-text">{email}</strong>. 
             You will still receive important security verification codes.
           </p>
-          <Link href="/" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
+          <Link href="/landing" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
             Return to Homepage
           </Link>
         </div>
@@ -76,7 +77,7 @@ function UnsubscribeContent() {
           <p className="text-muted max-w-md">
             We could not process your unsubscription request. The link might be invalid or missing the email parameter.
           </p>
-          <Link href="/" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
+          <Link href="/landing" className="mt-8 px-8 py-3 bg-surface border border-border/60 hover:border-primary/50 hover:bg-primary/5 text-text rounded-lg transition-all">
             Return to Homepage
           </Link>
         </div>

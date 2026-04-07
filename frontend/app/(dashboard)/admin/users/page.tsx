@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 import { Search, Ban, UserCheck, Shield, Mail } from 'lucide-react'
@@ -28,6 +29,8 @@ const isAdminRole = (rawRole?: string) => {
   const role = String(rawRole || '').toLowerCase()
   return ['admin', 'super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(role)
 }
+
+const API_BASE = resolveApiBase()
 
 export default function AdminUsersPage() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -59,7 +62,7 @@ export default function AdminUsersPage() {
     if (!user?.id) return
     setLoading(true)
     try {
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/users`, {
+      const res = await axios.get(`${API_BASE}/admin/users`, {
         headers: { Authorization: `Bearer ${user.id}` },
         params: { role: roleFilter, status: statusFilter, search, page, limit }
       })
@@ -99,7 +102,7 @@ export default function AdminUsersPage() {
     try {
       const endpoint = modalAction === 'ban' ? 'ban' : 'unban'
       await axios.put(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/admin/users/${selectedUser.id}/${endpoint}`,
+        `${API_BASE}/admin/users/${selectedUser.id}/${endpoint}`,
         {},
         { headers: { Authorization: `Bearer ${user?.id}` } }
       )

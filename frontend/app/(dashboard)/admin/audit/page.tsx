@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import { resolveApiBase } from '@/lib/api'
 import { useUser } from '@clerk/nextjs'
 import { Search, ShieldAlert, Download, Server, Clock } from 'lucide-react'
 import axios from 'axios'
@@ -21,6 +22,8 @@ interface AuditLog {
   created_at: string
 }
 
+const API_BASE = resolveApiBase()
+
 export default function AdminAuditPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const { user } = useUser()
@@ -35,7 +38,7 @@ export default function AdminAuditPage() {
       if (!user?.id) return
       setLoading(true)
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/admin/audit`, {
+        const res = await axios.get(`${API_BASE}/admin/audit`, {
           headers: { Authorization: `Bearer ${user.id}` },
           params: { resource_type: resourceFilter }
         })

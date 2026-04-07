@@ -283,7 +283,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Sidebar */}
       <aside className={`w-72 md:w-[18.5rem] bg-surface flex flex-col fixed inset-y-0 left-0 z-40 transform transition-transform duration-200 md:translate-x-0 border-r border-border ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="h-16 flex items-center px-5 border-b border-border bg-surface">
-          <Link href="/" className="flex items-center gap-2 group">
+          <Link href={isAdmin ? '/admin' : isBuilder ? '/builder' : '/contractor'} className="flex items-center gap-2 group">
             <Scale className="w-5 h-5 text-muted" />
             <span className="font-semibold text-lg text-text tracking-tight">HAQ</span>
           </Link>
@@ -604,7 +604,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <div className="absolute right-0 mt-2 w-52 rounded-xl border border-border bg-surface overflow-hidden fade-up">
                       <Link href={accountSettingsHref} className="block px-4 py-2.5 text-sm hover:bg-card">Account Settings</Link>
                       <Link href={helpHref} className="block px-4 py-2.5 text-sm hover:bg-card">Help</Link>
-                      <Link href="/" className="block px-4 py-2.5 text-sm hover:bg-card">Back to Landing</Link>
+                      <Link href="/landing" className="block px-4 py-2.5 text-sm hover:bg-card">Back to Landing</Link>
                       <div className="border-t border-border/50" />
                       <SignOutButton>
                         <button className="w-full text-left px-4 py-2.5 text-sm text-red hover:bg-red/10">Sign Out</button>
