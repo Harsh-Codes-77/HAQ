@@ -67,7 +67,7 @@ function ChangePhoneModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
+      <div className="w-full max-w-md rounded-2xl border border-border/70 bg-card p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-syne text-xl font-bold text-text">Change Phone Number</h3>
           <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-surface hover:text-text">
@@ -76,7 +76,7 @@ function ChangePhoneModal({
         </div>
 
         <p className="text-sm text-muted">Current: {currentPhone || 'Not available'}</p>
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-surface px-3">
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-border/70 bg-surface px-3">
           <span className="text-sm text-muted">+91</span>
           <input
             type="tel"
@@ -88,7 +88,7 @@ function ChangePhoneModal({
         </div>
 
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-sm text-muted">Cancel</button>
+          <button type="button" onClick={onClose} className="rounded-xl border border-border/70 px-4 py-2 text-sm text-muted">Cancel</button>
           <button
             type="button"
             onClick={() => {
@@ -215,7 +215,7 @@ export default function BuilderSettingsPage() {
       })
 
       setPhotoUrl(res.data.url)
-      toast.success('Profile photo updated ✅')
+      toast.success('Profile photo updated ')
       refetch()
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Failed to upload profile photo')
@@ -246,7 +246,7 @@ export default function BuilderSettingsPage() {
         },
         { headers: authHeaders(user.id) },
       )
-      toast.success('Profile updated ✅')
+      toast.success('Profile updated ')
       refetch()
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Failed to save. Please try again.')
@@ -305,7 +305,7 @@ export default function BuilderSettingsPage() {
         { headers: authHeaders(user.id) },
       )
 
-      toast.success('Bank details saved securely ✅')
+      toast.success('Bank details saved securely ')
       setShowOtpModal(false)
       setEditingBank(false)
       refetch()
@@ -320,13 +320,13 @@ export default function BuilderSettingsPage() {
     return (
       <div className="space-y-4">
         <div className="h-8 w-48 animate-pulse rounded bg-surface" />
-        <div className="h-56 animate-pulse rounded-xl border border-border bg-card" />
+        <div className="h-56 animate-pulse rounded-xl border border-border/70 bg-card" />
       </div>
     )
   }
 
   if (error || !profile) {
-    return <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red">⚠️ {error || 'Failed to load settings'}</div>
+    return <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red"> {error || 'Failed to load settings'}</div>
   }
 
   return (
@@ -338,10 +338,10 @@ export default function BuilderSettingsPage() {
 
       <div className="flex flex-wrap gap-2">
         {[
-          { key: 'profile', label: '👤 Profile' },
-          { key: 'kyc', label: '🔐 KYC & Verification' },
-          { key: 'bank', label: '🏦 Bank Details' },
-          { key: 'security', label: '🔒 Security' },
+          { key: 'profile', label: ' Profile' },
+          { key: 'kyc', label: ' KYC & Verification' },
+          { key: 'bank', label: ' Bank Details' },
+          { key: 'security', label: ' Security' },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -360,16 +360,16 @@ export default function BuilderSettingsPage() {
 
       {activeTab === 'profile' && (
         <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.5fr_1fr]">
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="rounded-xl border border-border/70 bg-card p-5">
             <div className="mb-4 flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-border bg-surface text-sm font-bold text-text">
+              <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-surface text-sm font-bold text-text">
                 {photoUrl ? <img src={photoUrl} alt="Profile" className="h-full w-full object-cover" /> : initials}
               </div>
               <div>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm text-muted hover:text-text"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted hover:text-text"
                   disabled={uploadingPhoto}
                 >
                   <Camera className="h-4 w-4" /> {uploadingPhoto ? 'Uploading...' : 'Change Photo'}
@@ -384,7 +384,7 @@ export default function BuilderSettingsPage() {
                 <input
                   value={fullName}
                   onChange={(event) => setFullName(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none"
+                  className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none"
                 />
               </div>
 
@@ -394,13 +394,13 @@ export default function BuilderSettingsPage() {
                   value={companyName}
                   onChange={(event) => setCompanyName(event.target.value)}
                   placeholder="e.g. Sharma Constructions Pvt Ltd"
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none"
+                  className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none"
                 />
               </div>
 
               <div className="md:col-span-2">
                 <label className="mb-1 block text-xs text-muted">Phone Number</label>
-                <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3">
+                <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-surface px-3">
                   <span className="text-sm text-muted">+91</span>
                   <input
                     value={(profile.phone || '').replace(/^\+91\s?/, '')}
@@ -416,7 +416,7 @@ export default function BuilderSettingsPage() {
                 <input
                   value={city}
                   onChange={(event) => setCity(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none"
+                  className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none"
                 />
               </div>
 
@@ -425,7 +425,7 @@ export default function BuilderSettingsPage() {
                 <select
                   value={stateName}
                   onChange={(event) => setStateName(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none"
+                  className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none"
                 >
                   <option value="">Select state</option>
                   {INDIAN_STATES.map((state) => (
@@ -441,7 +441,7 @@ export default function BuilderSettingsPage() {
                   value={bio}
                   onChange={(event) => setBio(event.target.value.slice(0, 300))}
                   placeholder="Tell contractors about yourself and your projects..."
-                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text outline-none"
+                  className="w-full rounded-xl border border-border/70 bg-surface px-3 py-2 text-sm text-text outline-none"
                 />
                 <p className="mt-1 text-right text-xs text-muted">{bio.length}/300</p>
               </div>
@@ -457,11 +457,11 @@ export default function BuilderSettingsPage() {
             </button>
           </div>
 
-          <aside className="rounded-xl border border-border bg-card p-5">
+          <aside className="rounded-xl border border-border/70 bg-card p-5">
             <h3 className="font-syne text-lg font-bold text-text">How contractors see you</h3>
-            <div className="mt-4 rounded-xl border border-border bg-surface p-4">
+            <div className="mt-4 rounded-xl border border-border/70 bg-surface p-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border bg-card text-sm font-bold text-text">
+                <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-card text-sm font-bold text-text">
                   {photoUrl ? <img src={photoUrl} alt="Avatar" className="h-full w-full object-cover" /> : initials}
                 </div>
                 <div>
@@ -469,9 +469,9 @@ export default function BuilderSettingsPage() {
                   {companyName && <p className="text-sm text-muted">{companyName}</p>}
                 </div>
               </div>
-              <p className="mt-3 text-sm text-muted">📍 {city || 'City'}, {stateName || 'State'}</p>
+              <p className="mt-3 text-sm text-muted"> {city || 'City'}, {stateName || 'State'}</p>
               <p className="mt-2 text-sm text-muted">{bio || 'No bio added yet.'}</p>
-              <span className="mt-3 inline-flex rounded-full bg-green/15 px-2 py-0.5 text-xs font-semibold text-green">HAQ Builder ✓</span>
+              <span className="mt-3 inline-flex rounded-full bg-green/15 px-2 py-0.5 text-xs font-semibold text-green">HAQ Builder </span>
             </div>
           </aside>
         </section>
@@ -485,13 +485,13 @@ export default function BuilderSettingsPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <article className="rounded-xl border border-border bg-card p-4">
-              <p className="text-2xl">🪪</p>
+            <article className="rounded-xl border border-border/70 bg-card p-4">
+              <p className="text-2xl"></p>
               <p className="mt-1 font-semibold text-text">Aadhaar Verification</p>
               {profile.aadhaar_verified ? (
-                <p className="mt-1 text-sm text-green">✅ Verified • ••••••••{(profile.phone || '0000').slice(-4)}</p>
+                <p className="mt-1 text-sm text-green"> Verified • ••••••••{(profile.phone || '0000').slice(-4)}</p>
               ) : (
-                <p className="mt-1 text-sm text-red">❌ Not Verified</p>
+                <p className="mt-1 text-sm text-red"> Not Verified</p>
               )}
               {!profile.aadhaar_verified && (
                 <button type="button" onClick={() => toast('Coming soon — Aadhaar eKYC integration')} className="mt-3 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-[#0B0F14]">
@@ -500,36 +500,36 @@ export default function BuilderSettingsPage() {
               )}
             </article>
 
-            <article className="rounded-xl border border-border bg-card p-4">
-              <p className="text-2xl">📄</p>
+            <article className="rounded-xl border border-border/70 bg-card p-4">
+              <p className="text-2xl"></p>
               <p className="mt-1 font-semibold text-text">PAN Card</p>
-              <p className={`mt-1 text-sm ${profile.pan_verified ? 'text-green' : 'text-red'}`}>{profile.pan_verified ? '✅ Verified' : '❌ Not Verified'}</p>
+              <p className={`mt-1 text-sm ${profile.pan_verified ? 'text-green' : 'text-red'}`}>{profile.pan_verified ? ' Verified' : ' Not Verified'}</p>
               <p className="text-xs text-muted">{maskPan(profile.pan_number)}</p>
-              <button type="button" onClick={() => toast('PAN verification update flow coming soon')} className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs text-muted">Verify / Update</button>
+              <button type="button" onClick={() => toast('PAN verification update flow coming soon')} className="mt-3 rounded-lg border border-border/70 px-3 py-1.5 text-xs text-muted">Verify / Update</button>
             </article>
 
-            <article className="rounded-xl border border-border bg-card p-4">
-              <p className="text-2xl">🏢</p>
+            <article className="rounded-xl border border-border/70 bg-card p-4">
+              <p className="text-2xl"></p>
               <p className="mt-1 font-semibold text-text">GST Registration</p>
-              <p className={`mt-1 text-sm ${profile.gst_number ? 'text-green' : 'text-red'}`}>{profile.gst_number ? '✅ Added' : '❌ Not Added'}</p>
+              <p className={`mt-1 text-sm ${profile.gst_number ? 'text-green' : 'text-red'}`}>{profile.gst_number ? ' Added' : ' Not Added'}</p>
               <p className="text-xs text-muted">{maskGst(profile.gst_number)}</p>
               <p className="mt-1 text-xs text-muted">Required for projects above ₹20 lakhs</p>
-              <button type="button" onClick={() => toast('GST integration coming soon')} className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs text-muted">{profile.gst_number ? 'Update GST' : 'Add GST'}</button>
+              <button type="button" onClick={() => toast('GST integration coming soon')} className="mt-3 rounded-lg border border-border/70 px-3 py-1.5 text-xs text-muted">{profile.gst_number ? 'Update GST' : 'Add GST'}</button>
             </article>
 
-            <article className="rounded-xl border border-border bg-card p-4">
-              <p className="text-2xl">🏦</p>
+            <article className="rounded-xl border border-border/70 bg-card p-4">
+              <p className="text-2xl"></p>
               <p className="mt-1 font-semibold text-text">Bank Account</p>
-              <p className={`mt-1 text-sm ${profile.bank_account_masked ? 'text-green' : 'text-red'}`}>{profile.bank_account_masked ? '✅ Verified' : '❌ Not Added'}</p>
+              <p className={`mt-1 text-sm ${profile.bank_account_masked ? 'text-green' : 'text-red'}`}>{profile.bank_account_masked ? ' Verified' : ' Not Added'}</p>
               <p className="text-xs text-muted">{profile.bank_account_masked || 'Used for refunds if project is cancelled'}</p>
-              <button type="button" onClick={() => setActiveTab('bank')} className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs text-muted">
+              <button type="button" onClick={() => setActiveTab('bank')} className="mt-3 rounded-lg border border-border/70 px-3 py-1.5 text-xs text-muted">
                 {profile.bank_account_masked ? 'Update' : 'Add'} Bank Details
               </button>
             </article>
           </div>
 
-          <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted leading-relaxed">
-            🔒 Your KYC documents are encrypted and stored securely. HAQ never shares your personal data with third parties. Compliance with DPDP Act 2023.
+          <div className="rounded-xl border border-border/70 bg-surface p-4 text-sm text-muted leading-relaxed">
+             Your KYC documents are encrypted and stored securely. HAQ never shares your personal data with third parties. Compliance with DPDP Act 2023.
             <p className="mt-2">To update verified documents, contact: support@haq.in</p>
           </div>
         </section>
@@ -543,7 +543,7 @@ export default function BuilderSettingsPage() {
           </div>
 
           {!editingBank && hasBankDetails ? (
-            <div className="rounded-xl border border-border bg-card p-5">
+            <div className="rounded-xl border border-border/70 bg-card p-5">
               <p className="text-sm text-muted">Account Holder</p>
               <p className="text-text">{profile.bank_account_holder || '—'}</p>
               <p className="mt-2 text-sm text-muted">Bank</p>
@@ -555,12 +555,12 @@ export default function BuilderSettingsPage() {
               <p className="mt-2 text-sm text-muted">Type</p>
               <p className="text-text capitalize">{profile.bank_account_type || '—'}</p>
 
-              <button type="button" onClick={() => setEditingBank(true)} className="mt-4 rounded-xl border border-border px-4 py-2 text-sm text-muted hover:text-text">
-                ✏️ Update Bank Details
+              <button type="button" onClick={() => setEditingBank(true)} className="mt-4 rounded-xl border border-border/70 px-4 py-2 text-sm text-muted hover:text-text">
+                 Update Bank Details
               </button>
             </div>
           ) : (
-            <div className="rounded-xl border border-border bg-card p-5">
+            <div className="rounded-xl border border-border/70 bg-card p-5">
               {!hasBankDetails && (
                 <div className="mb-4 rounded-xl border border-dashed border-border bg-surface p-4 text-center">
                   <Landmark className="mx-auto h-8 w-8 text-muted" />
@@ -572,29 +572,29 @@ export default function BuilderSettingsPage() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="md:col-span-2">
                   <label className="mb-1 block text-xs text-muted">Account Holder Name *</label>
-                  <input value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none" />
+                  <input value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none" />
                 </div>
 
                 <div className="md:col-span-2">
                   <label className="mb-1 block text-xs text-muted">Bank Name *</label>
-                  <input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g. HDFC Bank" className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none" />
+                  <input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g. HDFC Bank" className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none" />
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs text-muted">Account Number *</label>
-                  <input value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18))} className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none" />
+                  <input value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18))} className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none" />
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs text-muted">Confirm Account Number *</label>
-                  <input value={confirmAccountNumber} onChange={(e) => setConfirmAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18))} className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none" />
+                  <input value={confirmAccountNumber} onChange={(e) => setConfirmAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 18))} className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none" />
                 </div>
 
                 <div className="md:col-span-2">
                   <label className="mb-1 block text-xs text-muted">IFSC Code *</label>
-                  <input value={ifsc} onChange={(e) => setIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))} className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none" />
+                  <input value={ifsc} onChange={(e) => setIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))} className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none" />
                   {ifscLoading && <p className="mt-1 text-xs text-muted">Looking up IFSC...</p>}
-                  {ifscInfo && <p className="mt-1 text-xs text-muted">🏦 {ifscInfo.bank}, {ifscInfo.branch}, {ifscInfo.city}</p>}
+                  {ifscInfo && <p className="mt-1 text-xs text-muted"> {ifscInfo.bank}, {ifscInfo.branch}, {ifscInfo.city}</p>}
                 </div>
 
                 <div className="md:col-span-2">
@@ -622,7 +622,7 @@ export default function BuilderSettingsPage() {
 
               <div className="mt-4 flex gap-2">
                 {hasBankDetails && (
-                  <button type="button" onClick={() => setEditingBank(false)} className="rounded-xl border border-border px-4 py-2 text-sm text-muted">Cancel</button>
+                  <button type="button" onClick={() => setEditingBank(false)} className="rounded-xl border border-border/70 px-4 py-2 text-sm text-muted">Cancel</button>
                 )}
                 <button type="button" onClick={requestBankSave} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-[#0B0F14]">Save Bank Details</button>
               </div>
@@ -637,32 +637,32 @@ export default function BuilderSettingsPage() {
             <h3 className="font-syne text-xl font-bold text-text">Account Security</h3>
           </div>
 
-          <article className="rounded-xl border border-border bg-card p-4">
+          <article className="rounded-xl border border-border/70 bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold text-text">Password</p>
                 <p className="text-sm text-muted">Managed via Clerk</p>
               </div>
-              <button type="button" onClick={() => window.open('https://accounts.clerk.dev/user/security', '_blank')} className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted hover:text-text">Change Password →</button>
+              <button type="button" onClick={() => window.open('https://accounts.clerk.dev/user/security', '_blank')} className="rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted hover:text-text">Change Password →</button>
             </div>
           </article>
 
-          <article className="rounded-xl border border-border bg-card p-4">
+          <article className="rounded-xl border border-border/70 bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold text-text">Two-Factor Authentication</p>
                 <p className="text-sm text-muted">{twoFactorEnabled ? 'Your account is protected with 2FA.' : 'Add an extra layer of security to your account.'}</p>
               </div>
-              <button type="button" onClick={() => window.open('https://accounts.clerk.dev/user/security', '_blank')} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${twoFactorEnabled ? 'border border-border text-muted hover:text-text' : 'bg-primary text-[#0B0F14]'}`}>
+              <button type="button" onClick={() => window.open('https://accounts.clerk.dev/user/security', '_blank')} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${twoFactorEnabled ? 'border border-border/70 text-muted hover:text-text' : 'bg-primary text-[#0B0F14]'}`}>
                 {twoFactorEnabled ? 'Manage 2FA' : 'Enable 2FA →'}
               </button>
             </div>
           </article>
 
-          <article className="rounded-xl border border-border bg-card p-4">
+          <article className="rounded-xl border border-border/70 bg-card p-4">
             <p className="font-semibold text-text">Active Sessions</p>
-            <div className="mt-2 rounded-lg border border-border bg-surface p-3 text-sm text-muted">
-              <p>🖥️ This device — Active now</p>
+            <div className="mt-2 rounded-lg border border-border/70 bg-surface p-3 text-sm text-muted">
+              <p> This device — Active now</p>
               <p className="text-xs">(Current session)</p>
             </div>
             <button
@@ -678,7 +678,7 @@ export default function BuilderSettingsPage() {
             </button>
           </article>
 
-          <article className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted">
+          <article className="rounded-xl border border-border/70 bg-card p-4 text-center text-sm text-muted">
             <p className="font-semibold text-text">Recent Login Activity</p>
             <p className="mt-2">Login history tracking will be available in the next update.</p>
           </article>
@@ -693,19 +693,19 @@ export default function BuilderSettingsPage() {
 
       {showOtpModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
+          <div className="w-full max-w-md rounded-2xl border border-border/70 bg-card p-5">
             <h3 className="font-syne text-xl font-bold text-text">Verify OTP</h3>
             <p className="mt-1 text-sm text-muted">Enter the OTP sent to your registered phone number. Test OTP: 123456</p>
 
             <input
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="mt-3 h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none"
+              className="mt-3 h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none"
               placeholder="Enter 6-digit OTP"
             />
 
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setShowOtpModal(false)} className="rounded-xl border border-border px-4 py-2 text-sm text-muted">Cancel</button>
+              <button type="button" onClick={() => setShowOtpModal(false)} className="rounded-xl border border-border/70 px-4 py-2 text-sm text-muted">Cancel</button>
               <button
                 type="button"
                 onClick={confirmBankSave}
@@ -719,7 +719,7 @@ export default function BuilderSettingsPage() {
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-surface p-4 text-xs text-muted leading-relaxed">
+      <div className="rounded-xl border border-border/70 bg-surface p-4 text-xs text-muted leading-relaxed">
         <ShieldCheck className="mr-1 inline h-4 w-4" />
         Security-sensitive data is stored with additional protection. For document updates, contact support@haq.in.
       </div>

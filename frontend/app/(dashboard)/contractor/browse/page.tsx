@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useState } from 'react'
 import Link from 'next/link'
 import { Search, MapPin, IndianRupee, Calendar, ChevronRight, CheckCircle } from 'lucide-react'
@@ -8,13 +9,13 @@ import { useContractorInvitations } from '@/hooks/useContractorInvitations'
 import { useContractorProjects } from '@/hooks/useContractorProjects'
 import toast from 'react-hot-toast'
 
-const formatINR = (v: number) => `₹${(v || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const projectTypeLabels: Record<string, string> = {
-  residential: '🏠 Residential',
-  commercial: '🏢 Commercial',
-  industrial: '🏭 Industrial',
-  renovation: '🔧 Renovation',
+  residential: ' Residential',
+  commercial: ' Commercial',
+  industrial: ' Industrial',
+  renovation: ' Renovation',
 }
 
 const TABS = ['Open Projects', 'My Invitations', 'Applied'] as const
@@ -49,14 +50,14 @@ function OpenProjectsTab() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search projects..."
-            className="w-full rounded-xl border border-border bg-card pl-9 pr-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
+            className="w-full rounded-xl border border-border/70 bg-card pl-9 pr-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
           />
         </div>
 
         <select
           value={type}
           onChange={(e) => setType(e.target.value)}
-          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+          className="rounded-xl border border-border/70 bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
         >
           <option value="all">All Types</option>
           <option value="residential">Residential</option>
@@ -68,7 +69,7 @@ function OpenProjectsTab() {
         <select
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+          className="rounded-xl border border-border/70 bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
         >
           <option value="all">All Cities</option>
           {cities.map((cityName) => (
@@ -79,7 +80,7 @@ function OpenProjectsTab() {
         <select
           value={budgetRange}
           onChange={(e) => setBudgetRange(e.target.value)}
-          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+          className="rounded-xl border border-border/70 bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
         >
           {budgetRanges.map((r) => (
             <option key={r.value} value={r.value}>{r.label}</option>
@@ -89,7 +90,7 @@ function OpenProjectsTab() {
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
-          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+          className="rounded-xl border border-border/70 bg-card px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
         >
           <option value="newest">Newest First</option>
           <option value="budget_high">Budget: High to Low</option>
@@ -104,7 +105,7 @@ function OpenProjectsTab() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div key={i} className="rounded-2xl border border-border/70 bg-card p-5 space-y-3">
               <div className="h-4 w-40 animate-pulse rounded bg-border" />
               <div className="h-3 w-24 animate-pulse rounded bg-border" />
               <div className="h-8 animate-pulse rounded bg-border" />
@@ -113,7 +114,7 @@ function OpenProjectsTab() {
         </div>
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <p className="text-4xl mb-3">🔍</p>
+          <p className="text-4xl mb-3"></p>
           <p className="font-syne text-lg font-semibold text-text">No open projects found</p>
           <p className="mt-1 text-sm text-muted">Try adjusting your filters</p>
         </div>
@@ -122,7 +123,7 @@ function OpenProjectsTab() {
           <p className="text-xs text-muted">{total} project{total !== 1 ? 's' : ''} found</p>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {projects.map((project) => (
-              <div key={project.id} className="rounded-2xl border border-border bg-card p-5 space-y-4 hover:border-border/70 transition-colors">
+              <div key={project.id} className="rounded-2xl border border-border/70 bg-card p-5 space-y-4 hover:border-border/70 transition-colors">
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <span className="text-xs text-muted">{projectTypeLabels[project.project_type] || project.project_type}</span>
@@ -214,7 +215,7 @@ function InvitationsTab() {
 
   if (invitations.length === 0) return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
-      <p className="text-4xl mb-3">📬</p>
+      <p className="text-4xl mb-3"></p>
       <p className="font-syne text-lg font-semibold text-text">No pending invitations</p>
       <p className="mt-1 text-sm text-muted">Builders will invite you directly when they find your profile</p>
     </div>
@@ -223,7 +224,7 @@ function InvitationsTab() {
   return (
     <div className="space-y-3">
       {invitations.map((inv) => (
-        <div key={inv.id} className="rounded-2xl border border-border bg-card p-5">
+        <div key={inv.id} className="rounded-2xl border border-border/70 bg-card p-5">
           <div className="flex items-start justify-between gap-3 mb-3">
             <div>
               <h3 className="text-sm font-semibold text-text">{inv.project_title}</h3>
@@ -249,7 +250,7 @@ function InvitationsTab() {
             </button>
             <button
               onClick={() => handleDecline(inv.id)}
-              className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors"
+              className="rounded-xl border border-border/70 px-4 py-2 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors"
             >
               Decline
             </button>
@@ -273,7 +274,7 @@ function AppliedTab() {
 
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
-      <p className="text-4xl mb-3">📝</p>
+      <p className="text-4xl mb-3"></p>
       <p className="font-syne text-lg font-semibold text-text">Application Tracker</p>
       <p className="mt-1 text-sm text-muted">
         Projects you&apos;ve applied to will appear here.
@@ -281,7 +282,7 @@ function AppliedTab() {
       {projects.length > 0 && (
         <div className="mt-6 w-full max-w-lg space-y-3">
           {projects.map((p) => (
-            <div key={p.id} className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
+            <div key={p.id} className="flex items-center justify-between rounded-xl border border-border/70 bg-card px-4 py-3">
               <div>
                 <p className="text-sm font-medium text-text">{p.title}</p>
                 <p className="text-xs text-muted">{p.city}</p>
@@ -303,7 +304,7 @@ export default function BrowseProjectsPage() {
   return (
     <div className="page-content space-y-6">
       {/* Tabs */}
-      <div className="border-b border-border">
+      <div className="border-b border-border/70">
         <div className="flex gap-0">
           {TABS.map((tab) => (
             <button

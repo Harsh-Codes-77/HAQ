@@ -77,7 +77,7 @@ export default function Footer() {
             © {new Date().getFullYear()} HAQ Technologies Pvt. Ltd. All rights reserved.
           </p>
           <p className="text-muted text-sm flex items-center gap-1 font-medium">
-            Made with <span className="text-red">❤️</span> for Bharatiya Nirman
+            Made with <span className="text-red"></span> for Bharatiya Nirman
           </p>
           <div className="flex gap-4 text-sm">
             <Link href="#" className="text-muted hover:text-text transition-colors">Privacy Policy</Link>

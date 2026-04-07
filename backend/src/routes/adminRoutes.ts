@@ -109,6 +109,20 @@ const toBoolean = (value: string | null | undefined, fallback: boolean) => {
   return fallback
 }
 
+const formatCompactInr = (amount: number) => {
+  const value = Number(amount || 0)
+  if (!Number.isFinite(value)) return '₹0'
+
+  const sign = value < 0 ? '-' : ''
+  const absolute = Math.abs(value)
+  const compact = (num: number) => Number(num.toFixed(1)).toString()
+
+  if (absolute >= 10000000) return `₹${sign}${compact(absolute / 10000000)}Cr`
+  if (absolute >= 100000) return `₹${sign}${compact(absolute / 100000)}L`
+  if (absolute >= 1000) return `₹${sign}${compact(absolute / 1000)}k`
+  return `₹${sign}${Math.round(absolute)}`
+}
+
 const mapPlatformSettings = (rows: Array<{ key: string; value: string }>) => {
   const map = new Map(rows.map((row) => [row.key, row.value]))
   const disputeHours = toNumber(map.get('dispute_sla_hours'), SETTINGS_DEFAULTS.dispute_timeout_days * 24)
@@ -1202,7 +1216,7 @@ router.put('/disputes/:id/resolve', async (req: any, res: any) => {
         await supabase.from('notifications').insert({
           user_id: project.contractor_id,
           title: 'Dispute Resolved: Payment Released',
-          message: `Dispute #${id.slice(0, 8)} has been resolved. ₹${contractorAmount.toLocaleString('en-IN')} has been released.`,
+          message: `Dispute #${id.slice(0, 8)} has been resolved. ${formatCompactInr(contractorAmount)} has been released.`,
           type: 'dispute',
           action_url: `/contractor/disputes/${id}`,
           is_read: false,
@@ -1903,7 +1917,7 @@ router.put('/kyc/:userId/approve', async (req: any, res: any) => {
 
     await supabase.from('notifications').insert({
       user_id: userId,
-      title: 'KYC Verified ✅',
+      title: 'KYC Verified ',
       message: 'Your KYC verification has been approved. You now have full account access.',
       type: 'system',
       action_url: null,
@@ -3773,7 +3787,7 @@ router.get('/activity-feed', async (req: any, res: any) => {
     for (const row of fundedRes.data || []) {
       events.push({
         type: 'escrow_funded',
-        message: `Escrow funded - Project #${String((row as any).project_id || '').slice(0, 8)} ₹${Number((row as any).amount || 0).toLocaleString('en-IN')}`,
+        message: `Escrow funded - Project #${String((row as any).project_id || '').slice(0, 8)} ${formatCompactInr(Number((row as any).amount || 0))}`,
         timestamp: (row as any).created_at,
         icon: 'wallet',
         project_id: (row as any).project_id,
@@ -3814,7 +3828,7 @@ router.get('/activity-feed', async (req: any, res: any) => {
     for (const row of projectsRes.data || []) {
       events.push({
         type: 'project_created',
-        message: `New project posted - ${(row as any).title || 'Untitled'} ₹${Number((row as any).total_amount || 0).toLocaleString('en-IN')}`,
+        message: `New project posted - ${(row as any).title || 'Untitled'} ${formatCompactInr(Number((row as any).total_amount || 0))}`,
         timestamp: (row as any).created_at,
         icon: 'folder-plus',
         project_id: (row as any).id,
@@ -4304,7 +4318,7 @@ router.put('/kyc/:docId/verify', async (req: any, res: any) => {
 
       await supabase.from('notifications').insert({
         user_id: userId,
-        title: 'GST Verification Complete ✅',
+        title: 'GST Verification Complete ',
         message: 'Your GST details have been verified by HAQ admin.',
         type: 'system',
         action_url: null,
@@ -4357,7 +4371,7 @@ router.put('/kyc/:docId/verify', async (req: any, res: any) => {
 
     await supabase.from('notifications').insert({
       user_id: doc.user_id,
-      title: `${String(doc.document_type).toUpperCase()} Verified ✅`,
+      title: `${String(doc.document_type).toUpperCase()} Verified `,
       message: `Your ${doc.document_type} document has been verified.`,
       type: 'system',
       action_url: null,
@@ -4528,8 +4542,8 @@ router.put('/escrow/:requestId/verify', async (req: any, res: any) => {
 
     await supabase.from('notifications').insert({
       user_id: request.builder_id,
-      title: 'Escrow Payment Verified ✅',
-      message: `Your escrow payment of ₹${Number(request.amount || 0).toLocaleString('en-IN')} has been verified. Your project is now active for contractors.`,
+      title: 'Escrow Payment Verified ',
+      message: `Your escrow payment of ${formatCompactInr(Number(request.amount || 0))} has been verified. Your project is now active for contractors.`,
       type: 'payment',
       action_url: '/builder/payments',
       is_read: false,

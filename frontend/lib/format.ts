@@ -1,9 +1,16 @@
 // Abbreviate large numbers for display
 export function abbreviateAmount(amount: number): string {
-  if (amount >= 10000000) return `₹${(amount / 10000000).toFixed(1)}Cr`
-  if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`
-  if (amount >= 1000) return `₹${(amount / 1000).toFixed(0)}K`
-  return `₹${amount}`
+  const value = Number(amount || 0)
+  if (!Number.isFinite(value)) return '₹0'
+
+  const sign = value < 0 ? '-' : ''
+  const absolute = Math.abs(value)
+  const compact = (num: number) => Number(num.toFixed(1)).toString()
+
+  if (absolute >= 10000000) return `₹${sign}${compact(absolute / 10000000)}Cr`
+  if (absolute >= 100000) return `₹${sign}${compact(absolute / 100000)}L`
+  if (absolute >= 1000) return `₹${sign}${compact(absolute / 1000)}k`
+  return `₹${sign}${Math.round(absolute)}`
 }
 
 // Generate avatar background color from name

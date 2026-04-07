@@ -47,6 +47,7 @@ export default function ContractorProfilePage() {
   const [loading, setLoading] = useState(true)
 
   // Profile form state
+  const [fullName, setFullName] = useState('')
   const [bio, setBio] = useState('')
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
@@ -78,7 +79,9 @@ export default function ContractorProfilePage() {
       .get(`${API_BASE}/users/me`, { headers: authHeaders(user.id) })
       .then((res) => {
         const d = res.data
+        const fallbackName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim()
         setProfileData(d)
+        setFullName(d.full_name || fallbackName)
         setBio(d.bio || '')
         setCity(d.city || '')
         setState(d.state || '')
@@ -110,7 +113,7 @@ export default function ContractorProfilePage() {
         setKycStatus(newStatus)
       })
       .catch(() => {}) // silently fail if endpoint not yet available
-  }, [user?.id])
+  }, [user?.firstName, user?.id, user?.lastName])
 
   const toggleSpec = (spec: string) => {
     setSpecializations((prev) =>
@@ -120,11 +123,24 @@ export default function ContractorProfilePage() {
 
   const handleSaveProfile = async () => {
     if (!user?.id) return
+    if (!fullName.trim()) {
+      toast.error('Please add your contractor name')
+      return
+    }
     setSaving(true)
     try {
       const res = await axios.put(
         `${API_BASE}/contractor/profile`,
-        { bio, city, state, specializations, experience_level: experienceLevel, years_experience: yearsExperience, available_for_work: availableForWork },
+        {
+          full_name: fullName.trim(),
+          bio,
+          city,
+          state,
+          specializations,
+          experience_level: experienceLevel,
+          years_experience: yearsExperience,
+          available_for_work: availableForWork,
+        },
         { headers: authHeaders(user.id) }
       )
       toast.success('Profile updated!')
@@ -194,6 +210,12 @@ export default function ContractorProfilePage() {
   }
 
   const profileCompletion = profileData?.profile_completion || 0
+  const displayName =
+    fullName.trim() ||
+    profileData?.full_name ||
+    [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() ||
+    'Contractor'
+  const displayInitial = displayName.charAt(0).toUpperCase()
 
   const kycStatusBadge = (status: KycStatus[string]['status']) => {
     switch (status) {
@@ -212,7 +234,7 @@ export default function ContractorProfilePage() {
     <div className="page-content space-y-6">
       {/* Profile Completion Banner */}
       {profileCompletion < 100 && (
-        <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="rounded-2xl border border-border/70 bg-card p-4">
           <div className="flex items-center justify-between mb-2">
             <p className="text-sm font-semibold text-text">Profile Completeness</p>
             <span className={`text-sm font-bold ${profileCompletion >= 70 ? 'text-[#22C55E]' : 'text-amber-400'}`}>
@@ -232,7 +254,7 @@ export default function ContractorProfilePage() {
       )}
 
       {/* Tab Bar */}
-      <div className="border-b border-border">
+      <div className="border-b border-border/70">
         <div className="flex gap-0">
           {[
             { key: 'profile' as Tab, label: 'Public Profile', icon: User },
@@ -258,16 +280,25 @@ export default function ContractorProfilePage() {
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-6">
           <div className="space-y-5">
             {/* Basic Info */}
-            <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
               <h3 className="font-semibold text-text">Basic Information</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="md:col-span-2">
+                  <label className="block text-xs text-muted mb-1.5">Contractor Name</label>
+                  <input
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g., Ravi Kumar"
+                    className="w-full rounded-xl border border-border/70 bg-bg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs text-muted mb-1.5">City</label>
                   <input
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g., Mumbai"
-                    className="w-full rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
+                    className="w-full rounded-xl border border-border/70 bg-bg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
                   />
                 </div>
                 <div>
@@ -276,7 +307,7 @@ export default function ContractorProfilePage() {
                     value={state}
                     onChange={(e) => setState(e.target.value)}
                     placeholder="e.g., Maharashtra"
-                    className="w-full rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
+                    className="w-full rounded-xl border border-border/70 bg-bg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
                   />
                 </div>
               </div>
@@ -287,13 +318,13 @@ export default function ContractorProfilePage() {
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Describe your experience, expertise, and what makes you a great contractor..."
                   rows={4}
-                  className="w-full rounded-xl border border-border bg-bg px-4 py-3 text-sm text-text placeholder:text-muted resize-none focus:outline-none focus:border-primary/50"
+                  className="w-full rounded-xl border border-border/70 bg-bg px-4 py-3 text-sm text-text placeholder:text-muted resize-none focus:outline-none focus:border-primary/50"
                 />
               </div>
             </div>
 
             {/* Experience */}
-            <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
               <h3 className="font-semibold text-text">Experience</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -301,7 +332,7 @@ export default function ContractorProfilePage() {
                   <select
                     value={experienceLevel}
                     onChange={(e) => setExperienceLevel(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
+                    className="w-full rounded-xl border border-border/70 bg-bg px-4 py-2.5 text-sm text-text focus:outline-none focus:border-primary/50"
                   >
                     <option value="">Select level</option>
                     {EXPERIENCE_LEVELS.map((l) => (
@@ -317,14 +348,14 @@ export default function ContractorProfilePage() {
                     max={50}
                     value={yearsExperience}
                     onChange={(e) => setYearsExperience(parseInt(e.target.value) || 0)}
-                    className="w-full rounded-xl border border-border bg-bg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
+                    className="w-full rounded-xl border border-border/70 bg-bg px-4 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:border-primary/50"
                   />
                 </div>
               </div>
             </div>
 
             {/* Specializations */}
-            <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-3">
               <h3 className="font-semibold text-text">Specializations</h3>
               <p className="text-xs text-muted">Select all areas you specialize in</p>
               <div className="flex flex-wrap gap-2">
@@ -335,7 +366,7 @@ export default function ContractorProfilePage() {
                     className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
                       specializations.includes(spec)
                         ? 'border-primary/50 bg-primary/10 text-primary'
-                        : 'border-border text-muted hover:border-border/60 hover:text-text'
+                        : 'border-border text-muted hover:border-border/70 hover:text-text'
                     }`}
                   >
                     {spec}
@@ -345,7 +376,7 @@ export default function ContractorProfilePage() {
             </div>
 
             {/* Availability */}
-            <div className="rounded-2xl border border-border bg-card p-5 flex items-center justify-between">
+            <div className="rounded-2xl border border-border/70 bg-card p-5 flex items-center justify-between">
               <div>
                 <h3 className="font-semibold text-text">Available for Work</h3>
                 <p className="text-xs text-muted mt-0.5">
@@ -373,14 +404,14 @@ export default function ContractorProfilePage() {
 
           {/* Profile Preview */}
           <div className="space-y-4">
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-border/70 bg-card p-5">
               <p className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">Profile Preview</p>
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-12 h-12 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-lg font-bold text-primary">
-                  {user?.firstName?.[0]?.toUpperCase() || 'C'}
+                  {displayInitial || 'C'}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-text">{user?.firstName} {user?.lastName}</p>
+                  <p className="text-sm font-semibold text-text">{displayName}</p>
                   <p className="text-xs text-muted">{city || 'City'}, {state || 'State'}</p>
                 </div>
               </div>
@@ -388,7 +419,7 @@ export default function ContractorProfilePage() {
               {specializations.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1">
                   {specializations.slice(0, 4).map((s) => (
-                    <span key={s} className="rounded-lg bg-bg border border-border px-2 py-0.5 text-[10px] text-muted">{s}</span>
+                    <span key={s} className="rounded-lg bg-bg border border-border/70 px-2 py-0.5 text-[10px] text-muted">{s}</span>
                   ))}
                   {specializations.length > 4 && (
                     <span className="text-[10px] text-muted">+{specializations.length - 4} more</span>
@@ -418,7 +449,7 @@ export default function ContractorProfilePage() {
           </div>
 
           {/* GST Number */}
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+          <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-semibold text-text">GST Registration</h3>
@@ -483,7 +514,7 @@ export default function ContractorProfilePage() {
 
                 {/* Uploaded file preview when already submitted */}
                 {hasDoc && status.url && (
-                  <div className="flex items-center gap-2 mb-3 rounded-xl border border-border bg-bg px-3 py-2.5">
+                  <div className="flex items-center gap-2 mb-3 rounded-xl border border-border/70 bg-bg px-3 py-2.5">
                     <FileIcon className="w-4 h-4 text-muted flex-shrink-0" />
                     <p className="text-xs text-muted flex-1 truncate">Document uploaded</p>
                     <a
@@ -534,7 +565,7 @@ export default function ContractorProfilePage() {
             )
           })}
           {/* Submit KYC for Review CTA */}
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+          <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
             <div>
               <h3 className="font-semibold text-text">Submit KYC for Review</h3>
               <p className="text-xs text-muted mt-1">
@@ -550,7 +581,7 @@ export default function ContractorProfilePage() {
                 return (
                   <div key={doc.type} className="flex items-center justify-between text-xs">
                     <span className="text-muted">{doc.label}{doc.required && <span className="text-red-400 ml-1">*</span>}</span>
-                    {s.status === 'verified' && <span className="text-[#22C55E] font-semibold">✓ Verified</span>}
+                    {s.status === 'verified' && <span className="text-[#22C55E] font-semibold"> Verified</span>}
                     {s.status === 'pending' && <span className="text-amber-400 font-semibold">Under Review</span>}
                     {s.status === 'uploading' && <span className="text-primary font-semibold">Uploading…</span>}
                     {s.status === 'rejected' && <span className="text-[#EF4444] font-semibold">Rejected</span>}
@@ -571,12 +602,12 @@ export default function ContractorProfilePage() {
                 setSubmittingKyc(true)
                 await new Promise((r) => setTimeout(r, 800)) // simulate submit
                 setSubmittingKyc(false)
-                toast.success('KYC submission noted! Our team will review within 2–3 business days. 📋')
+                toast.success('KYC submission noted! Our team will review within 2–3 business days. ')
               }}
               disabled={submittingKyc || Object.values(kycStatus).every(s => s.status === 'not_uploaded')}
               className="flex w-full items-center justify-center gap-2 btn-primary py-3 text-sm font-semibold disabled:opacity-50"
             >
-              {submittingKyc ? <><Loader2 className="w-4 h-4 animate-spin" /> Submitting…</> : '📤 Submit KYC for Review'}
+              {submittingKyc ? <><Loader2 className="w-4 h-4 animate-spin" /> Submitting…</> : ' Submit KYC for Review'}
             </button>
           </div>
         </div>

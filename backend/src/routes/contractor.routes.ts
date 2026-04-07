@@ -393,7 +393,7 @@ router.post('/contractors/:id/invite', requireAuth, async (req: AuthedRequest, r
 
     await supabase.from('notifications').insert({
       user_id: contractorId,
-      title: 'New Project Invitation! 🎉',
+      title: 'New Project Invitation! ',
       message: notifyMessage,
       type: 'system',
       action_url: '/contractor/projects/invitations',

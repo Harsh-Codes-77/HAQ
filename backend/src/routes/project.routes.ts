@@ -546,7 +546,7 @@ router.put('/projects/:id/assign', requireAuth, async (req: AuthedRequest, res: 
     const notifications = [
       {
         user_id: contractor.id,
-        title: 'Project Assigned ✅',
+        title: 'Project Assigned ',
         message: `You have been assigned to "${project.title}".`,
         type: 'system',
         action_url: `/contractor/projects/${projectId}`,
@@ -801,7 +801,7 @@ router.post('/projects/:id/apply', requireAuth, async (req: AuthedRequest, res: 
     // Notify builder
     await supabase.from('notifications').insert({
       user_id: project.builder_id,
-      title: 'New Application Received! 🎉',
+      title: 'New Application Received! ',
       message: `${dbUser.full_name} has applied to your project "${project.title}"`,
       type: 'system',
       action_url: `/builder/projects/${id}`,

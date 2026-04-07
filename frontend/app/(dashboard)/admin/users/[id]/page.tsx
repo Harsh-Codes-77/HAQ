@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useRef, useState, useEffect, use } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { resolveApiBase } from '@/lib/api'
@@ -424,7 +425,7 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
                 </div>
                 <div className="bg-card/50 rounded-xl p-4 border border-border/30">
                   <p className="text-xs text-muted uppercase tracking-wider mb-1">Escrow Vol</p>
-                  <p className="font-bold text-xl">₹{(profile.metrics.total_escrow_volume/100000).toFixed(1)}L</p>
+                  <p className="font-bold text-xl">{abbreviateAmount(profile.metrics.total_escrow_volume)}</p>
                 </div>
                 <div className="bg-card/50 rounded-xl p-4 border border-border/30">
                   <p className="text-xs text-muted uppercase tracking-wider mb-1">Disputes</p>
@@ -469,11 +470,11 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="bg-surface border border-border/60 rounded-2xl p-5">
                 <p className="text-xs uppercase font-mono text-muted">Tracked Volume</p>
-                <p className="text-2xl font-syne font-bold text-text mt-2">₹{escrowTrackedTotal.toLocaleString('en-IN')}</p>
+                <p className="text-2xl font-syne font-bold text-text mt-2">{abbreviateAmount(escrowTrackedTotal)}</p>
               </div>
               <div className="bg-surface border border-border/60 rounded-2xl p-5">
                 <p className="text-xs uppercase font-mono text-muted">Released</p>
-                <p className="text-2xl font-syne font-bold text-green mt-2">₹{escrowReleasedTotal.toLocaleString('en-IN')}</p>
+                <p className="text-2xl font-syne font-bold text-green mt-2">{abbreviateAmount(escrowReleasedTotal)}</p>
               </div>
               <div className="bg-surface border border-border/60 rounded-2xl p-5">
                 <p className="text-xs uppercase font-mono text-muted">Transactions</p>
@@ -496,7 +497,7 @@ export default function UserDeepProfilePage({ params }: { params: Promise<{ id: 
                         <p className="text-xs text-muted mt-1">{txn.type.replace(/_/g, ' ')} • {new Date(txn.created_at).toLocaleString('en-IN')}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-text">₹{Number(txn.amount || 0).toLocaleString('en-IN')}</p>
+                        <p className="font-semibold text-text">{abbreviateAmount(Number(txn.amount || 0))}</p>
                         <p className="text-[10px] uppercase tracking-wider text-muted mt-1">{statusPill(txn.status)}</p>
                       </div>
                     </div>

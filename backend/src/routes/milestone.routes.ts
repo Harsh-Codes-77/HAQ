@@ -18,6 +18,20 @@ const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
   next()
 }
 
+const formatCompactInr = (amount: number) => {
+  const value = Number(amount || 0)
+  if (!Number.isFinite(value)) return '₹0'
+
+  const sign = value < 0 ? '-' : ''
+  const absolute = Math.abs(value)
+  const compact = (num: number) => Number(num.toFixed(1)).toString()
+
+  if (absolute >= 10000000) return `₹${sign}${compact(absolute / 10000000)}Cr`
+  if (absolute >= 100000) return `₹${sign}${compact(absolute / 100000)}L`
+  if (absolute >= 1000) return `₹${sign}${compact(absolute / 1000)}k`
+  return `₹${sign}${Math.round(absolute)}`
+}
+
 router.get('/milestones/project/:projectId', requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
     const dbUser = await syncAndGetUser(req.clerkUserId!)
@@ -103,8 +117,8 @@ router.put('/milestones/:id/approve', requireAuth, async (req: AuthedRequest, re
     if (projectMeta.contractor_id) {
       await supabase.from('notifications').insert({
         user_id: projectMeta.contractor_id,
-        title: 'Payment Released! 💰',
-        message: `₹${netAmount.toLocaleString('en-IN')} has been released for "${milestone.title}"`,
+        title: 'Payment Released! ',
+        message: `${formatCompactInr(netAmount)} has been released for "${milestone.title}"`,
         type: 'payment',
         action_url: `/contractor/projects/${milestone.project_id}`,
       })
@@ -346,7 +360,7 @@ router.put('/milestones/:id/submit', requireAuth, async (req: AuthedRequest, res
     // Notify builder
     await supabase.from('notifications').insert({
       user_id: project.builder_id,
-      title: 'Milestone Submitted for Review 🏗️',
+      title: 'Milestone Submitted for Review ',
       message: `${dbUser.full_name} has submitted proof for "${milestone.title}" on ${project.title}`,
       type: 'milestone',
       action_url: `/builder/projects/${milestone.project_id}?tab=milestones`,

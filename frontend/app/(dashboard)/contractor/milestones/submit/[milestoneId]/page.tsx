@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -8,7 +9,7 @@ import { useUser } from '@clerk/nextjs'
 import { Upload, X, CheckCircle2, ArrowLeft, Loader2, FileImage, AlertCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-const formatINR = (v: number) => `₹${(v || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const resolveApiBase = () => {
   const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
@@ -117,7 +118,7 @@ export default function SubmitMilestonePage() {
         { headers: authHeaders(user.id) }
       )
       setSubmitted(true)
-      toast.success('Milestone submitted successfully! 🎉')
+      toast.success('Milestone submitted successfully! ')
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Failed to submit. Please try again.')
     } finally {
@@ -160,7 +161,7 @@ export default function SubmitMilestonePage() {
           </p>
           <div className="mt-6 flex gap-3">
             <Link href="/contractor/milestones" className="btn-primary px-4 py-2 text-sm">View All Milestones</Link>
-            <Link href="/contractor" className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text">Go to Overview</Link>
+            <Link href="/contractor" className="rounded-xl border border-border/70 px-4 py-2 text-sm font-medium text-muted hover:text-text">Go to Overview</Link>
           </div>
         </div>
       </div>
@@ -176,7 +177,7 @@ export default function SubmitMilestonePage() {
       </div>
 
       {/* Milestone Info Card */}
-      <div className="rounded-2xl border border-border bg-card p-5 flex flex-col md:flex-row gap-4 md:items-center md:justify-between">
+      <div className="rounded-2xl border border-border/70 bg-card p-5 flex flex-col md:flex-row gap-4 md:items-center md:justify-between">
         <div>
           <p className="text-xs text-muted uppercase tracking-wide mb-1">{milestone.project_title} · {milestone.project_city}</p>
           <h3 className="text-lg font-semibold text-text">{milestone.title}</h3>
@@ -204,22 +205,22 @@ export default function SubmitMilestonePage() {
       )}
 
       {/* Proof Description */}
-      <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+      <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
         <h4 className="font-semibold text-text">Work Description <span className="text-xs text-muted font-normal ml-1">(minimum 50 characters)</span></h4>
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Describe the work you've completed for this milestone in detail. Include materials used, methods applied, quality checks done, etc."
           rows={5}
-          className="w-full rounded-xl border border-border bg-bg px-4 py-3 text-sm text-text placeholder:text-muted resize-none focus:outline-none focus:border-primary/50 transition-colors"
+          className="w-full rounded-xl border border-border/70 bg-bg px-4 py-3 text-sm text-text placeholder:text-muted resize-none focus:outline-none focus:border-primary/50 transition-colors"
         />
         <p className={`text-xs ${description.length < 50 ? 'text-muted' : 'text-[#22C55E]'}`}>
-          {description.length}/50+ characters {description.length >= 50 && '✓'}
+          {description.length}/50+ characters {description.length >= 50 && ''}
         </p>
       </div>
 
       {/* Photo Upload */}
-      <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+      <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="font-semibold text-text">Work Photos <span className="text-red-400">*</span></h4>
           <span className="text-xs text-muted">{photos.length}/6 photos</span>
@@ -228,7 +229,7 @@ export default function SubmitMilestonePage() {
         {photos.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {photos.map((photo) => (
-              <div key={photo.url} className="relative group rounded-xl overflow-hidden border border-border aspect-video bg-card">
+              <div key={photo.url} className="relative group rounded-xl overflow-hidden border border-border/70 aspect-video bg-card">
                 <img src={photo.url} alt={photo.name} className="w-full h-full object-cover" />
                 <button
                   onClick={() => removePhoto(photo.url)}
@@ -268,7 +269,7 @@ export default function SubmitMilestonePage() {
       </div>
 
       {/* Confirmation + Submit */}
-      <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+      <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"

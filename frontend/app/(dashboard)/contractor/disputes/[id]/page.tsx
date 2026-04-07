@@ -263,14 +263,14 @@ export default function ContractorDisputeDetailPage() {
     return (
       <div className="space-y-4">
         <div className="h-7 w-64 animate-pulse rounded bg-surface" />
-        <div className="h-40 animate-pulse rounded-xl border border-border bg-card" />
-        <div className="h-80 animate-pulse rounded-xl border border-border bg-card" />
+        <div className="h-40 animate-pulse rounded-xl border border-border/70 bg-card" />
+        <div className="h-80 animate-pulse rounded-xl border border-border/70 bg-card" />
       </div>
     )
   }
 
   if (error || !dispute) {
-    return <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red">⚠️ {error || 'Dispute not found'}</div>
+    return <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red"> {error || 'Dispute not found'}</div>
   }
 
   return (
@@ -283,7 +283,7 @@ export default function ContractorDisputeDetailPage() {
         <span className="text-text">#{dispute.short_id}</span>
       </div>
 
-      <section className="rounded-xl border border-border bg-card p-5">
+      <section className="rounded-xl border border-border/70 bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <span className={`inline-flex rounded-full border px-3 py-1 text-sm font-semibold ${getStatusBadgeClass(dispute.status)}`}>
@@ -298,7 +298,7 @@ export default function ContractorDisputeDetailPage() {
             <button
               type="button"
               onClick={() => responseSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-text"
+              className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted hover:text-text"
             >
               Add Response
             </button>
@@ -306,7 +306,7 @@ export default function ContractorDisputeDetailPage() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-5">
+      <section className="rounded-xl border border-border/70 bg-card p-5">
         <h2 className="mb-3 font-syne text-lg font-bold text-text">Dispute Thread</h2>
 
         <div className="space-y-3">
@@ -321,13 +321,13 @@ export default function ContractorDisputeDetailPage() {
                 : 'border-violet-500 bg-violet-500/10'
 
             const title = isBuilder
-              ? '🏗️ Builder'
+              ? ' Builder'
               : isContractor
-                ? '👷 You (Contractor)'
-                : '⚖️ HAQ Admin'
+                ? ' You (Contractor)'
+                : ' HAQ Admin'
 
             return (
-              <article key={entry.id} className={`thread-entry rounded-xl border-l-[3px] border border-border p-4 ${entryClass}`}>
+              <article key={entry.id} className={`thread-entry rounded-xl border-l-[3px] border border-border/70 p-4 ${entryClass}`}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-text">{title}</p>
                   <p className="text-xs text-muted">{formatDate(entry.created_at)}</p>
@@ -343,7 +343,7 @@ export default function ContractorDisputeDetailPage() {
                         href={url}
                         target="_blank"
                         rel="noreferrer"
-                        className="group flex items-center justify-center rounded-lg border border-border bg-surface p-2 text-xs text-muted hover:text-text"
+                        className="group flex items-center justify-center rounded-lg border border-border/70 bg-surface p-2 text-xs text-muted hover:text-text"
                       >
                         {url.match(/\.(png|jpg|jpeg|webp|gif|heic|heif)/i) ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -372,7 +372,7 @@ export default function ContractorDisputeDetailPage() {
       </section>
 
       {canRespond && (
-        <section ref={responseSectionRef} className="rounded-xl border border-border bg-card p-5">
+        <section ref={responseSectionRef} className="rounded-xl border border-border/70 bg-card p-5">
           <h3 className="font-syne text-lg font-bold text-text flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /> Add Your Response</h3>
           <p className="mt-1 text-sm text-muted">Share your evidence and context for this dispute.</p>
 
@@ -381,7 +381,7 @@ export default function ContractorDisputeDetailPage() {
             value={message}
             onChange={(event) => setMessage(event.target.value.slice(0, 1000))}
             placeholder="Provide your response in clear, factual terms..."
-            className="mt-3 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+            className="mt-3 w-full rounded-xl border border-border/70 bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
           />
           <p className="mt-1 text-right text-xs text-muted">{message.length}/1000</p>
 
@@ -401,7 +401,7 @@ export default function ContractorDisputeDetailPage() {
           {!!evidence.length && (
             <div className="mt-2 space-y-2">
               {evidence.map((item, index) => (
-                <div key={`${item.url}-${index}`} className="flex items-center gap-2 rounded-lg border border-border bg-surface p-2">
+                <div key={`${item.url}-${index}`} className="flex items-center gap-2 rounded-lg border border-border/70 bg-surface p-2">
                   <p className="min-w-0 flex-1 truncate text-xs text-text">{item.name}</p>
                   <button
                     type="button"

@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import axios from 'axios'
@@ -44,7 +45,7 @@ const resolveApiBase = () => {
 const API_BASE = resolveApiBase()
 const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}` } : {})
 
-const formatMoney = (value: number) => `₹${Number(value || 0).toLocaleString('en-IN')}`
+const formatMoney = (value: number) => abbreviateAmount(Number(value || 0))
 
 export default function AdminEscrowPage() {
   const { user } = useUser()

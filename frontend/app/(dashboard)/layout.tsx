@@ -151,42 +151,42 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const builderPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/builder', icon: Home },
     { name: 'My Projects', href: '/builder/projects', icon: ClipboardList },
-    { name: '🔍 Browse Contractors', href: '/builder/contractors', icon: Search },
-    { name: '👷 My Contractors', href: '/builder/my-contractors', icon: Users, comingSoon: true },
+    { name: ' Browse Contractors', href: '/builder/contractors', icon: Search },
+    { name: ' My Contractors', href: '/builder/my-contractors', icon: Users, comingSoon: true },
     { name: 'Post New Project', href: '/builder/projects/new', icon: PlusCircle },
   ]
 
   const builderFinancialLinks: NavLink[] = [
-    { name: '💰 Payments & Escrow', href: '/builder/payments', icon: DollarSign },
-    { name: '📊 Analytics', href: '/builder/analytics', icon: BarChart3, comingSoon: true },
-    { name: '🧾 Invoices & TDS', href: '/builder/invoices', icon: Receipt, comingSoon: true },
+    { name: ' Payments & Escrow', href: '/builder/payments', icon: DollarSign },
+    { name: ' Analytics', href: '/builder/analytics', icon: BarChart3, comingSoon: true },
+    { name: ' Invoices & TDS', href: '/builder/invoices', icon: Receipt, comingSoon: true },
   ]
 
   const builderSupportLinks: NavLink[] = [
-    { name: '⚠️ Disputes', href: '/builder/disputes', icon: Gavel },
-    { name: '🔔 Notifications', href: '/builder/notifications', icon: Bell },
-    { name: '⭐ Reviews Given', href: '/builder/reviews', icon: Star, comingSoon: true },
-    { name: '⚙️ Settings', href: '/builder/settings', icon: Settings },
-    { name: '❓ Help & Support', href: '/builder/help', icon: CircleHelp, comingSoon: true },
+    { name: ' Disputes', href: '/builder/disputes', icon: Gavel },
+    { name: ' Notifications', href: '/builder/notifications', icon: Bell },
+    { name: ' Reviews Given', href: '/builder/reviews', icon: Star, comingSoon: true },
+    { name: ' Settings', href: '/builder/settings', icon: Settings },
+    { name: ' Help & Support', href: '/builder/help', icon: CircleHelp, comingSoon: true },
   ]
 
   const contractorPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/contractor', icon: Home },
-    { name: '🔍 Browse Projects', href: '/contractor/browse', icon: Search },
+    { name: ' Browse Projects', href: '/contractor/browse', icon: Search },
     { name: 'My Active Projects', href: '/contractor/active-projects', icon: FileSignature },
     { name: 'Submit Milestones', href: '/contractor/milestones', icon: ShieldAlert },
   ]
 
   const contractorFinancialLinks: NavLink[] = [
-    { name: '💰 Earnings & Payments', href: '/contractor/earnings', icon: DollarSign },
-    { name: '🧾 TDS Records', href: '/contractor/tds', icon: Receipt, comingSoon: true },
+    { name: ' Earnings & Payments', href: '/contractor/earnings', icon: DollarSign },
+    { name: ' TDS Records', href: '/contractor/tds', icon: Receipt, comingSoon: true },
   ]
 
   const contractorProfileLinks: NavLink[] = [
-    { name: '🔔 Notifications', href: '/contractor/notifications', icon: Bell },
-    { name: '⚖️ Disputes', href: '/contractor/disputes', icon: Gavel },
-    { name: '👤 My Profile & KYC', href: '/contractor/profile', icon: UserCircle },
-    { name: '⚙️ Settings', href: '/contractor/settings', icon: Settings },
+    { name: ' Notifications', href: '/contractor/notifications', icon: Bell },
+    { name: ' Disputes', href: '/contractor/disputes', icon: Gavel },
+    { name: ' My Profile & KYC', href: '/contractor/profile', icon: UserCircle },
+    { name: ' Settings', href: '/contractor/settings', icon: Settings },
   ]
 
   const adminLinks: NavLink[] = [
@@ -313,7 +313,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 border ${
                       isPathActive
                         ? 'text-text border-border bg-card'
-                        : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                        : 'text-muted border-transparent hover:text-text hover:bg-card'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -348,7 +348,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
                       isPathActive
                         ? 'text-text border-border bg-card'
-                        : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                        : 'text-muted border-transparent hover:text-text hover:bg-card'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -373,7 +373,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
                       isPathActive
                         ? 'text-text border-border bg-card'
-                        : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                        : 'text-muted border-transparent hover:text-text hover:bg-card'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -410,7 +410,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       setIsMobileSidebarOpen(false)
                     }}
                     className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 border ${
-                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -434,7 +434,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       setIsMobileSidebarOpen(false)
                     }}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
-                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -456,7 +456,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     href={link.href}
                     onClick={() => setIsMobileSidebarOpen(false)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors border ${
-                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card/60'
+                      isActive ? 'text-text border-border bg-card' : 'text-muted border-transparent hover:text-text hover:bg-card'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -485,7 +485,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     href={link.href}
                     onClick={() => setIsMobileSidebarOpen(false)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                      isActive ? 'bg-card text-text border border-border' : 'text-muted hover:text-text hover:bg-card/60 border border-transparent'
+                      isActive ? 'bg-card text-text border border-border' : 'text-muted hover:text-text hover:bg-card border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -528,7 +528,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main Content */}
       <main className="flex-1 md:pl-[18.5rem] w-full flex flex-col min-h-screen">
         {/* Top Header Mobile (Hidden on Desktop) */}
-        <div className="md:hidden sticky top-0 bg-surface/95 backdrop-blur-md border-b border-border h-16 flex items-center justify-between px-4 z-20">
+        <div className="md:hidden sticky top-0 bg-surface backdrop-blur-md border-b border-border h-16 flex items-center justify-between px-4 z-20">
           <div className="flex items-center gap-2">
             <Scale className="w-5 h-5 text-muted" />
             <span className="font-semibold text-lg text-text tracking-tight">HAQ</span>
@@ -544,7 +544,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         
         <div className="max-w-7xl mx-auto p-4 md:p-8 relative flex-1 w-full flex flex-col fade-up">
 
-          <header className="sticky top-0 z-20 bg-bg/92 backdrop-blur-md border-b border-border mb-6 -mx-4 md:-mx-8 px-4 md:px-8 py-4">
+          <header className="sticky top-0 z-20 bg-bg backdrop-blur-md border-b border-border mb-6 -mx-4 md:-mx-8 px-4 md:px-8 py-4">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
                 <h1 className="font-semibold text-2xl md:text-3xl text-text truncate">{pageMeta.title}</h1>
@@ -605,7 +605,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Link href={accountSettingsHref} className="block px-4 py-2.5 text-sm hover:bg-card">Account Settings</Link>
                       <Link href={helpHref} className="block px-4 py-2.5 text-sm hover:bg-card">Help</Link>
                       <Link href="/landing" className="block px-4 py-2.5 text-sm hover:bg-card">Back to Landing</Link>
-                      <div className="border-t border-border/50" />
+                      <div className="border-t border-border/70" />
                       <SignOutButton>
                         <button className="w-full text-left px-4 py-2.5 text-sm text-red hover:bg-red/10">Sign Out</button>
                       </SignOutButton>

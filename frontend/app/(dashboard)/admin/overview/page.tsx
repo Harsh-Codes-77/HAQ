@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useUser } from '@clerk/nextjs'
@@ -104,7 +105,7 @@ const DONUT_COLORS: Record<string, string> = {
   cancelled: '#6B7280',
 }
 
-const formatMoney = (value: number) => `₹${Number(value || 0).toLocaleString('en-IN')}`
+const formatMoney = (value: number) => abbreviateAmount(Number(value || 0))
 const formatPct = (value: number) => `${value >= 0 ? '+' : ''}${Number(value || 0).toFixed(2)}%`
 
 export default function AdminOverviewPage() {

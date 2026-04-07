@@ -17,6 +17,20 @@ const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
   next()
 }
 
+const formatCompactInr = (amount: number) => {
+  const value = Number(amount || 0)
+  if (!Number.isFinite(value)) return '₹0'
+
+  const sign = value < 0 ? '-' : ''
+  const absolute = Math.abs(value)
+  const compact = (num: number) => Number(num.toFixed(1)).toString()
+
+  if (absolute >= 10000000) return `₹${sign}${compact(absolute / 10000000)}Cr`
+  if (absolute >= 100000) return `₹${sign}${compact(absolute / 100000)}L`
+  if (absolute >= 1000) return `₹${sign}${compact(absolute / 1000)}k`
+  return `₹${sign}${Math.round(absolute)}`
+}
+
 // ─── EXISTING ROUTES ──────────────────────────────────────────────────────────
 
 router.get('/payments/project/:id/summary', requireAuth, async (req: AuthedRequest, res: Response) => {
@@ -383,7 +397,7 @@ router.post('/payments/fund-escrow-request', requireAuth, async (req: AuthedRequ
     await supabase.from('notifications').insert({
       user_id: dbUser.id,
       title: 'Escrow Funding Request Submitted',
-      message: `Your payment of ₹${parseFloat(amount).toLocaleString('en-IN')} for "${project.title}" is under verification. We'll update you within 2 business hours.`,
+      message: `Your payment of ${formatCompactInr(parseFloat(amount))} for "${project.title}" is under verification. We'll update you within 2 business hours.`,
       type: 'payment',
       action_url: '/builder/payments#escrow',
       is_read: false,

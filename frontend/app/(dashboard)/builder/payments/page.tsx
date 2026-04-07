@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useUser } from '@clerk/nextjs'
 import Link from 'next/link'
@@ -48,7 +49,7 @@ function isSupportedPaymentProof(file: File) {
 }
 
 function formatINR(n: number) {
-  return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 })
+  return abbreviateAmount(Number(n || 0))
 }
 
 function fmtDate(iso: string) {
@@ -119,7 +120,7 @@ function CopyButton({ text }: { text: string }) {
   }
   return (
     <button onClick={copy}
-      className="ml-2 text-xs px-2 py-0.5 rounded border border-border hover:border-primary transition-colors flex items-center gap-1">
+      className="ml-2 text-xs px-2 py-0.5 rounded border border-border/70 hover:border-primary transition-colors flex items-center gap-1">
       {copied ? <><CheckCheck className="w-3 h-3 text-primary" />Copied!</> : <><Copy className="w-3 h-3" />Copy</>}
     </button>
   )
@@ -134,7 +135,7 @@ function EscrowOverviewTab({ onFundProject }: { onFundProject: (id: string) => v
   const { months, loading: chartLoading } = useMonthlyCashflow()
 
   const stats = [
-    { label: 'TOTAL IN ESCROW', value: formatINR(summary?.total_in_escrow ?? 0), sub: `🔒 Secured across ${summary?.projects_count ?? 0} projects`, large: true, color: 'text-primary' },
+    { label: 'TOTAL IN ESCROW', value: formatINR(summary?.total_in_escrow ?? 0), sub: ` Secured across ${summary?.projects_count ?? 0} projects`, large: true, color: 'text-primary' },
     { label: 'TOTAL RELEASED', value: formatINR(summary?.total_released ?? 0), sub: 'Paid to contractors', large: true, color: 'text-green-400' },
     { label: 'PLATFORM FEES PAID', value: formatINR(summary?.total_fees ?? 0), sub: '2.5% per milestone', large: false, color: 'text-text' },
     { label: 'TDS DEDUCTED', value: formatINR(summary?.total_tds ?? 0), sub: 'Auto-deposited to IT Dept', large: false, color: 'text-text' },
@@ -146,7 +147,7 @@ function EscrowOverviewTab({ onFundProject }: { onFundProject: (id: string) => v
   return (
     <div className="space-y-8">
       {/* Summary card */}
-      <div className="rounded-xl border border-border bg-card p-6" style={{ borderLeft: '4px solid var(--primary)' }}>
+      <div className="rounded-xl border border-border/70 bg-card p-6" style={{ borderLeft: '4px solid var(--primary)' }}>
         {sumLoading ? (
           <div className="flex gap-4">
             {[...Array(5)].map((_, i) => (
@@ -189,7 +190,7 @@ function EscrowOverviewTab({ onFundProject }: { onFundProject: (id: string) => v
             {projects.map((p) => {
               const pct = p.escrow_amount > 0 ? Math.min(100, Math.round((p.released / p.escrow_amount) * 100)) : 0
               return (
-                <div key={p.id} className="rounded-xl border border-border bg-card p-5">
+                <div key={p.id} className="rounded-xl border border-border/70 bg-card p-5">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
                       <span className="font-semibold text-text">{p.title}</span>
@@ -217,24 +218,24 @@ function EscrowOverviewTab({ onFundProject }: { onFundProject: (id: string) => v
                   </div>
 
                   {p.contractor_name && (
-                    <p className="text-xs text-muted mb-3">👷 {p.contractor_name}</p>
+                    <p className="text-xs text-muted mb-3"> {p.contractor_name}</p>
                   )}
 
-                  <div className="flex items-center gap-2 pt-3 border-t border-border flex-wrap">
+                  <div className="flex items-center gap-2 pt-3 border-t border-border/70 flex-wrap">
                     {p.status === 'open' && p.escrow_amount === 0 ? (
                       <button onClick={() => onFundProject(p.id)}
                         className="px-4 py-2 rounded-xl bg-primary text-[#0B0F14] text-sm font-semibold hover:opacity-90 transition-opacity">
-                        💰 Fund This Project
+                         Fund This Project
                       </button>
                     ) : (
                       <button onClick={() => toast('Transactions tab coming')}
-                        className="px-4 py-2 rounded-xl border border-border text-sm text-text hover:bg-card transition-colors">
-                        📋 View Transactions
+                        className="px-4 py-2 rounded-xl border border-border/70 text-sm text-text hover:bg-card transition-colors">
+                         View Transactions
                       </button>
                     )}
                     <button onClick={() => toast('Statement download coming soon!')}
-                      className="px-4 py-2 rounded-xl border border-border text-sm text-muted hover:text-text transition-colors">
-                      📄 Download Statement
+                      className="px-4 py-2 rounded-xl border border-border/70 text-sm text-muted hover:text-text transition-colors">
+                       Download Statement
                     </button>
                   </div>
                 </div>
@@ -245,7 +246,7 @@ function EscrowOverviewTab({ onFundProject }: { onFundProject: (id: string) => v
       </div>
 
       {/* Monthly cashflow chart */}
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-xl border border-border/70 bg-card p-6">
         <h2 className="text-base font-semibold text-text mb-1">Monthly Escrow Activity</h2>
         <p className="text-sm text-muted mb-5">Last 6 months</p>
         {chartLoading ? (
@@ -290,12 +291,12 @@ function TransactionHistoryTab() {
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="rounded-xl border border-border bg-card p-4 flex flex-wrap items-end gap-3">
+      <div className="rounded-xl border border-border/70 bg-card p-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <label className="text-[10px] uppercase text-muted">Project</label>
           <select value={filters.project_id}
             onChange={e => setFilters(f => ({ ...f, project_id: e.target.value, page: 1 }))}
-            className="h-9 px-3 rounded-lg border border-border bg-surface text-sm text-text min-w-[160px]">
+            className="h-9 px-3 rounded-lg border border-border/70 bg-surface text-sm text-text min-w-[160px]">
             <option value="all">All Projects</option>
             {projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
@@ -304,7 +305,7 @@ function TransactionHistoryTab() {
           <label className="text-[10px] uppercase text-muted">Type</label>
           <select value={filters.type}
             onChange={e => setFilters(f => ({ ...f, type: e.target.value, page: 1 }))}
-            className="h-9 px-3 rounded-lg border border-border bg-surface text-sm text-text">
+            className="h-9 px-3 rounded-lg border border-border/70 bg-surface text-sm text-text">
             <option value="all">All Types</option>
             <option value="escrow_deposit">Escrow Deposit</option>
             <option value="milestone_release">Milestone Release</option>
@@ -315,32 +316,32 @@ function TransactionHistoryTab() {
         <div className="flex flex-col gap-1">
           <label className="text-[10px] uppercase text-muted">From</label>
           <input type="date" value={inputDates.from} onChange={e => setInputDates(d => ({ ...d, from: e.target.value }))}
-            className="h-9 px-3 rounded-lg border border-border bg-surface text-sm text-text" />
+            className="h-9 px-3 rounded-lg border border-border/70 bg-surface text-sm text-text" />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[10px] uppercase text-muted">To</label>
           <input type="date" value={inputDates.to} onChange={e => setInputDates(d => ({ ...d, to: e.target.value }))}
-            className="h-9 px-3 rounded-lg border border-border bg-surface text-sm text-text" />
+            className="h-9 px-3 rounded-lg border border-border/70 bg-surface text-sm text-text" />
         </div>
         <button onClick={applyDateFilter}
           className="h-9 px-4 rounded-lg bg-primary text-[#0B0F14] text-sm font-semibold">Search</button>
         <button onClick={() => toast('CSV export coming soon!')}
-          className="ml-auto h-9 px-4 rounded-lg border border-border text-sm text-muted hover:text-text transition-colors">
-          ⬇️ Export CSV
+          className="ml-auto h-9 px-4 rounded-lg border border-border/70 text-sm text-muted hover:text-text transition-colors">
+           Export CSV
         </button>
       </div>
 
       {/* Summary chips */}
       {!loading && (
         <div className="flex gap-2 flex-wrap">
-          <span className="text-xs px-3 py-1 rounded-full bg-surface border border-border text-muted">{total} transactions</span>
-          <span className="text-xs px-3 py-1 rounded-full bg-surface border border-border text-muted">Total: {formatINR(totalAmount)}</span>
-          <span className="text-xs px-3 py-1 rounded-full bg-surface border border-border text-muted">Fees: {formatINR(totalFees)}</span>
+          <span className="text-xs px-3 py-1 rounded-full bg-surface border border-border/70 text-muted">{total} transactions</span>
+          <span className="text-xs px-3 py-1 rounded-full bg-surface border border-border/70 text-muted">Total: {formatINR(totalAmount)}</span>
+          <span className="text-xs px-3 py-1 rounded-full bg-surface border border-border/70 text-muted">Fees: {formatINR(totalFees)}</span>
         </div>
       )}
 
       {/* Table */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <div className="rounded-xl border border-border/70 bg-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-surface">
@@ -353,7 +354,7 @@ function TransactionHistoryTab() {
             <tbody>
               {loading ? (
                 [...Array(6)].map((_, i) => (
-                  <tr key={i} className="border-t border-border">
+                  <tr key={i} className="border-t border-border/70">
                     {[...Array(9)].map((_, j) => (
                       <td key={j} className="px-4 py-3"><div className="h-4 rounded bg-surface animate-pulse" /></td>
                     ))}
@@ -369,7 +370,7 @@ function TransactionHistoryTab() {
                 const typeInfo = TX_TYPE_LABEL[tx.type] || { label: tx.type, cls: '' }
                 const isRelease = tx.type === 'milestone_release'
                 return (
-                  <tr key={tx.id} className={`border-t border-border hover:bg-primary/[0.03] transition-colors ${i % 2 === 1 ? 'bg-surface/30' : ''}`}>
+                  <tr key={tx.id} className={`border-t border-border/70 hover:bg-primary/[0.03] transition-colors ${i % 2 === 1 ? 'bg-surface' : ''}`}>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <p className="text-text">{day}</p><p className="text-[11px] text-muted">{year}</p>
                     </td>
@@ -389,11 +390,11 @@ function TransactionHistoryTab() {
                     <td className={`px-4 py-3 text-right whitespace-nowrap font-semibold text-sm ${isRelease ? 'text-green-400' : 'text-text'}`}>{formatINR(Number(tx.net_amount))}</td>
                     <td className="px-4 py-3">
                       <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${TX_STATUS_BADGE[tx.status] || ''}`}>
-                        {tx.status === 'completed' ? '✓ Done' : tx.status.charAt(0).toUpperCase() + tx.status.slice(1)}
+                        {tx.status === 'completed' ? ' Done' : tx.status.charAt(0).toUpperCase() + tx.status.slice(1)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => toast('PDF download coming soon!')} className="text-xs text-muted hover:text-primary transition-colors">📄 PDF</button>
+                      <button onClick={() => toast('PDF download coming soon!')} className="text-xs text-muted hover:text-primary transition-colors"> PDF</button>
                     </td>
                   </tr>
                 )
@@ -404,17 +405,17 @@ function TransactionHistoryTab() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+          <div className="flex items-center justify-between px-4 py-3 border-t border-border/70">
             <p className="text-xs text-muted">Page {filters.page} of {totalPages}</p>
             <div className="flex gap-2">
               <button disabled={filters.page <= 1}
                 onClick={() => setFilters(f => ({ ...f, page: f.page - 1 }))}
-                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center disabled:opacity-40 hover:bg-card transition-colors">
+                className="w-8 h-8 rounded-lg border border-border/70 flex items-center justify-center disabled:opacity-40 hover:bg-card transition-colors">
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button disabled={filters.page >= totalPages}
                 onClick={() => setFilters(f => ({ ...f, page: f.page + 1 }))}
-                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center disabled:opacity-40 hover:bg-card transition-colors">
+                className="w-8 h-8 rounded-lg border border-border/70 flex items-center justify-center disabled:opacity-40 hover:bg-card transition-colors">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -444,13 +445,13 @@ function TdsRecordsTab() {
       <div className="flex items-center gap-3">
         <label className="text-sm text-muted">Financial Year:</label>
         <select value={fy} onChange={e => setFy(e.target.value)}
-          className="h-9 px-3 rounded-lg border border-border bg-card text-sm text-text">
+          className="h-9 px-3 rounded-lg border border-border/70 bg-card text-sm text-text">
           {fyOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </div>
 
       {/* Summary card */}
-      <div className="rounded-xl border border-border bg-card p-6" style={{ borderLeft: '4px solid #3B82F6' }}>
+      <div className="rounded-xl border border-border/70 bg-card p-6" style={{ borderLeft: '4px solid #3B82F6' }}>
         <p className="font-semibold text-text mb-4">Financial Year {fy}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-5">
           <div>
@@ -471,15 +472,15 @@ function TdsRecordsTab() {
           <span>TDS under Section 194C is automatically deducted by HAQ from each milestone payment. Download Form 16A certificates for each contractor below.</span>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button onClick={() => toast('ZIP download coming soon!')} className="px-4 py-2 rounded-xl border border-border text-sm text-muted hover:text-text transition-colors">⬇️ Download All Form 16A (ZIP)</button>
-          <button onClick={() => toast('PDF report coming soon!')} className="px-4 py-2 rounded-xl border border-border text-sm text-muted hover:text-text transition-colors">⬇️ TDS Summary Report (PDF)</button>
+          <button onClick={() => toast('ZIP download coming soon!')} className="px-4 py-2 rounded-xl border border-border/70 text-sm text-muted hover:text-text transition-colors"> Download All Form 16A (ZIP)</button>
+          <button onClick={() => toast('PDF report coming soon!')} className="px-4 py-2 rounded-xl border border-border/70 text-sm text-muted hover:text-text transition-colors"> TDS Summary Report (PDF)</button>
         </div>
       </div>
 
       {/* Per-contractor table */}
       <div>
         <h2 className="text-base font-semibold text-text mb-3">TDS Deducted by Contractor — FY {fy}</h2>
-        <div className="rounded-xl border border-border bg-card overflow-hidden">
+        <div className="rounded-xl border border-border/70 bg-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-surface">
@@ -491,7 +492,7 @@ function TdsRecordsTab() {
               </thead>
               <tbody>
                 {loading ? [...Array(3)].map((_, i) => (
-                  <tr key={i} className="border-t border-border">
+                  <tr key={i} className="border-t border-border/70">
                     {[...Array(6)].map((_, j) => <td key={j} className="px-4 py-3"><div className="h-4 rounded bg-surface animate-pulse" /></td>)}
                   </tr>
                 )) : contractors.length === 0 ? (
@@ -501,18 +502,18 @@ function TdsRecordsTab() {
                 ) : contractors.map((c) => {
                   const rate = c.pan_verified ? '1%' : '20%'
                   return (
-                    <tr key={c.contractor_id} className="border-t border-border hover:bg-primary/[0.03] transition-colors">
+                    <tr key={c.contractor_id} className="border-t border-border/70 hover:bg-primary/[0.03] transition-colors">
                       <td className="px-4 py-3">
                         <p className="text-text">{c.contractor_name}</p>
                         <p className="text-[11px] text-muted">Individual</p>
                       </td>
                       <td className="px-4 py-3">
-                        {c.pan_verified ? <span className="text-green-400 text-xs">✅ PAN Verified</span> : <span className="text-red-400 text-xs">❌ No PAN (20% TDS)</span>}
+                        {c.pan_verified ? <span className="text-green-400 text-xs"> PAN Verified</span> : <span className="text-red-400 text-xs"> No PAN (20% TDS)</span>}
                       </td>
                       <td className="px-4 py-3 text-text">{formatINR(c.total_paid)}</td>
                       <td className="px-4 py-3"><span className={`text-sm font-semibold ${c.pan_verified ? 'text-green-400' : 'text-red-400'}`}>{rate}</span></td>
                       <td className="px-4 py-3 text-amber-400 font-semibold">{formatINR(c.tds_deducted)}</td>
-                      <td className="px-4 py-3"><button onClick={() => toast('Download coming soon!')} className="text-xs text-muted hover:text-primary transition-colors border border-border px-2 py-1 rounded-lg">⬇️ Download</button></td>
+                      <td className="px-4 py-3"><button onClick={() => toast('Download coming soon!')} className="text-xs text-muted hover:text-primary transition-colors border border-border/70 px-2 py-1 rounded-lg"> Download</button></td>
                     </tr>
                   )
                 })}
@@ -523,8 +524,8 @@ function TdsRecordsTab() {
       </div>
 
       {/* Info card */}
-      <div className="rounded-xl border border-border bg-card p-5">
-        <h3 className="font-semibold text-text flex items-center gap-2 mb-3"><Info className="w-4 h-4 text-primary" />💡 About TDS on HAQ</h3>
+      <div className="rounded-xl border border-border/70 bg-card p-5">
+        <h3 className="font-semibold text-text flex items-center gap-2 mb-3"><Info className="w-4 h-4 text-primary" /> About TDS on HAQ</h3>
         <ul className="text-sm text-muted space-y-1.5">
           {[
             'HAQ automatically deducts TDS under Section 194C when releasing milestone payments.',
@@ -654,14 +655,14 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
       <h2 className="text-xl font-bold text-text mb-2">Funding Request Submitted!</h2>
       <p className="text-muted mb-1">We will verify your payment within 2 business hours.</p>
       <p className="text-sm text-muted mb-6">You'll receive a notification once verified.</p>
-      <p className="text-xs font-mono bg-surface border border-border px-3 py-1.5 rounded-lg inline-block mb-8">Reference: HAQ-{projectIdShort}</p>
+      <p className="text-xs font-mono bg-surface border border-border/70 px-3 py-1.5 rounded-lg inline-block mb-8">Reference: HAQ-{projectIdShort}</p>
       <div className="flex gap-3 justify-center flex-wrap">
         <button onClick={() => { setSuccess(false); setStep(1); setSelectedProjectId(''); setAmount(''); setUtr(''); setScreenshotUrl(''); setConfirmed(false) }}
           className="px-5 py-2.5 rounded-xl bg-primary text-[#0B0F14] font-semibold text-sm">
           Back to Escrow Overview
         </button>
         <Link href={`/builder/projects/${selectedProjectId}`}
-          className="px-5 py-2.5 rounded-xl border border-border text-sm text-text">
+          className="px-5 py-2.5 rounded-xl border border-border/70 text-sm text-text">
           View Project
         </Link>
       </div>
@@ -674,7 +675,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
       <div className="flex items-center gap-2 mb-8">
         {[{n:1,label:'Select Project'},{n:2,label:'Review Amount'},{n:3,label:'Submit Payment'}].map((s, i) => (
           <div key={s.n} className="flex items-center gap-2">
-            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${step >= s.n ? 'bg-primary text-[#0B0F14]' : 'bg-surface border border-border text-muted'}`}>{s.n}</div>
+            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${step >= s.n ? 'bg-primary text-[#0B0F14]' : 'bg-surface border border-border/70 text-muted'}`}>{s.n}</div>
             <span className={`text-sm hidden sm:block ${step === s.n ? 'text-text font-medium' : 'text-muted'}`}>{s.label}</span>
             {i < 2 && <div className={`flex-1 h-px min-w-[24px] mx-1 ${step > s.n ? 'bg-primary' : 'bg-border'}`} />}
           </div>
@@ -704,7 +705,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-semibold text-text">{p.title}</span>
                       <div className="flex items-center gap-2">
-                        {isFullyFunded && <span className="text-xs text-green-400">✅ Fully Funded</span>}
+                        {isFullyFunded && <span className="text-xs text-green-400"> Fully Funded</span>}
                         <span className={`text-[11px] px-2 py-0.5 rounded-full ${STATUS_BADGE[p.status] || ''}`}>{p.status.replace('_', ' ')}</span>
                       </div>
                     </div>
@@ -731,7 +732,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
       {/* STEP 2 */}
       {step === 2 && selectedProject && (
         <div className="space-y-5">
-          <div className="rounded-xl border border-border bg-surface p-3 flex items-center justify-between">
+          <div className="rounded-xl border border-border/70 bg-surface p-3 flex items-center justify-between">
             <div>
               <p className="font-semibold text-text text-sm">{selectedProject.title}</p>
               <p className="text-xs text-muted">Budget {formatINR(selectedProject.total_amount)} • Funded {formatINR(selectedProject.escrow_amount)}</p>
@@ -739,7 +740,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
             <span className={`text-[11px] px-2 py-0.5 rounded-full ${STATUS_BADGE[selectedProject.status] || ''}`}>{selectedProject.status.replace('_', ' ')}</span>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+          <div className="rounded-xl border border-border/70 bg-card p-6 space-y-4">
             <div>
               <div className="flex justify-between text-sm mb-1">
                 <span className="text-muted">Project Budget</span><span className="text-text">{formatINR(selectedProject.total_amount)}</span>
@@ -747,14 +748,14 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
               <div className="flex justify-between text-sm mb-2">
                 <span className="text-muted">Currently Funded</span><span className="text-text">{formatINR(selectedProject.escrow_amount)}</span>
               </div>
-              <div className="border-t border-border pt-2 flex justify-between">
+              <div className="border-t border-border/70 pt-2 flex justify-between">
                 <span className="text-sm text-muted">Remaining to Fund</span>
                 <span className="text-lg font-bold text-primary">{formatINR(needed)}</span>
               </div>
             </div>
             <div>
               <label className="text-xs text-muted mb-1 block">Amount to Fund</label>
-              <div className="flex items-center border border-border rounded-xl bg-surface overflow-hidden">
+              <div className="flex items-center border border-border/70 rounded-xl bg-surface overflow-hidden">
                 <span className="px-3 text-muted text-sm">₹</span>
                 <input type="number" value={amount} onChange={e => setAmount(e.target.value)}
                   min={10000} max={needed || undefined}
@@ -769,7 +770,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
           </div>
 
           <div className="flex gap-3 justify-between">
-            <button onClick={() => setStep(1)} className="px-5 py-2.5 rounded-xl border border-border text-sm text-muted hover:text-text">← Back</button>
+            <button onClick={() => setStep(1)} className="px-5 py-2.5 rounded-xl border border-border/70 text-sm text-muted hover:text-text">← Back</button>
             <button disabled={!amount || parseFloat(amount) < 10000}
               onClick={() => setStep(3)}
               className="px-6 py-2.5 rounded-xl bg-primary text-[#0B0F14] text-sm font-semibold disabled:opacity-40">
@@ -783,10 +784,10 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
       {step === 3 && selectedProject && (
         <div className="space-y-5">
           {/* Bank details */}
-          <div className="rounded-xl border border-border bg-card p-5" style={{ borderLeft: '4px solid var(--primary)' }}>
+          <div className="rounded-xl border border-border/70 bg-card p-5" style={{ borderLeft: '4px solid var(--primary)' }}>
             <h3 className="font-semibold text-text mb-1">Transfer funds to HAQ Escrow Account</h3>
             <p className="text-xs text-muted mb-4">Use NEFT, RTGS, or IMPS from your bank account.</p>
-            <div className="font-mono text-xs space-y-2.5 bg-surface rounded-xl p-4 border border-border">
+            <div className="font-mono text-xs space-y-2.5 bg-surface rounded-xl p-4 border border-border/70">
               {[
                 ['Account Name', 'HAQ Private Limited — Escrow A/c'],
                 ['Bank', ESCROW_BANK],
@@ -814,7 +815,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
               <label className="text-xs text-muted mb-1 block">UTR / Transaction Reference Number <span className="text-red-400">*</span></label>
               <input type="text" value={utr} onChange={e => setUtr(e.target.value)}
                 placeholder="e.g. HDFC2026012800123456"
-                className="w-full h-10 px-3 rounded-xl border border-border bg-surface text-sm text-text outline-none focus:border-primary transition-colors" />
+                className="w-full h-10 px-3 rounded-xl border border-border/70 bg-surface text-sm text-text outline-none focus:border-primary transition-colors" />
               <p className="text-[11px] text-muted mt-1">The 12-22 digit reference from your bank transfer</p>
             </div>
 
@@ -828,7 +829,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
                 ) : (
                   <>
                     <Upload className="w-6 h-6 text-muted mx-auto mb-2" />
-                    <p className="text-sm text-muted">📎 Drop screenshot here or click to browse</p>
+                    <p className="text-sm text-muted"> Drop screenshot here or click to browse</p>
                     <p className="text-xs text-muted mt-1">JPEG, PNG, WebP, HEIC, PDF — max 10MB</p>
                   </>
                 )}
@@ -860,7 +861,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
           </div>
 
           <div className="flex gap-3 justify-between">
-            <button onClick={() => setStep(2)} className="px-5 py-2.5 rounded-xl border border-border text-sm text-muted hover:text-text">← Back</button>
+            <button onClick={() => setStep(2)} className="px-5 py-2.5 rounded-xl border border-border/70 text-sm text-muted hover:text-text">← Back</button>
             <button
               disabled={!utr || utr.length < 8 || !screenshotUrl || !confirmed || submitting || uploading}
               onClick={handleSubmit}
@@ -878,10 +879,10 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
 // MAIN PAGE
 // ──────────────────────────────────────────────
 const TABS = [
-  { id: 'escrow',       label: '💰 Escrow Overview' },
-  { id: 'transactions', label: '📋 Transaction History' },
-  { id: 'tds',          label: '🧾 TDS Records' },
-  { id: 'fund',         label: '🏦 Fund Escrow' },
+  { id: 'escrow',       label: ' Escrow Overview' },
+  { id: 'transactions', label: ' Transaction History' },
+  { id: 'tds',          label: ' TDS Records' },
+  { id: 'fund',         label: ' Fund Escrow' },
 ]
 
 export default function PaymentsPage() {
@@ -907,7 +908,7 @@ export default function PaymentsPage() {
   return (
     <div className="fade-up space-y-6">
       {/* Tab nav */}
-      <div className="flex border-b border-border overflow-x-auto">
+      <div className="flex border-b border-border/70 overflow-x-auto">
         {TABS.map(tab => (
           <button key={tab.id}
             onClick={() => switchTab(tab.id)}

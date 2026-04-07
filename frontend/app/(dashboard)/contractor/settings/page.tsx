@@ -13,7 +13,7 @@ export default function ContractorSettings() {
   return (
     <div className="page-content space-y-6 max-w-2xl">
       {/* Account Information */}
-      <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+      <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
         <h3 className="font-semibold text-text">Account Information</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -38,12 +38,12 @@ export default function ContractorSettings() {
       </div>
 
       {/* Sign Out */}
-      <div className="rounded-2xl border border-border bg-card p-5">
+      <div className="rounded-2xl border border-border/70 bg-card p-5">
         <h3 className="font-semibold text-text mb-1">Sign Out</h3>
         <p className="text-xs text-muted mb-4">You will be redirected to the sign-in page.</p>
         <button
           onClick={() => signOut({ redirectUrl: '/' })}
-          className="flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors"
+          className="flex items-center gap-2 rounded-xl border border-border/70 px-4 py-2.5 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors"
         >
           <LogOut className="w-4 h-4" /> Sign Out
         </button>
@@ -81,7 +81,7 @@ export default function ContractorSettings() {
               </button>
               <button
                 onClick={() => setConfirmDelete(false)}
-                className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text"
+                className="rounded-xl border border-border/70 px-4 py-2 text-sm font-medium text-muted hover:text-text"
               >
                 Cancel
               </button>

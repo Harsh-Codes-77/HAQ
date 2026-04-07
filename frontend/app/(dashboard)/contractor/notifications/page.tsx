@@ -23,17 +23,17 @@ const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}
 
 const FILTER_TABS: Array<{ value: NotificationTypeFilter; label: string }> = [
   { value: 'all', label: 'All' },
-  { value: 'payment', label: 'Payments 💰' },
-  { value: 'milestone', label: 'Milestones 🏗️' },
-  { value: 'system', label: 'Updates ⚙️' },
+  { value: 'payment', label: 'Payments ' },
+  { value: 'milestone', label: 'Milestones ' },
+  { value: 'system', label: 'Updates ' },
 ]
 
 const iconForType = (type: NotificationItem['type']) => {
   switch (type) {
-    case 'payment': return { emoji: '💰', bg: 'rgba(34,197,94,0.15)' }
-    case 'milestone': return { emoji: '🏗️', bg: 'color-mix(in oklab, var(--primary), transparent 85%)' }
-    case 'review': return { emoji: '⭐', bg: 'rgba(139,92,246,0.15)' }
-    default: return { emoji: '⚙️', bg: 'rgba(107,114,128,0.15)' }
+    case 'payment': return { emoji: '', bg: 'rgba(34,197,94,0.15)' }
+    case 'milestone': return { emoji: '', bg: 'color-mix(in oklab, var(--primary), transparent 85%)' }
+    case 'review': return { emoji: '', bg: 'rgba(139,92,246,0.15)' }
+    default: return { emoji: '', bg: 'rgba(107,114,128,0.15)' }
   }
 }
 
@@ -140,14 +140,14 @@ export default function ContractorNotificationsPage() {
           )}
         </div>
         {totalUnread > 0 && (
-          <button onClick={markAllRead} className="rounded-xl border border-border px-3 py-2 text-sm text-muted hover:text-text">
+          <button onClick={markAllRead} className="rounded-xl border border-border/70 px-3 py-2 text-sm text-muted hover:text-text">
             Mark All Read
           </button>
         )}
       </div>
 
       {/* Filter tabs */}
-      <div className="border-b border-border">
+      <div className="border-b border-border/70">
         <div className="flex gap-0">
           {FILTER_TABS.map((tab) => (
             <button
@@ -166,11 +166,11 @@ export default function ContractorNotificationsPage() {
       {loading && page === 1 ? (
         <div className="space-y-2">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-20 animate-pulse rounded-xl border border-border bg-card" />
+            <div key={i} className="h-20 animate-pulse rounded-xl border border-border/70 bg-card" />
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red">⚠️ {error}</div>
+        <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red"> {error}</div>
       ) : noData ? (
         <div className="rounded-xl border border-dashed border-border bg-card py-14 text-center">
           <Bell className="mx-auto h-12 w-12 text-muted" />
@@ -215,7 +215,7 @@ export default function ContractorNotificationsPage() {
                         <div className="flex items-center gap-2">
                           {unread && <span className="notification-dot h-2 w-2 rounded-full bg-blue-400" />}
                           {notification.action_url && (
-                            <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-border text-muted">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-border/70 text-muted">
                               <ArrowRight className="h-3.5 w-3.5" />
                             </span>
                           )}
@@ -239,7 +239,7 @@ export default function ContractorNotificationsPage() {
               <button
                 onClick={() => setPage((p) => p + 1)}
                 disabled={loading}
-                className="rounded-xl border border-border px-4 py-2 text-sm text-muted hover:text-text disabled:opacity-60"
+                className="rounded-xl border border-border/70 px-4 py-2 text-sm text-muted hover:text-text disabled:opacity-60"
               >
                 {loading ? 'Loading...' : 'Load More'}
               </button>

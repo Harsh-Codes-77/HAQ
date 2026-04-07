@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useRef, useState, useEffect, type ChangeEvent } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { resolveApiBase } from '@/lib/api'
@@ -65,7 +66,7 @@ export default function AdminTDSPage() {
     gsap.fromTo('.tds-row', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power2.out' })
   }, { scope: containerRef, dependencies: [loading, logs] })
 
-  const formatAmount = (val: number) => `₹${val.toLocaleString('en-IN')}`
+  const formatAmount = (value: number) => abbreviateAmount(Number(value || 0))
 
   const filteredLogs = logs.filter(l => 
     l.builder_name.toLowerCase().includes(search.toLowerCase()) || 
@@ -86,8 +87,8 @@ export default function AdminTDSPage() {
       `Project: ${log.project_title} (${log.project_id})`,
       `Builder: ${log.builder_name} | PAN: ${log.builder_pan}`,
       `Contractor: ${log.contractor_name} | PAN: ${log.contractor_pan}`,
-      `Base Amount: ₹${log.base_amount.toLocaleString('en-IN')}`,
-      `TDS Amount: ₹${log.tds_amount.toLocaleString('en-IN')}`,
+      `Base Amount: ${abbreviateAmount(log.base_amount)}`,
+      `TDS Amount: ${abbreviateAmount(log.tds_amount)}`,
       `TDS Rate: ${log.tds_rate}%`,
       `Status: ${log.status}`,
       `Created At: ${new Date(log.created_at).toISOString()}`,

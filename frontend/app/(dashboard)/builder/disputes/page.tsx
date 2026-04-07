@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -53,7 +54,7 @@ type UploadedEvidence = {
 
 const MAX_EVIDENCE_FILE_SIZE = 5 * 1024 * 1024
 
-const formatINR = (value: number) => `₹${Number(value || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const getRelativeTime = (iso: string) => {
   const ms = Date.now() - new Date(iso).getTime()
@@ -179,7 +180,7 @@ function DisputeTimeline({ status }: { status: string }) {
                   }`}
                   style={isFinalEscalated ? { borderColor: '#8B5CF6', color: '#8B5CF6' } : undefined}
                 >
-                  {isCompleted ? '✓' : index + 1}
+                  {isCompleted ? '' : index + 1}
                   {isCurrent && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary animate-ping" />}
                 </span>
               </div>
@@ -317,7 +318,7 @@ function RaiseDisputeModal({
         { headers: authHeaders(user.id) },
       )
 
-      toast.success('Dispute submitted. HAQ team has been notified. ⚖️')
+      toast.success('Dispute submitted. HAQ team has been notified. ')
       closeWithAnimation()
       onSubmitted()
     } catch (err: any) {
@@ -334,13 +335,13 @@ function RaiseDisputeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div ref={modalRef} className="w-full max-w-[520px] rounded-2xl border border-border bg-card p-5 shadow-2xl">
+      <div ref={modalRef} className="w-full max-w-[520px] rounded-2xl border border-border/70 bg-card p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-syne text-xl font-bold text-text">Raise a Dispute</h3>
           <button
             type="button"
             onClick={closeWithAnimation}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted hover:text-text"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/70 text-muted hover:text-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -348,12 +349,12 @@ function RaiseDisputeModal({
 
         <div className="mb-4 rounded-xl border border-red/30 bg-red/10 p-3" style={{ borderLeft: '4px solid #EF4444' }}>
           <p className="text-sm text-red leading-relaxed">
-            ⚠️ Use disputes only when direct communication has failed. Raising a dispute freezes the associated milestone payment until resolution. All actions are permanently logged.
+             Use disputes only when direct communication has failed. Raising a dispute freezes the associated milestone payment until resolution. All actions are permanently logged.
           </p>
         </div>
 
         {!hasProjects ? (
-          <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+          <div className="rounded-xl border border-border/70 bg-surface p-4 text-sm text-muted">
             You have no active projects with contractors to dispute.
           </div>
         ) : (
@@ -366,7 +367,7 @@ function RaiseDisputeModal({
                   setProjectId(e.target.value)
                   setMilestoneId('')
                 }}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none focus:border-primary"
+                className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none focus:border-primary"
               >
                 <option value="">Select a project</option>
                 {projects.map((project) => (
@@ -383,7 +384,7 @@ function RaiseDisputeModal({
                 value={milestoneId}
                 onChange={(e) => setMilestoneId(e.target.value)}
                 disabled={!projectId || loadingMilestones}
-                className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-text outline-none focus:border-primary disabled:opacity-60"
+                className="h-10 w-full rounded-xl border border-border/70 bg-surface px-3 text-sm text-text outline-none focus:border-primary disabled:opacity-60"
               >
                 <option value="">{loadingMilestones ? 'Loading milestones...' : 'Select milestone'}</option>
                 {milestones.map((milestone) => (
@@ -404,7 +405,7 @@ function RaiseDisputeModal({
                 value={description}
                 onChange={(e) => setDescription(e.target.value.slice(0, 1000))}
                 placeholder="Clearly describe what went wrong. e.g., The electrical wiring in rooms 3 and 4 was done incorrectly."
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+                className="w-full rounded-xl border border-border/70 bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
               />
               <p className="mt-1 text-right text-xs text-muted">{description.length}/1000</p>
             </div>
@@ -426,7 +427,7 @@ function RaiseDisputeModal({
               {!!evidence.length && (
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {evidence.map((item, index) => (
-                    <div key={`${item.url}-${index}`} className="flex items-center gap-2 rounded-lg border border-border bg-card p-2">
+                    <div key={`${item.url}-${index}`} className="flex items-center gap-2 rounded-lg border border-border/70 bg-card p-2">
                       {item.preview ? (
                         <img src={item.preview} alt={item.name} className="h-10 w-10 rounded object-cover" />
                       ) : (
@@ -450,11 +451,11 @@ function RaiseDisputeModal({
           </div>
         )}
 
-        <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+        <div className="mt-5 flex justify-end gap-2 border-t border-border/70 pt-4">
           <button
             type="button"
             onClick={closeWithAnimation}
-            className="rounded-xl border border-border px-4 py-2 text-sm text-muted hover:text-text"
+            className="rounded-xl border border-border/70 px-4 py-2 text-sm text-muted hover:text-text"
           >
             Cancel
           </button>
@@ -543,7 +544,7 @@ function AddEvidenceModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl">
+      <div className="w-full max-w-lg rounded-2xl border border-border/70 bg-card p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-syne text-xl font-bold text-text">Add Evidence • #{dispute.short_id}</h3>
           <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-surface hover:text-text"><X className="h-4 w-4" /></button>
@@ -554,7 +555,7 @@ function AddEvidenceModal({
           value={message}
           onChange={(e) => setMessage(e.target.value.slice(0, 1000))}
           placeholder="Add additional context for this evidence..."
-          className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
+          className="w-full rounded-xl border border-border/70 bg-surface px-3 py-2 text-sm text-text outline-none focus:border-primary"
         />
         <p className="mt-1 text-right text-xs text-muted">{message.length}/1000</p>
 
@@ -574,7 +575,7 @@ function AddEvidenceModal({
         {!!evidence.length && (
           <div className="mt-2 space-y-2">
             {evidence.map((item, index) => (
-              <div key={`${item.url}-${index}`} className="flex items-center gap-2 rounded-lg border border-border bg-surface p-2">
+              <div key={`${item.url}-${index}`} className="flex items-center gap-2 rounded-lg border border-border/70 bg-surface p-2">
                 <p className="min-w-0 flex-1 truncate text-xs text-text">{item.name}</p>
                 <button
                   type="button"
@@ -591,7 +592,7 @@ function AddEvidenceModal({
         {error && <p className="mt-3 rounded-lg border border-red/30 bg-red/10 px-3 py-2 text-xs text-red">{error}</p>}
 
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-sm text-muted">Cancel</button>
+          <button type="button" onClick={onClose} className="rounded-xl border border-border/70 px-4 py-2 text-sm text-muted">Cancel</button>
           <button
             type="button"
             onClick={handleSubmit}
@@ -736,7 +737,7 @@ export default function BuilderDisputesPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-card p-4 md:grid-cols-4">
         {[
           { label: 'Open', value: counts.open, color: '#EF4444' },
           { label: 'Under Review', value: counts.under_review, color: 'var(--primary)' },
@@ -750,7 +751,7 @@ export default function BuilderDisputesPage() {
         ))}
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-3">
+      <div className="rounded-xl border border-border/70 bg-card p-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">
             {DISPUTE_STATUSES.map((option) => {
@@ -782,7 +783,7 @@ export default function BuilderDisputesPage() {
                 setProjectFilter(e.target.value)
                 setPage(1)
               }}
-              className="h-9 rounded-lg border border-border bg-surface px-3 text-sm text-text outline-none"
+              className="h-9 rounded-lg border border-border/70 bg-surface px-3 text-sm text-text outline-none"
             >
               <option value="all">All Projects</option>
               {projects.map((project) => (
@@ -796,7 +797,7 @@ export default function BuilderDisputesPage() {
                 setSort(e.target.value as SortType)
                 setPage(1)
               }}
-              className="h-9 rounded-lg border border-border bg-surface px-3 text-sm text-text outline-none"
+              className="h-9 rounded-lg border border-border/70 bg-surface px-3 text-sm text-text outline-none"
             >
               <option value="newest">Newest First</option>
               <option value="oldest">Oldest First</option>
@@ -809,7 +810,7 @@ export default function BuilderDisputesPage() {
       {loading ? (
         <div className="space-y-3">
           {[...Array(3)].map((_, idx) => (
-            <div key={idx} className="rounded-xl border border-border bg-card p-5">
+            <div key={idx} className="rounded-xl border border-border/70 bg-card p-5">
               <div className="h-3 w-1/3 animate-pulse rounded bg-surface" />
               <div className="mt-3 h-6 w-2/3 animate-pulse rounded bg-surface" />
               <div className="mt-4 h-14 animate-pulse rounded bg-surface" />
@@ -818,7 +819,7 @@ export default function BuilderDisputesPage() {
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red">⚠️ {error}</div>
+        <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red"> {error}</div>
       ) : disputes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card py-14 text-center">
           <Scale className="mx-auto h-12 w-12 text-muted" />
@@ -835,7 +836,7 @@ export default function BuilderDisputesPage() {
                 setSort('newest')
                 setPage(1)
               }}
-              className="mt-3 rounded-lg border border-border px-3 py-1.5 text-sm text-muted hover:text-text"
+              className="mt-3 rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted hover:text-text"
             >
               Clear Filters
             </button>
@@ -851,7 +852,7 @@ export default function BuilderDisputesPage() {
             return (
               <article
                 key={dispute.id}
-                className="dispute-card rounded-xl border border-border bg-card p-5"
+                className="dispute-card rounded-xl border border-border/70 bg-card p-5"
                 style={{ borderLeft: `4px solid ${getStatusAccent(dispute.status)}` }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -877,11 +878,11 @@ export default function BuilderDisputesPage() {
 
                 {isUrgent && (
                   <div className="mt-3 rounded-lg border border-red/30 bg-red/10 p-3 text-sm text-red">
-                    ⚠️ This dispute has been open for {Math.max(2, elapsedDays)} days without contractor response. HAQ admin has been notified.
+                     This dispute has been open for {Math.max(2, elapsedDays)} days without contractor response. HAQ admin has been notified.
                   </div>
                 )}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
                   <Link
                     href={`/builder/disputes/${dispute.id}`}
                     className="rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
@@ -894,7 +895,7 @@ export default function BuilderDisputesPage() {
                       <button
                         type="button"
                         onClick={() => setEvidenceTarget(dispute)}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted hover:text-text"
+                        className="rounded-lg border border-border/70 px-3 py-1.5 text-xs text-muted hover:text-text"
                       >
                         Add Evidence
                       </button>
@@ -910,7 +911,7 @@ export default function BuilderDisputesPage() {
 
                   {(dispute.status === 'resolved_builder' || dispute.status === 'resolved_contractor') && dispute.resolution_notes && (
                     <p className="rounded-lg border border-green/30 bg-green/10 px-3 py-1.5 text-xs text-green">
-                      ✓ Resolved: {truncate(dispute.resolution_notes, 60)}
+                       Resolved: {truncate(dispute.resolution_notes, 60)}
                     </p>
                   )}
                 </div>
@@ -924,7 +925,7 @@ export default function BuilderDisputesPage() {
                 type="button"
                 onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                 disabled={page <= 1}
-                className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted disabled:opacity-40"
+                className="rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted disabled:opacity-40"
               >
                 Prev
               </button>
@@ -933,7 +934,7 @@ export default function BuilderDisputesPage() {
                 type="button"
                 onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
                 disabled={page >= totalPages}
-                className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted disabled:opacity-40"
+                className="rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted disabled:opacity-40"
               >
                 Next
               </button>

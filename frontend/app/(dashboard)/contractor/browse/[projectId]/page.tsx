@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -8,7 +9,7 @@ import { useUser } from '@clerk/nextjs'
 import { ArrowLeft, MapPin, IndianRupee, Calendar, CheckCircle2, Loader2, AlertCircle, Building2, Clock } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-const formatINR = (v: number) => `₹${(v || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const resolveApiBase = () => {
   const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
@@ -59,7 +60,7 @@ export default function ProjectApplyPage() {
         { headers: authHeaders(user.id) }
       )
       setApplied(true)
-      toast.success('Application submitted! The builder will be notified. 🎉')
+      toast.success('Application submitted! The builder will be notified. ')
     } catch (err: any) {
       toast.error(err?.response?.data?.error || 'Failed to submit. Please try again.')
     } finally {
@@ -102,7 +103,7 @@ export default function ProjectApplyPage() {
           </p>
           <div className="mt-6 flex gap-3">
             <Link href="/contractor/browse" className="btn-primary px-4 py-2 text-sm">Browse More Projects</Link>
-            <Link href="/contractor" className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text">Dashboard</Link>
+            <Link href="/contractor" className="rounded-xl border border-border/70 px-4 py-2 text-sm font-medium text-muted hover:text-text">Dashboard</Link>
           </div>
         </div>
       </div>
@@ -121,7 +122,7 @@ export default function ProjectApplyPage() {
         {/* Left: Application Form */}
         <div className="space-y-5">
           {/* Project Summary Header */}
-          <div className="rounded-2xl border border-border bg-card p-5">
+          <div className="rounded-2xl border border-border/70 bg-card p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs text-muted capitalize mb-1">
@@ -151,7 +152,7 @@ export default function ProjectApplyPage() {
           </div>
 
           {/* Cover Message */}
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+          <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-text">Cover Message <span className="text-red-400">*</span></h3>
               <span className="text-xs text-muted">min 100 characters</span>
@@ -161,15 +162,15 @@ export default function ProjectApplyPage() {
               onChange={(e) => setCoverMessage(e.target.value)}
               placeholder="Introduce yourself and explain why you're the right fit for this project. Mention your relevant experience, previous similar projects, and how you plan to approach the work..."
               rows={6}
-              className="w-full rounded-xl border border-border bg-bg px-4 py-3 text-sm text-text placeholder:text-muted resize-none focus:outline-none focus:border-primary/50 transition-colors"
+              className="w-full rounded-xl border border-border/70 bg-bg px-4 py-3 text-sm text-text placeholder:text-muted resize-none focus:outline-none focus:border-primary/50 transition-colors"
             />
             <p className={`text-xs ${coverMessage.length < 100 ? 'text-muted' : 'text-[#22C55E]'}`}>
-              {coverMessage.length}/100+ characters {coverMessage.length >= 100 && '✓'}
+              {coverMessage.length}/100+ characters {coverMessage.length >= 100 && ''}
             </p>
           </div>
 
           {/* Confirmations */}
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+          <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-3">
             <h3 className="font-semibold text-text">Confirm Details</h3>
 
             <label className="flex items-start gap-3 cursor-pointer py-2 border-b border-border/40">
@@ -210,7 +211,7 @@ export default function ProjectApplyPage() {
         {/* Right: Project Details Sidebar */}
         <div className="space-y-4">
           {/* Builder Info */}
-          <div className="rounded-2xl border border-border bg-card p-5">
+          <div className="rounded-2xl border border-border/70 bg-card p-5">
             <h4 className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">Builder Info</h4>
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-sm font-bold text-primary">
@@ -221,14 +222,14 @@ export default function ProjectApplyPage() {
                 <p className="text-xs text-muted">{project.builder_city}</p>
               </div>
             </div>
-            <div className="mt-3 border-t border-border/50 pt-3">
+            <div className="mt-3 border-t border-border/70 pt-3">
               <p className="text-xs text-muted">{project.builder_projects_posted} project{project.builder_projects_posted !== 1 ? 's' : ''} posted on HAQ</p>
             </div>
           </div>
 
           {/* Requirements */}
           {project.requirements && (
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-border/70 bg-card p-5">
               <h4 className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">Requirements</h4>
               <div className="space-y-2 text-xs">
                 {project.requirements.gst_required && (
@@ -254,7 +255,7 @@ export default function ProjectApplyPage() {
                     <p className="text-muted mb-1">Specializations needed:</p>
                     <div className="flex flex-wrap gap-1">
                       {project.requirements.specializations.map((s: string) => (
-                        <span key={s} className="rounded-lg bg-card border border-border px-2 py-0.5 text-[10px] text-text">{s}</span>
+                        <span key={s} className="rounded-lg bg-card border border-border/70 px-2 py-0.5 text-[10px] text-text">{s}</span>
                       ))}
                     </div>
                   </div>
@@ -265,7 +266,7 @@ export default function ProjectApplyPage() {
 
           {/* Milestones Preview */}
           {milestones.length > 0 && (
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-border/70 bg-card p-5">
               <h4 className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">{milestones.length} Milestones</h4>
               <div className="space-y-2">
                 {milestones.slice(0, 5).map((m: any, i: number) => (
@@ -283,7 +284,7 @@ export default function ProjectApplyPage() {
 
           {/* Note to Contractors */}
           {project.note_to_contractors && (
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-border/70 bg-card p-5">
               <h4 className="text-xs uppercase tracking-wide text-muted font-semibold mb-2">Note from Builder</h4>
               <p className="text-xs text-muted italic">&ldquo;{project.note_to_contractors}&rdquo;</p>
             </div>

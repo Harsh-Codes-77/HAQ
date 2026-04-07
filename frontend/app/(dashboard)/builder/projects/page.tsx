@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import { useRouter } from 'next/navigation'
@@ -83,9 +84,9 @@ const sortOptions = [
 ]
 
 const statusStyles: Record<ProjectStatus, string> = {
-  open: 'bg-white/5 text-muted border border-border',
+  open: 'bg-surface text-muted border border-border/70',
   funded: 'bg-[rgba(63,185,80,0.12)] text-[#3FB950] border border-[rgba(63,185,80,0.35)]',
-  in_progress: 'bg-white/5 text-[#9BA3AF] border border-border',
+  in_progress: 'bg-surface text-[#9BA3AF] border border-border/70',
   completed: 'bg-[rgba(34,197,94,0.12)] text-[#22C55E] border border-[rgba(34,197,94,0.3)]',
   disputed: 'bg-[rgba(239,68,68,0.12)] text-[#EF4444] border border-[rgba(239,68,68,0.3)]',
   cancelled: 'bg-[rgba(107,114,128,0.12)] text-[#6B7280] border border-[rgba(107,114,128,0.3)]',
@@ -98,7 +99,7 @@ const typeMeta: Record<ProjectType, { label: string; icon: typeof House }> = {
   renovation: { label: 'Renovation', icon: Hammer },
 }
 
-const formatINR = (value: number) => `₹${(value || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const formatDate = (value?: string | null) => {
   if (!value) return '—'
@@ -367,7 +368,7 @@ export default function BuilderProjectsPage() {
           onClick={() => router.push('/builder/payments')}
           className="btn-primary w-full rounded-xl px-3 py-2 text-sm"
         >
-          💰 Fund Escrow
+           Fund Escrow
         </button>
       )
     }
@@ -379,7 +380,7 @@ export default function BuilderProjectsPage() {
           onClick={() => router.push('/builder/contractors')}
           className="w-full rounded-xl border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10"
         >
-          🔍 Browse Contractors
+           Browse Contractors
         </button>
       )
     }
@@ -392,7 +393,7 @@ export default function BuilderProjectsPage() {
             onClick={() => router.push(`/builder/projects/${project.id}`)}
             className="btn-primary w-full rounded-xl px-3 py-2 text-sm"
           >
-            ✅ Review {pending} Milestone{pending > 1 ? 's' : ''}
+             Review {pending} Milestone{pending > 1 ? 's' : ''}
           </button>
         )
       }
@@ -401,9 +402,9 @@ export default function BuilderProjectsPage() {
         <button
           type="button"
           onClick={() => router.push(`/builder/projects/${project.id}`)}
-          className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text hover:bg-card"
+          className="w-full rounded-xl border border-border/70 px-3 py-2 text-sm font-semibold text-text hover:bg-card"
         >
-          📋 View Milestones
+           View Milestones
         </button>
       )
     }
@@ -413,9 +414,9 @@ export default function BuilderProjectsPage() {
         <button
           type="button"
           onClick={() => router.push(`/builder/projects/${project.id}`)}
-          className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text hover:bg-card"
+          className="w-full rounded-xl border border-border/70 px-3 py-2 text-sm font-semibold text-text hover:bg-card"
         >
-          📊 View Report
+           View Report
         </button>
       )
     }
@@ -427,7 +428,7 @@ export default function BuilderProjectsPage() {
           onClick={() => router.push(`/builder/disputes?project=${project.id}`)}
           className="w-full rounded-xl border border-[rgba(239,68,68,0.45)] px-3 py-2 text-sm font-semibold text-[#EF4444] hover:bg-[rgba(239,68,68,0.08)]"
         >
-          ⚠️ View Dispute
+           View Dispute
         </button>
       )
     }
@@ -436,9 +437,9 @@ export default function BuilderProjectsPage() {
       <button
         type="button"
         onClick={() => router.push(`/builder/projects/${project.id}`)}
-        className="w-full rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text hover:bg-card"
+        className="w-full rounded-xl border border-border/70 px-3 py-2 text-sm font-semibold text-text hover:bg-card"
       >
-        📁 View Details
+         View Details
       </button>
     )
   }
@@ -482,14 +483,14 @@ export default function BuilderProjectsPage() {
               value={rawSearch}
               onChange={(event) => setSearchValue(event.target.value)}
               placeholder="Search by project name or ID..."
-              className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm text-text outline-none transition focus:border-primary"
+              className="h-10 w-full rounded-xl border border-border/70 bg-card pl-9 pr-3 text-sm text-text outline-none transition focus:border-primary"
             />
           </div>
 
           <select
             value={status}
             onChange={(event) => setStatusFilter(event.target.value)}
-            className="h-10 min-w-[140px] rounded-xl border border-border bg-card px-3 text-sm text-text outline-none focus:border-primary"
+            className="h-10 min-w-[140px] rounded-xl border border-border/70 bg-card px-3 text-sm text-text outline-none focus:border-primary"
           >
             {statusOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -501,7 +502,7 @@ export default function BuilderProjectsPage() {
           <select
             value={type}
             onChange={(event) => setTypeFilter(event.target.value)}
-            className="h-10 min-w-[130px] rounded-xl border border-border bg-card px-3 text-sm text-text outline-none focus:border-primary"
+            className="h-10 min-w-[130px] rounded-xl border border-border/70 bg-card px-3 text-sm text-text outline-none focus:border-primary"
           >
             {typeOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -513,7 +514,7 @@ export default function BuilderProjectsPage() {
           <select
             value={sort}
             onChange={(event) => setSortFilter(event.target.value as SortMode)}
-            className="h-10 min-w-[140px] rounded-xl border border-border bg-card px-3 text-sm text-text outline-none focus:border-primary"
+            className="h-10 min-w-[140px] rounded-xl border border-border/70 bg-card px-3 text-sm text-text outline-none focus:border-primary"
           >
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -526,7 +527,7 @@ export default function BuilderProjectsPage() {
             <button
               type="button"
               onClick={() => setViewMode('card')}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border transition ${
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/70 transition ${
                 viewMode === 'card' ? 'bg-primary text-[#0A0F1A]' : 'bg-card text-muted'
               }`}
               aria-label="Card view"
@@ -536,7 +537,7 @@ export default function BuilderProjectsPage() {
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border transition ${
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/70 transition ${
                 viewMode === 'table' ? 'bg-primary text-[#0A0F1A]' : 'bg-card text-muted'
               }`}
               aria-label="Table view"
@@ -549,7 +550,7 @@ export default function BuilderProjectsPage() {
 
       {error ? (
         <section className="mb-4 rounded-xl border p-4 text-sm" style={{ background: 'rgba(239,68,68,0.1)', borderColor: 'rgba(239,68,68,0.3)', color: '#EF4444' }}>
-          ⚠️ {error} —{' '}
+           {error} —{' '}
           <button type="button" onClick={() => fetchProjects()} className="font-semibold underline">
             Retry
           </button>
@@ -561,12 +562,12 @@ export default function BuilderProjectsPage() {
           viewMode === 'card' ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="rounded-[20px] border border-border bg-card p-4">
+                <div key={idx} className="rounded-[20px] border border-border/70 bg-card p-4">
                   <div className="pulse h-6 w-24 rounded-full bg-border" />
                   <div className="pulse mt-4 h-5 w-2/3 rounded bg-border" />
                   <div className="pulse mt-2 h-4 w-3/4 rounded bg-border" />
                   <div className="pulse mt-4 h-10 w-1/2 rounded bg-border" />
-                  <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4">
+                  <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border/70 pt-4">
                     <div className="pulse h-12 rounded bg-border" />
                     <div className="pulse h-12 rounded bg-border" />
                     <div className="pulse h-12 rounded bg-border" />
@@ -576,7 +577,7 @@ export default function BuilderProjectsPage() {
               ))}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border">
+            <div className="overflow-hidden rounded-xl border border-border/70">
               <div className="space-y-1 bg-card p-3">
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div key={idx} className="pulse h-12 rounded bg-border" />
@@ -586,7 +587,7 @@ export default function BuilderProjectsPage() {
           )
         ) : !hasAnyProjects ? (
           <div className="flex min-h-[300px] flex-col items-center justify-center py-12 text-center">
-            <div className="text-5xl">🏗️</div>
+            <div className="text-5xl"></div>
             <p className="mt-4 font-syne text-[20px] font-bold text-text">No projects yet</p>
             <p className="mt-2 text-sm text-muted">Post your first project and connect with verified contractors.</p>
             <button
@@ -599,13 +600,13 @@ export default function BuilderProjectsPage() {
           </div>
         ) : projects.length === 0 ? (
           <div className="flex min-h-[300px] flex-col items-center justify-center py-12 text-center">
-            <div className="text-5xl">🔍</div>
+            <div className="text-5xl"></div>
             <p className="mt-4 font-syne text-[20px] font-bold text-text">No projects match your filters</p>
             <p className="mt-2 text-sm text-muted">Try adjusting your search or filters.</p>
             <button
               type="button"
               onClick={clearAllFilters}
-              className="mt-5 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-muted"
+              className="mt-5 rounded-xl border border-border/70 px-4 py-2 text-sm font-semibold text-muted"
             >
               Clear All Filters
             </button>
@@ -633,14 +634,14 @@ export default function BuilderProjectsPage() {
                       <button
                         type="button"
                         onClick={() => setOpenMenuId((prev) => (prev === project.id ? null : project.id))}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted hover:text-text"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 text-muted hover:text-text"
                         aria-label="Open actions"
                       >
                         <MoreVertical className="h-4 w-4" />
                       </button>
 
                       {openMenuId === project.id ? (
-                        <div className="absolute right-0 top-9 z-10 w-48 rounded-xl border border-border bg-surface p-1">
+                        <div className="absolute right-0 top-9 z-10 w-48 rounded-xl border border-border/70 bg-surface p-1">
                           <button
                             type="button"
                             onClick={() => {
@@ -720,21 +721,21 @@ export default function BuilderProjectsPage() {
                             className="h-7 w-7 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-surface text-xs text-muted border border-border">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-surface text-xs text-muted border border-border/70">
                             {(project.contractor_name || '?').charAt(0).toUpperCase()}
                           </div>
                         )}
                         <p className="text-sm text-text">
                           {project.contractor_name}{' '}
-                          <span className="font-semibold text-muted">⭐{(project.contractor_rating || 0).toFixed(1)}</span>
+                          <span className="font-semibold text-muted">{(project.contractor_rating || 0).toFixed(1)}</span>
                         </p>
                       </div>
                     ) : (
-                      <p className="text-sm italic text-muted">👷 Not Assigned</p>
+                      <p className="text-sm italic text-muted"> Not Assigned</p>
                     )}
                   </div>
 
-                  <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-4">
+                  <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border/70 pt-4">
                     <div>
                       <p className="text-[10px] uppercase tracking-[0.08em] text-muted">Escrow Locked</p>
                       <p className="mt-1 text-[15px] font-semibold text-[#E5E7EB]">{formatINR(project.escrow_amount || 0)}</p>
@@ -799,7 +800,7 @@ export default function BuilderProjectsPage() {
                   return (
                     <tr
                       key={project.id}
-                      className={`border-b border-border/70 hover:bg-card/40`}
+                      className={`border-b border-border/70 hover:bg-card`}
                     >
                       <td className="px-4 py-3 text-sm text-muted">{rowNo}</td>
                       <td className="px-4 py-3">
@@ -827,7 +828,7 @@ export default function BuilderProjectsPage() {
                                 className="h-6 w-6 rounded-full object-cover"
                               />
                             ) : (
-                              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-surface text-[11px] text-muted border border-border">
+                              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-surface text-[11px] text-muted border border-border/70">
                                 {(project.contractor_name || '?').charAt(0).toUpperCase()}
                               </div>
                             )}
@@ -849,7 +850,7 @@ export default function BuilderProjectsPage() {
                         <button
                           type="button"
                           onClick={() => router.push(`/builder/projects/${project.id}`)}
-                          className="rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-muted"
+                          className="rounded-md border border-border/70 px-2.5 py-1 text-xs font-semibold text-muted"
                         >
                           Manage →
                         </button>

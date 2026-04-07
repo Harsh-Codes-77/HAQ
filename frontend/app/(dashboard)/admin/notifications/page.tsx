@@ -88,7 +88,7 @@ export default function AdminNotificationsPage() {
 
   return (
     <AdminGuard allowedRoles={['super_admin']}>
-      <div ref={containerRef} className="max-w-6xl mx-auto space-y-6">
+      <div ref={containerRef} className="w-full space-y-6">
         
         {/* Header */}
         <div className="border-b border-border/50 pb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -104,10 +104,10 @@ export default function AdminNotificationsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
           {/* Broadcaster Form */}
-          <div className="panel lg:col-span-2 bg-surface border border-border/60 rounded-2xl p-6 h-max lg:sticky lg:top-24">
+          <div className="panel lg:col-span-5 bg-surface border border-border/60 rounded-2xl p-6 h-max lg:sticky lg:top-24">
              <div className="flex items-center gap-2 mb-6">
                 <Send className="w-5 h-5 text-text" />
                 <h2 className="font-syne font-bold text-xl text-text">Compose Broadcast</h2>
@@ -182,7 +182,7 @@ export default function AdminNotificationsPage() {
           </div>
 
           {/* Past Broadcasts Log */}
-          <div className="panel lg:col-span-3 space-y-4">
+          <div className="panel lg:col-span-7 space-y-4">
              <h2 className="font-syne font-bold text-xl text-text mb-4">Broadcast History</h2>
              
              {loading ? (
