@@ -5,18 +5,18 @@ import { gsap, useGSAP } from '@/lib/gsap'
 const tabs = ['For Builders', 'For Contractors']
 
 const builderSteps = [
-  { icon: '🏗️', title: 'Post Your Project', description: 'Define milestones, timeline, and budget requirements securely.' },
-  { icon: '🔍', title: 'Choose Verified Contractor', description: 'Browse rated, KYC-verified contractors with proven track records.' },
-  { icon: '💰', title: 'Fund Escrow', description: 'Deposit project amount securely via Razorpay into locked escrow.' },
-  { icon: '✅', title: 'Approve Milestones', description: 'Review photo/video proofs and approve payments with one click.' },
-  { icon: '🚀', title: 'Project Complete', description: 'Rate the contractor and close the successful project out.' }
+  { icon: '', title: 'Post Your Project', description: 'Define milestones, timeline, and budget requirements securely.' },
+  { icon: '', title: 'Choose Verified Contractor', description: 'Browse rated, KYC-verified contractors with proven track records.' },
+  { icon: '', title: 'Fund Escrow', description: 'Deposit project amount securely via Razorpay into locked escrow.' },
+  { icon: '', title: 'Approve Milestones', description: 'Review photo/video proofs and approve payments with one click.' },
+  { icon: '', title: 'Project Complete', description: 'Rate the contractor and close the successful project out.' }
 ]
 
 const contractorSteps = [
-  { icon: '📋', title: 'Register & Verify', description: 'Complete fast Aadhaar + GST KYC verification to get started.' },
-  { icon: '🔎', title: 'Browse Projects', description: 'Find high-value projects matching your specific expertise.' },
-  { icon: '📩', title: 'Submit Proposal', description: 'Send comprehensive bids with timeline and detailed approach.' },
-  { icon: '🏗️', title: 'Do The Work', description: 'Complete agreed milestones and upload verifiable visual proofs.' },
+  { icon: '', title: 'Register & Verify', description: 'Complete fast Aadhaar + GST KYC verification to get started.' },
+  { icon: '', title: 'Browse Projects', description: 'Find high-value projects matching your specific expertise.' },
+  { icon: '', title: 'Submit Proposal', description: 'Send comprehensive bids with timeline and detailed approach.' },
+  { icon: '', title: 'Do The Work', description: 'Complete agreed milestones and upload verifiable visual proofs.' },
   { icon: '₹', title: 'Get Paid Instantly', description: 'Money hits your registered account same day upon approval.' }
 ]
 

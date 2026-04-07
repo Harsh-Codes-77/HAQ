@@ -240,7 +240,7 @@ export default function BuilderContractorsPage() {
         { headers: authHeaders(user.id) },
       )
 
-      toast.success(`Invitation sent to ${inviteContractor.full_name}! ✅`)
+      toast.success(`Invitation sent to ${inviteContractor.full_name}! `)
       closeInviteModal()
     } catch (err: unknown) {
       setInviteError(axios.isAxiosError(err) ? err.response?.data?.error || err.message : 'Failed to send invitation')
@@ -265,12 +265,12 @@ export default function BuilderContractorsPage() {
         <span className="text-text">Browse Contractors</span>
       </div>
 
-      <section className="rounded-xl border border-border bg-card p-4 md:p-5">
+      <section className="rounded-xl border border-border/70 bg-card p-4 md:p-5">
         <h1 className="font-syne text-3xl font-bold text-text">Browse Contractors</h1>
         <p className="mt-1 text-sm text-muted">All contractors are Aadhaar + GST verified by HAQ</p>
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-4">
+      <section className="rounded-xl border border-border/70 bg-card p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -282,7 +282,7 @@ export default function BuilderContractorsPage() {
                 setPage(1)
               }}
               placeholder="Search by name, skill, or city..."
-              className="w-full rounded-xl border border-border bg-surface py-2.5 pl-10 pr-3 text-sm text-text outline-none focus:border-primary"
+              className="w-full rounded-xl border border-border/70 bg-surface py-2.5 pl-10 pr-3 text-sm text-text outline-none focus:border-primary"
             />
           </div>
 
@@ -292,7 +292,7 @@ export default function BuilderContractorsPage() {
               setCity(event.target.value)
               setPage(1)
             }}
-            className="min-w-[130px] rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
+            className="min-w-[130px] rounded-xl border border-border/70 bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
           >
             <option value="all">All Cities</option>
             {cities.map((cityOption) => (
@@ -307,7 +307,7 @@ export default function BuilderContractorsPage() {
               setSpecialization(value === 'All Skills' ? 'all' : value)
               setPage(1)
             }}
-            className="min-w-[150px] rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
+            className="min-w-[150px] rounded-xl border border-border/70 bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
           >
             {SPECIALIZATION_OPTIONS.map((skill) => (
               <option key={skill} value={skill === 'All Skills' ? 'all' : skill}>{skill}</option>
@@ -320,12 +320,12 @@ export default function BuilderContractorsPage() {
               setMinRating(event.target.value as RatingOption)
               setPage(1)
             }}
-            className="min-w-[140px] rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
+            className="min-w-[140px] rounded-xl border border-border/70 bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
           >
             <option value="any">Any Rating</option>
-            <option value="3">3★ and above</option>
-            <option value="4">4★ and above</option>
-            <option value="4.5">4.5★ and above</option>
+            <option value="3">3 and above</option>
+            <option value="4">4 and above</option>
+            <option value="4.5">4.5 and above</option>
           </select>
 
           <select
@@ -334,7 +334,7 @@ export default function BuilderContractorsPage() {
               setSort(event.target.value as SortOption)
               setPage(1)
             }}
-            className="min-w-[140px] rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
+            className="min-w-[140px] rounded-xl border border-border/70 bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
           >
             <option value="rating">Highest Rated</option>
             <option value="projects">Most Projects</option>
@@ -354,7 +354,7 @@ export default function BuilderContractorsPage() {
                   : 'border-border bg-card text-muted hover:text-text'
               }`}
             >
-              ✅ GST Only
+               GST Only
             </button>
             <button
               type="button"
@@ -368,7 +368,7 @@ export default function BuilderContractorsPage() {
                   : 'border-border bg-card text-muted hover:text-text'
               }`}
             >
-              🛡 Insurance
+               Insurance
             </button>
           </div>
         </div>
@@ -379,7 +379,7 @@ export default function BuilderContractorsPage() {
       {loading ? (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
-            <article key={index} className="rounded-xl border border-border bg-card p-5 skeleton-card">
+            <article key={index} className="rounded-xl border border-border/70 bg-card p-5 skeleton-card">
               <div className="flex items-start gap-3">
                 <div className="h-12 w-12 rounded-full bg-surface pulse" />
                 <div className="flex-1 space-y-2">
@@ -407,27 +407,27 @@ export default function BuilderContractorsPage() {
           ))}
         </div>
       ) : error ? (
-        <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-border bg-card text-center">
-          <p className="text-5xl">⚠️</p>
+        <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-border/70 bg-card text-center">
+          <p className="text-5xl"></p>
           <p className="mt-2 text-lg font-semibold text-text">Failed to load contractors</p>
           <p className="mt-1 text-sm text-muted">Please check your connection and try again.</p>
           <button
             type="button"
             onClick={refetch}
-            className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text hover:border-primary/40"
+            className="mt-4 rounded-lg border border-border/70 px-4 py-2 text-sm font-semibold text-text hover:border-primary/40"
           >
             Retry
           </button>
         </div>
       ) : contractors.length === 0 ? (
-        <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-border bg-card text-center">
-          <p className="text-5xl">👷</p>
+        <div className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-border/70 bg-card text-center">
+          <p className="text-5xl"></p>
           <p className="mt-2 text-lg font-semibold text-text">No contractors found</p>
           <p className="mt-1 text-sm text-muted">Try adjusting your search or filters.</p>
           <button
             type="button"
             onClick={clearAllFilters}
-            className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text hover:border-primary/40"
+            className="mt-4 rounded-lg border border-border/70 px-4 py-2 text-sm font-semibold text-text hover:border-primary/40"
           >
             Clear All Filters
           </button>
@@ -442,10 +442,10 @@ export default function BuilderContractorsPage() {
               return (
                 <article
                   key={contractor.id}
-                  className="contractor-card rounded-xl border border-border bg-card transition-all duration-200 hover:-translate-y-[3px] hover:border-primary/40"
+                  className="contractor-card rounded-xl border border-border/70 bg-card transition-all duration-200 hover:-translate-y-[3px] hover:border-primary/40"
                 >
                   <div className="flex items-start gap-3 p-5 pb-0">
-                    <div className="h-12 w-12 overflow-hidden rounded-full border border-border bg-surface">
+                    <div className="h-12 w-12 overflow-hidden rounded-full border border-border/70 bg-surface">
                       {contractor.profile_photo_url ? (
                         <Image
                           src={contractor.profile_photo_url}
@@ -477,26 +477,26 @@ export default function BuilderContractorsPage() {
                       </p>
                     </div>
 
-                    <span className="rounded-full border border-primary px-2 py-1 text-[11px] font-semibold text-primary bg-primary/10 whitespace-nowrap">✓ VERIFIED</span>
+                    <span className="rounded-full border border-primary px-2 py-1 text-[11px] font-semibold text-primary bg-primary/10 whitespace-nowrap"> VERIFIED</span>
                   </div>
 
                   <div className="px-5 pt-3">
                     <p className="text-[10px] uppercase tracking-wide text-muted">Specializations</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {skills.slice(0, 3).map((skill) => (
-                        <span key={skill} className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-muted">
+                        <span key={skill} className="rounded-full border border-border/70 bg-surface px-2.5 py-1 text-[11px] text-muted">
                           {skill}
                         </span>
                       ))}
                       {skills.length > 3 && (
-                        <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-muted">+{skills.length - 3} more</span>
+                        <span className="rounded-full border border-border/70 bg-surface px-2.5 py-1 text-[11px] text-muted">+{skills.length - 3} more</span>
                       )}
                       {skills.length === 0 && <span className="text-xs text-muted">No skills listed</span>}
                     </div>
                   </div>
 
                   <div className="px-5 pt-3">
-                    <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-border">
+                    <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-border/70">
                       <div className="p-2 text-center">
                         <p className="text-base font-bold text-text">{contractor.total_projects}</p>
                         <p className="text-[10px] text-muted">Projects</p>
@@ -514,10 +514,10 @@ export default function BuilderContractorsPage() {
 
                   <div className="px-5 pt-2">
                     <div className="flex flex-wrap items-center gap-3 text-[10px]">
-                      <span className={contractor.gst_verified ? 'text-green' : 'text-muted'}>✅ GST</span>
-                      <span className={contractor.aadhaar_verified ? 'text-green' : 'text-muted'}>✅ Aadhaar</span>
-                      <span className={contractor.bocw_verified ? 'text-green' : 'text-muted'}>⚪ BOCW</span>
-                      <span className={contractor.insurance_verified ? 'text-green' : 'text-muted'}>⚪ Insurance</span>
+                      <span className={contractor.gst_verified ? 'text-green' : 'text-muted'}> GST</span>
+                      <span className={contractor.aadhaar_verified ? 'text-green' : 'text-muted'}> Aadhaar</span>
+                      <span className={contractor.bocw_verified ? 'text-green' : 'text-muted'}> BOCW</span>
+                      <span className={contractor.insurance_verified ? 'text-green' : 'text-muted'}> Insurance</span>
                     </div>
                   </div>
 
@@ -529,10 +529,10 @@ export default function BuilderContractorsPage() {
                     </div>
                   )}
 
-                  <div className="mt-3 flex items-center gap-2 border-t border-border px-5 py-3">
+                  <div className="mt-3 flex items-center gap-2 border-t border-border/70 px-5 py-3">
                     <Link
                       href={`/builder/contractors/${contractor.id}`}
-                      className="flex-1 rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-text hover:border-primary/40"
+                      className="flex-1 rounded-lg border border-border/70 px-3 py-2 text-center text-[13px] font-semibold text-text hover:border-primary/40"
                     >
                       View Profile
                     </Link>
@@ -555,7 +555,7 @@ export default function BuilderContractorsPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                className="rounded-lg border border-border px-3 py-1.5 text-sm text-text disabled:opacity-40"
+                className="rounded-lg border border-border/70 px-3 py-1.5 text-sm text-text disabled:opacity-40"
               >
                 ← Prev
               </button>
@@ -579,7 +579,7 @@ export default function BuilderContractorsPage() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                className="rounded-lg border border-border px-3 py-1.5 text-sm text-text disabled:opacity-40"
+                className="rounded-lg border border-border/70 px-3 py-1.5 text-sm text-text disabled:opacity-40"
               >
                 Next →
               </button>
@@ -595,21 +595,21 @@ export default function BuilderContractorsPage() {
             if (event.target === event.currentTarget) closeInviteModal()
           }}
         >
-          <div ref={modalRef} className="invite-modal w-full max-w-[480px] rounded-2xl border border-border bg-card p-5">
+          <div ref={modalRef} className="invite-modal w-full max-w-[480px] rounded-2xl border border-border/70 bg-card p-5">
             <div className="flex items-start justify-between gap-4">
               <h3 className="font-syne text-xl font-bold text-text">Invite {inviteContractor.full_name} to a Project</h3>
               <button
                 type="button"
                 onClick={closeInviteModal}
-                className="rounded-full border border-border p-1.5 text-muted hover:text-text"
+                className="rounded-full border border-border/70 p-1.5 text-muted hover:text-text"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl border border-border bg-surface p-3">
+            <div className="mt-4 rounded-xl border border-border/70 bg-surface p-3">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 overflow-hidden rounded-full border border-border bg-card">
+                <div className="h-10 w-10 overflow-hidden rounded-full border border-border/70 bg-card">
                   {inviteContractor.profile_photo_url ? (
                     <Image src={inviteContractor.profile_photo_url} alt={inviteContractor.full_name} width={40} height={40} className="h-full w-full object-cover" />
                   ) : (
@@ -623,13 +623,13 @@ export default function BuilderContractorsPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-text">{inviteContractor.full_name}</p>
-                  <p className="text-xs text-muted">⭐ {inviteContractor.rating.toFixed(1)} • 📍 {inviteContractor.city || '—'}</p>
+                  <p className="text-xs text-muted"> {inviteContractor.rating.toFixed(1)} •  {inviteContractor.city || '—'}</p>
                 </div>
-                <span className="rounded-full border border-primary bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">HAQ Verified ✅</span>
+                <span className="rounded-full border border-primary bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">HAQ Verified </span>
               </div>
             </div>
 
-            <div className="my-4 border-t border-border" />
+            <div className="my-4 border-t border-border/70" />
 
             <div className="space-y-3">
               <label className="block text-sm font-semibold text-text">Select Project *</label>
@@ -637,7 +637,7 @@ export default function BuilderContractorsPage() {
                 value={selectedProjectId}
                 onChange={(event) => setSelectedProjectId(event.target.value)}
                 disabled={projectsLoading || openProjects.length === 0}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none disabled:opacity-50"
+                className="w-full rounded-xl border border-border/70 bg-surface px-3 py-2.5 text-sm text-text outline-none disabled:opacity-50"
               >
                 <option value="">Select an open project</option>
                 {openProjects.map((project) => (
@@ -663,7 +663,7 @@ export default function BuilderContractorsPage() {
                 value={inviteMessage}
                 onChange={(event) => setInviteMessage(event.target.value.slice(0, 300))}
                 placeholder="Tell the contractor why you think they're a good fit for your project..."
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
+                className="w-full rounded-xl border border-border/70 bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
               />
               <p className="text-right text-xs text-muted">{inviteMessage.length}/300</p>
             </div>
@@ -674,7 +674,7 @@ export default function BuilderContractorsPage() {
               <button
                 type="button"
                 onClick={closeInviteModal}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text"
+                className="rounded-lg border border-border/70 px-4 py-2 text-sm font-semibold text-text"
               >
                 Cancel
               </button>

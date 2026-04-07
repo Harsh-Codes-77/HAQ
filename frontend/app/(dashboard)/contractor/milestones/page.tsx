@@ -1,11 +1,12 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle, Clock, XCircle, AlertCircle, ChevronRight, Upload } from 'lucide-react'
 import { useContractorMilestones } from '@/hooks/useContractorMilestones'
 
-const formatINR = (v: number) => `₹${(v || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const TABS = [
   { label: 'Pending Submission', status: 'pending' },
@@ -30,7 +31,7 @@ function MilestoneCard({ milestone, tabStatus }: { milestone: any; tabStatus: Ta
   const isOverdue = milestone.deadline && new Date(milestone.deadline) < now && milestone.status === 'pending'
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 space-y-3 hover:border-border/80 transition-colors">
+    <div className="rounded-2xl border border-border/70 bg-card p-5 space-y-3 hover:border-border/80 transition-colors">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-text truncate">{milestone.title}</p>
@@ -108,7 +109,7 @@ export default function ContractorMilestones() {
   return (
     <div className="page-content space-y-6">
       {/* Tabs */}
-      <div className="border-b border-border">
+      <div className="border-b border-border/70">
         <div className="flex gap-0 overflow-x-auto">
           {TABS.map((tab) => (
             <button
@@ -128,7 +129,7 @@ export default function ContractorMilestones() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div key={i} className="rounded-2xl border border-border/70 bg-card p-5 space-y-3">
               <div className="h-4 w-40 animate-pulse rounded bg-border" />
               <div className="h-3 w-24 animate-pulse rounded bg-border" />
               <div className="h-8 animate-pulse rounded bg-border" />
@@ -138,7 +139,7 @@ export default function ContractorMilestones() {
       ) : milestones.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="text-5xl mb-4">
-            {activeTab === 'pending' ? '📋' : activeTab === 'submitted' ? '⏳' : activeTab === 'paid' ? '✅' : '❌'}
+            {activeTab === 'pending' ? '' : activeTab === 'submitted' ? '⏳' : activeTab === 'paid' ? '' : ''}
           </div>
           <p className="font-syne text-lg font-semibold text-text">
             {activeTab === 'pending' ? 'No milestones pending submission' :

@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import axios from 'axios'
@@ -90,7 +91,7 @@ const authHeaders = (clerkId?: string | null) => (clerkId ? { Authorization: `Be
 const NOTES_MAX_LENGTH = 5000
 const REJECTION_REASON_MAX_LENGTH = 2000
 
-const formatINR = (value: number) => `₹${(value || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const formatDate = (value?: string | null) => {
   if (!value) return 'Not set'
@@ -118,12 +119,12 @@ const getTimelineElapsed = (startDate?: string | null, endDate?: string | null) 
 }
 
 const statusStyles: Record<ProjectDetails['status'], string> = {
-  open: 'bg-card text-muted border border-border',
+  open: 'bg-card text-muted border border-border/70',
   funded: 'bg-primary/10 text-primary border border-primary/30',
-  in_progress: 'bg-card text-text border border-border',
+  in_progress: 'bg-card text-text border border-border/70',
   completed: 'bg-green/10 text-green border border-green/30',
   disputed: 'bg-red/10 text-red border border-red/30',
-  cancelled: 'bg-card text-muted border border-border',
+  cancelled: 'bg-card text-muted border border-border/70',
 }
 
 export default function BuilderProjectDetailsPage() {
@@ -219,7 +220,7 @@ export default function BuilderProjectDetailsPage() {
     setProcessingApprove(true)
     try {
       const res = await axios.put<{ net_amount: number }>(`${API_BASE}/milestones/${approveTarget.id}/approve`, {}, { headers: authHeaders(user.id) })
-      toast.success(`${formatINR(res.data.net_amount)} released to contractor successfully! ✅`)
+      toast.success(`${formatINR(res.data.net_amount)} released to contractor successfully! `)
       setApproveTarget(null)
       await refetchAll()
     } catch {
@@ -251,8 +252,8 @@ export default function BuilderProjectDetailsPage() {
     return (
       <div className="space-y-4">
         <div className="h-7 w-56 rounded bg-border/80 pulse" />
-        <div className="h-44 rounded-xl border border-border bg-card pulse" />
-        <div className="h-64 rounded-xl border border-border bg-card pulse" />
+        <div className="h-44 rounded-xl border border-border/70 bg-card pulse" />
+        <div className="h-64 rounded-xl border border-border/70 bg-card pulse" />
       </div>
     )
   }
@@ -260,7 +261,7 @@ export default function BuilderProjectDetailsPage() {
   if (error || !project) {
     return (
       <div className="rounded-xl border border-red/30 bg-red/10 p-4 text-sm text-red">
-        ⚠️ {error || 'Project not found'} — <button type="button" className="underline" onClick={() => refetchAll()}>Retry</button>
+         {error || 'Project not found'} — <button type="button" className="underline" onClick={() => refetchAll()}>Retry</button>
       </div>
     )
   }
@@ -280,21 +281,21 @@ export default function BuilderProjectDetailsPage() {
         <span className="text-text truncate max-w-[280px]">{project.title}</span>
       </div>
 
-      <section className="rounded-xl border border-border bg-card p-6">
+      <section className="rounded-xl border border-border/70 bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${statusStyles[project.status]}`}>
             {project.status.replaceAll('_', ' ')}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => toast('Edit coming soon')} className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-text">✏️ Edit</button>
-            <button type="button" onClick={() => toast('Report coming soon')} className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-text">📄 Report</button>
+            <button type="button" onClick={() => toast('Edit coming soon')} className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted hover:text-text"> Edit</button>
+            <button type="button" onClick={() => toast('Report coming soon')} className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted hover:text-text"> Report</button>
             {project.status === 'in_progress' && (
               <button
                 type="button"
                 onClick={() => router.push(`/builder/disputes?project=${project.id}&raise=1`)}
                 className="rounded-lg border border-red/40 px-3 py-2 text-sm text-red"
               >
-                ⚠️ Raise Dispute
+                 Raise Dispute
               </button>
             )}
           </div>
@@ -304,11 +305,11 @@ export default function BuilderProjectDetailsPage() {
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span className="safe-text rounded-full bg-surface px-2 py-1">#{project.id.slice(0, 8)}</span>
           <span className="safe-text rounded-full bg-surface px-2 py-1">{project.project_type}</span>
-          <span className="safe-text max-w-full rounded-full bg-surface px-2 py-1">📍 {project.city || '—'}, {project.state || '—'}</span>
+          <span className="safe-text max-w-full rounded-full bg-surface px-2 py-1"> {project.city || '—'}, {project.state || '—'}</span>
           <span className="safe-text rounded-full bg-surface px-2 py-1">Created {formatDate(project.created_at)}</span>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-border pt-4 md:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-border/70 pt-4 md:grid-cols-4">
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted">Total Budget</p>
             <p className="mt-1 text-lg font-bold text-text">{formatINR(project.total_amount || 0)}</p>
@@ -316,7 +317,7 @@ export default function BuilderProjectDetailsPage() {
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted">Escrow Locked</p>
             <p className="mt-1 text-lg font-bold text-primary">{formatINR(project.escrow_amount || 0)}</p>
-            <p className="text-xs text-muted">{(project.escrow_amount || 0) === 0 ? '⚠️ Not funded' : '🔒 Secured'}</p>
+            <p className="text-xs text-muted">{(project.escrow_amount || 0) === 0 ? ' Not funded' : ' Secured'}</p>
           </div>
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted">Start Date</p>
@@ -332,15 +333,15 @@ export default function BuilderProjectDetailsPage() {
         </div>
       </section>
 
-      <div className="border-b border-border">
+      <div className="border-b border-border/70">
         <div className="flex flex-wrap gap-4">
           {[
-            ['overview', '📋 Overview'],
-            ['milestones', '🏗️ Milestones'],
-            ['payments', '💰 Payments'],
-            ['documents', '📁 Documents'],
-            ['messages', '💬 Messages'],
-            ['dispute', '⚖️ Dispute'],
+            ['overview', ' Overview'],
+            ['milestones', ' Milestones'],
+            ['payments', ' Payments'],
+            ['documents', ' Documents'],
+            ['messages', ' Messages'],
+            ['dispute', ' Dispute'],
           ].map(([key, label]) => (
             <button
               key={key}
@@ -359,38 +360,38 @@ export default function BuilderProjectDetailsPage() {
           <div className="min-w-0 space-y-6">
             {!project.contractor_id ? (
               <div className="rounded-xl border border-dashed border-border bg-card p-5 text-center">
-                <p className="text-4xl">👷</p>
+                <p className="text-4xl"></p>
                 <p className="mt-2 font-semibold text-text">No Contractor Assigned</p>
                 <p className="mt-1 text-sm text-muted">Your project is open. Contractors can apply, or you can invite specific contractors.</p>
                 <button type="button" onClick={() => router.push('/builder/contractors')} className="mt-4 rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary">Browse Contractors →</button>
               </div>
             ) : (
-              <div className="rounded-xl border border-border bg-card p-5">
+              <div className="rounded-xl border border-border/70 bg-card p-5">
                 <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-full border border-border bg-surface flex items-center justify-center text-sm font-bold text-text">
+                  <div className="h-12 w-12 rounded-full border border-border/70 bg-surface flex items-center justify-center text-sm font-bold text-text">
                     {project.contractor?.full_name?.split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase() || 'CT'}
                   </div>
                   <div>
                     <p className="font-semibold text-text">{project.contractor?.full_name || 'Assigned Contractor'}</p>
-                    <p className="text-sm text-muted">⭐ {(project.contractor?.rating || 0).toFixed(1)}</p>
+                    <p className="text-sm text-muted"> {(project.contractor?.rating || 0).toFixed(1)}</p>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                  <span className="rounded-full bg-surface px-2 py-1 text-text">{project.contractor?.gst_number ? '✅ GST Verified' : '⚪ GST'}</span>
-                  <span className="rounded-full bg-surface px-2 py-1 text-text">{project.contractor?.aadhaar_verified ? '✅ Aadhaar' : '⚪ Aadhaar'}</span>
-                  <span className="rounded-full bg-surface px-2 py-1 text-text">⚪ BOCW</span>
-                  <span className="rounded-full bg-surface px-2 py-1 text-text">⚪ Insurance</span>
+                  <span className="rounded-full bg-surface px-2 py-1 text-text">{project.contractor?.gst_number ? ' GST Verified' : ' GST'}</span>
+                  <span className="rounded-full bg-surface px-2 py-1 text-text">{project.contractor?.aadhaar_verified ? ' Aadhaar' : ' Aadhaar'}</span>
+                  <span className="rounded-full bg-surface px-2 py-1 text-text"> BOCW</span>
+                  <span className="rounded-full bg-surface px-2 py-1 text-text"> Insurance</span>
                 </div>
-                <p className="mt-2 text-sm text-muted">📍 {project.contractor?.city || '—'} | {(project.contractor?.total_reviews || 0)} projects on HAQ</p>
+                <p className="mt-2 text-sm text-muted"> {project.contractor?.city || '—'} | {(project.contractor?.total_reviews || 0)} projects on HAQ</p>
                 <div className="mt-4 flex gap-2">
-                  <button type="button" onClick={() => toast('Profile page coming soon')} className="rounded-lg border border-border px-3 py-2 text-sm text-muted">View Profile</button>
-                  <button type="button" onClick={() => toast('Messaging coming soon')} className="rounded-lg border border-border px-3 py-2 text-sm text-muted">Message</button>
+                  <button type="button" onClick={() => toast('Profile page coming soon')} className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted">View Profile</button>
+                  <button type="button" onClick={() => toast('Messaging coming soon')} className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted">Message</button>
                 </div>
               </div>
             )}
 
             {project.contractor_id && (
-              <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+              <div className="rounded-xl border border-border/70 bg-card p-5 space-y-4">
                 <h3 className="font-semibold text-text">Project Progress</h3>
 
                 <div>
@@ -409,12 +410,12 @@ export default function BuilderProjectDetailsPage() {
                   <p className="text-sm text-muted">Timeline Elapsed</p>
                   <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface"><div className="h-full" style={{ width: `${Math.max(0, Math.min(100, timelinePct))}%`, background: isBehind ? 'var(--red)' : 'var(--primary)' }} /></div>
                   <p className="mt-1 text-xs text-muted">Day {Math.max(0, Math.round((timelinePct / 100) * durationDays))} of {durationDays} days ({timelinePct.toFixed(0)}%)</p>
-                  {isBehind && <p className="mt-1 inline-flex rounded-full bg-red/10 px-2 py-0.5 text-xs text-red">⚠️ Behind Schedule</p>}
+                  {isBehind && <p className="mt-1 inline-flex rounded-full bg-red/10 px-2 py-0.5 text-xs text-red"> Behind Schedule</p>}
                 </div>
               </div>
             )}
 
-            <div className="rounded-xl border border-border bg-card p-5">
+            <div className="rounded-xl border border-border/70 bg-card p-5">
               <h3 className="font-semibold text-text">Project Description</h3>
               <LongText
                 text={project.description}
@@ -425,7 +426,7 @@ export default function BuilderProjectDetailsPage() {
             </div>
 
             {!!project.special_requirements && (
-              <div className="rounded-xl border border-border bg-card p-5">
+              <div className="rounded-xl border border-border/70 bg-card p-5">
                 <h3 className="font-semibold text-text">Special Requirements</h3>
                 <LongText
                   text={project.special_requirements}
@@ -437,11 +438,11 @@ export default function BuilderProjectDetailsPage() {
           </div>
 
           <div className="min-w-0 space-y-6">
-            <div className="rounded-xl border border-border bg-card p-5">
+            <div className="rounded-xl border border-border/70 bg-card p-5">
               <h3 className="font-semibold text-text">Project at a Glance</h3>
               <div className="mt-3 space-y-2 text-sm">
                 <p className="flex justify-between gap-3 text-muted"><span>Project Type:</span><span className="safe-text min-w-0 text-right text-text">{project.project_type}</span></p>
-                <p className="flex justify-between gap-3 text-muted"><span>Location:</span><span className="safe-text min-w-0 text-right text-text">📍 {project.city || '—'}, {project.state || '—'}</span></p>
+                <p className="flex justify-between gap-3 text-muted"><span>Location:</span><span className="safe-text min-w-0 text-right text-text"> {project.city || '—'}, {project.state || '—'}</span></p>
                 <p className="flex justify-between gap-3 text-muted"><span>Pincode:</span><span className="safe-text min-w-0 text-right text-text">{project.pincode || '—'}</span></p>
                 <p className="flex justify-between gap-3 text-muted"><span>Duration:</span><span className="safe-text min-w-0 text-right text-text">{durationDays} days</span></p>
                 <p className="flex justify-between gap-3 text-muted"><span>Milestones:</span><span className="safe-text min-w-0 text-right text-text">{milestones.length} defined</span></p>
@@ -454,14 +455,14 @@ export default function BuilderProjectDetailsPage() {
               <h3 className="font-semibold text-text">Escrow Account</h3>
               {(project.escrow_amount || 0) === 0 ? (
                 <>
-                  <p className="mt-2 text-sm font-semibold text-text">💰 Escrow Not Funded</p>
+                  <p className="mt-2 text-sm font-semibold text-text"> Escrow Not Funded</p>
                   <p className="mt-1 text-sm text-muted">Fund your project escrow to make it visible to contractors and start work.</p>
                   <button type="button" onClick={() => router.push('/builder/payments')} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Fund Escrow Now →</button>
                 </>
               ) : (
                 <>
                   <p className="mt-2 text-2xl font-bold text-primary">{formatINR(project.escrow_amount || 0)}</p>
-                  <p className="mt-1 text-sm text-muted">🔒 Secured in HAQ Escrow</p>
+                  <p className="mt-1 text-sm text-muted"> Secured in HAQ Escrow</p>
                   <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface"><div className="h-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, releasedPct))}%` }} /></div>
                   <div className="mt-3 space-y-1 text-xs text-muted">
                     <p className="flex justify-between"><span>Deposited:</span><span className="text-text">{formatINR(project.escrow_amount || 0)}</span></p>
@@ -473,19 +474,19 @@ export default function BuilderProjectDetailsPage() {
               )}
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-5">
-              <h3 className="font-semibold text-text">🔒 Private Notes (only you can see this)</h3>
+            <div className="rounded-xl border border-border/70 bg-card p-5">
+              <h3 className="font-semibold text-text"> Private Notes (only you can see this)</h3>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value.slice(0, NOTES_MAX_LENGTH))}
                 onBlur={saveNotes}
-                className="mt-3 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
+                className="mt-3 w-full rounded-xl border border-border/70 bg-surface px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
                 rows={5}
                 placeholder="Add your private notes here..."
               />
               <p className="mt-1 text-right text-xs text-muted">{notes.length}/{NOTES_MAX_LENGTH}</p>
               <p className="mt-1 text-xs text-muted">
-                {notesStatus === 'saving' ? 'Saving...' : notesStatus === 'saved' ? 'Saved ✓' : 'Auto-saves on blur'}
+                {notesStatus === 'saving' ? 'Saving...' : notesStatus === 'saved' ? 'Saved ' : 'Auto-saves on blur'}
               </p>
             </div>
           </div>
@@ -493,7 +494,7 @@ export default function BuilderProjectDetailsPage() {
       )}
 
       {activeTab === 'milestones' && (
-        <section className="tab-content rounded-xl border border-border bg-card p-5">
+        <section className="tab-content rounded-xl border border-border/70 bg-card p-5">
           <div className="mb-4 flex items-center justify-between">
             <h3 className="font-semibold text-text">Milestones ({milestones.length})</h3>
             <button type="button" onClick={() => toast('Coming in next update')} className="rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary">+ Add Milestone</button>
@@ -524,16 +525,16 @@ export default function BuilderProjectDetailsPage() {
                   )}
 
                   {isSubmitted && (
-                    <div className="mt-3 rounded-xl border border-border bg-card p-3">
+                    <div className="mt-3 rounded-xl border border-border/70 bg-card p-3">
                       <p className="text-sm text-muted">⏱ Auto-approves in 72 hours if no action taken</p>
                       {!!milestone.proof_description && (
                         <LongText text={`"${milestone.proof_description}"`} collapsedChars={220} className="mt-1 text-sm italic text-muted" />
                       )}
                       {!!milestone.proof_url && (
-                        <a href={milestone.proof_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-primary">📷 View Photo/Video</a>
+                        <a href={milestone.proof_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-primary"> View Photo/Video</a>
                       )}
 
-                      <div className="mt-3 rounded-lg border border-border bg-surface p-3 text-sm">
+                      <div className="mt-3 rounded-lg border border-border/70 bg-surface p-3 text-sm">
                         <p className="font-semibold text-text">PAYMENT BREAKDOWN</p>
                         <p className="mt-1 flex justify-between text-muted"><span>Gross Amount:</span><span className="text-text">{formatINR(milestone.amount || 0)}</span></p>
                         <p className="flex justify-between text-muted"><span>TDS (1%):</span><span className="text-text">- {formatINR((milestone.amount || 0) * 0.01)}</span></p>
@@ -542,22 +543,22 @@ export default function BuilderProjectDetailsPage() {
                       </div>
 
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setApproveTarget(milestone)} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">✅ Approve & Release Payment</button>
-                        <button type="button" onClick={() => setOpenRejectId(openRejectId === milestone.id ? null : milestone.id)} className="rounded-lg border border-red/40 px-4 py-2 text-sm font-semibold text-red">❌ Reject</button>
+                        <button type="button" onClick={() => setApproveTarget(milestone)} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white"> Approve & Release Payment</button>
+                        <button type="button" onClick={() => setOpenRejectId(openRejectId === milestone.id ? null : milestone.id)} className="rounded-lg border border-red/40 px-4 py-2 text-sm font-semibold text-red"> Reject</button>
                       </div>
 
                       {openRejectId === milestone.id && (
-                        <div className="mt-3 rounded-lg border border-border bg-surface p-3">
+                        <div className="mt-3 rounded-lg border border-border/70 bg-surface p-3">
                           <textarea
                             rows={3}
                             value={rejectReasonById[milestone.id] || ''}
                             onChange={(e) => setRejectReasonById((prev) => ({ ...prev, [milestone.id]: e.target.value.slice(0, REJECTION_REASON_MAX_LENGTH) }))}
                             placeholder="Reason for rejection (required, min 20 chars)..."
-                            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-text outline-none"
+                            className="w-full rounded-lg border border-border/70 bg-card px-3 py-2 text-sm text-text outline-none"
                           />
                           <p className="mt-1 text-right text-xs text-muted">{(rejectReasonById[milestone.id] || '').length}/{REJECTION_REASON_MAX_LENGTH}</p>
                           <div className="mt-2 flex gap-2">
-                            <button type="button" onClick={() => setOpenRejectId(null)} className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted">Cancel</button>
+                            <button type="button" onClick={() => setOpenRejectId(null)} className="rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted">Cancel</button>
                             <button type="button" onClick={() => handleReject(milestone.id)} className="rounded-lg bg-red px-3 py-1.5 text-sm font-semibold text-white">Submit Rejection</button>
                           </div>
                         </div>
@@ -584,10 +585,10 @@ export default function BuilderProjectDetailsPage() {
 
       {activeTab === 'payments' && (
         <section className="tab-content space-y-4">
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="rounded-xl border border-border/70 bg-card p-5">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-semibold text-text">Payments Summary</h3>
-              <button type="button" onClick={() => toast('Coming soon')} className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted">Download Statement</button>
+              <button type="button" onClick={() => toast('Coming soon')} className="rounded-lg border border-border/70 px-3 py-1.5 text-sm text-muted">Download Statement</button>
             </div>
             <div className="grid grid-cols-1 gap-2 text-sm md:grid-cols-5">
               <p className="rounded-lg bg-surface p-3 text-muted">Total Deposited: <span className="font-semibold text-text">{formatINR(paymentSummary?.total_deposited || 0)}</span></p>
@@ -598,7 +599,7 @@ export default function BuilderProjectDetailsPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="rounded-xl border border-border/70 bg-card p-5">
             <h3 className="mb-3 font-semibold text-text">Payment History</h3>
             {payments.length === 0 ? (
               <p className="text-sm text-muted">No payments yet. Approve milestones to release payments.</p>
@@ -606,7 +607,7 @@ export default function BuilderProjectDetailsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-sm">
                   <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
+                    <tr className="border-b border-border/70 text-left text-xs uppercase tracking-wide text-muted">
                       <th className="py-2 pr-3">Date</th>
                       <th className="py-2 pr-3">Description</th>
                       <th className="py-2 pr-3">Gross</th>
@@ -618,7 +619,7 @@ export default function BuilderProjectDetailsPage() {
                   </thead>
                   <tbody>
                     {payments.map((txn) => (
-                      <tr key={txn.id} className="border-b border-border/60 text-text">
+                      <tr key={txn.id} className="border-b border-border/70 text-text">
                         <td className="py-2 pr-3">{formatDate(txn.created_at)}</td>
                         <td className="py-2 pr-3">{txn.type.replaceAll('_', ' ')}</td>
                         <td className="py-2 pr-3">{formatINR(txn.amount || 0)}</td>
@@ -637,16 +638,16 @@ export default function BuilderProjectDetailsPage() {
       )}
 
       {activeTab === 'documents' && (
-        <section className="tab-content min-h-[220px] rounded-xl border border-border bg-card p-8 text-center">
-          <p className="text-5xl">📁</p>
+        <section className="tab-content min-h-[220px] rounded-xl border border-border/70 bg-card p-8 text-center">
+          <p className="text-5xl"></p>
           <p className="mt-2 font-semibold text-text">Documents</p>
           <p className="text-sm text-muted">This section will be available in the next update.</p>
         </section>
       )}
 
       {activeTab === 'messages' && (
-        <section className="tab-content min-h-[220px] rounded-xl border border-border bg-card p-8 text-center">
-          <p className="text-5xl">💬</p>
+        <section className="tab-content min-h-[220px] rounded-xl border border-border/70 bg-card p-8 text-center">
+          <p className="text-5xl"></p>
           <p className="mt-2 font-semibold text-text">Messages</p>
           <p className="text-sm text-muted">
             {project.contractor_id ? 'This section will be available in the next update.' : 'Assign contractor first'}
@@ -655,15 +656,15 @@ export default function BuilderProjectDetailsPage() {
       )}
 
       {activeTab === 'dispute' && (
-        <section className="tab-content min-h-[220px] rounded-xl border border-border bg-card p-8 text-center">
-          <p className="text-5xl">⚖️</p>
+        <section className="tab-content min-h-[220px] rounded-xl border border-border/70 bg-card p-8 text-center">
+          <p className="text-5xl"></p>
           <p className="mt-2 font-semibold text-text">Dispute</p>
           <p className="text-sm text-muted">{project.status === 'in_progress' ? 'Review existing disputes or raise a new one for this project.' : 'Only available for active projects'}</p>
           <div className="mt-4 flex items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => router.push(`/builder/disputes?project=${project.id}`)}
-              className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-text"
+              className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted hover:text-text"
             >
               View Project Disputes
             </button>
@@ -682,11 +683,11 @@ export default function BuilderProjectDetailsPage() {
 
       {approveTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5">
+          <div className="w-full max-w-lg rounded-xl border border-border/70 bg-card p-5">
             <h3 className="text-lg font-bold text-text">Confirm Payment Release</h3>
             <p className="mt-1 text-sm text-muted">This action cannot be undone. Payment will be released immediately.</p>
 
-            <div className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
+            <div className="mt-4 rounded-lg border border-border/70 bg-surface p-3 text-sm">
               <p className="flex justify-between text-muted"><span>Gross Amount:</span><span className="text-text">{formatINR(approveTarget.amount || 0)}</span></p>
               <p className="flex justify-between text-muted"><span>TDS (1%):</span><span className="text-text">- {formatINR((approveTarget.amount || 0) * 0.01)}</span></p>
               <p className="flex justify-between text-muted"><span>Platform Fee (2.5%):</span><span className="text-text">- {formatINR((approveTarget.amount || 0) * 0.025)}</span></p>
@@ -694,7 +695,7 @@ export default function BuilderProjectDetailsPage() {
             </div>
 
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setApproveTarget(null)} className="rounded-lg border border-border px-4 py-2 text-sm text-muted">Cancel</button>
+              <button type="button" onClick={() => setApproveTarget(null)} className="rounded-lg border border-border/70 px-4 py-2 text-sm text-muted">Cancel</button>
               <button type="button" onClick={handleApprove} disabled={processingApprove} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
                 {processingApprove ? 'Processing...' : 'Confirm Release →'}
               </button>

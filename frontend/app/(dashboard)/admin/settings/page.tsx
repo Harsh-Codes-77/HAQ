@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useRef, useState, useEffect } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { resolveApiBase } from '@/lib/api'
@@ -196,7 +197,7 @@ export default function AdminSettingsPage() {
                    <div className="space-y-2">
                      <label className="text-xs font-mono font-bold uppercase tracking-wider text-muted flex justify-between">
                         <span>Min Project Value (₹)</span>
-                        <span className="text-primary">₹{(formData.minimun_project_value).toLocaleString()}</span>
+                      <span className="text-primary">{abbreviateAmount(formData.minimun_project_value)}</span>
                      </label>
                      <input 
                         type="number" 

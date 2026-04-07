@@ -1,4 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
+import { clerkClient } from '@clerk/clerk-sdk-node'
 import { supabase } from '../services/supabase.js'
 import { syncAndGetUser } from '../services/user.service.js'
 
@@ -21,6 +22,13 @@ const isMissingRelationError = (error: any) => {
 const deriveAssignedProjectStatus = (currentStatus: string, escrowAmount: unknown) => {
   if (currentStatus !== 'open') return currentStatus
   return Number(escrowAmount || 0) > 0 ? 'funded' : 'open'
+}
+
+const splitFullName = (fullName: string) => {
+  const parts = fullName.trim().split(/\s+/)
+  const firstName = parts.shift() || fullName.trim()
+  const lastName = parts.join(' ')
+  return { firstName, lastName: lastName || undefined }
 }
 
 // ─────────────────────────────────────
@@ -534,7 +542,7 @@ router.put('/invitations/:id/accept', requireAuth, async (req: AuthedRequest, re
     const notifications = [
       {
         user_id: invitation.builder_id,
-        title: 'Invitation Accepted ✅',
+        title: 'Invitation Accepted ',
         message: `${dbUser.full_name} accepted your invitation for "${project.title}".`,
         type: 'system',
         action_url: `/builder/projects/${project.id}`,
@@ -643,6 +651,24 @@ router.put('/profile', requireAuth, async (req: AuthedRequest, res: Response) =>
       years_experience, available_for_work, full_name
     } = req.body
 
+    const normalizedFullName =
+      full_name === undefined || full_name === null ? undefined : String(full_name).trim()
+
+    if (normalizedFullName !== undefined && normalizedFullName.length < 2) {
+      return res.status(400).json({ error: 'Full name must be at least 2 characters.' })
+    }
+
+    if (normalizedFullName) {
+      try {
+        const { firstName, lastName } = splitFullName(normalizedFullName)
+        const payload: { firstName: string; lastName?: string } = { firstName }
+        if (lastName) payload.lastName = lastName
+        await clerkClient.users.updateUser(req.clerkUserId!, payload)
+      } catch (clerkErr: any) {
+        console.warn('PUT /api/contractor/profile Clerk sync warning:', clerkErr?.message || clerkErr)
+      }
+    }
+
     // Calculate profile completion
     const updatedUser = {
       ...(city !== undefined && { city }),
@@ -652,7 +678,7 @@ router.put('/profile', requireAuth, async (req: AuthedRequest, res: Response) =>
       ...(experience_level !== undefined && { experience_level }),
       ...(years_experience !== undefined && { years_experience }),
       ...(available_for_work !== undefined && { available_for_work }),
-      ...(full_name !== undefined && { full_name }),
+      ...(normalizedFullName !== undefined && { full_name: normalizedFullName }),
       updated_at: new Date().toISOString(),
     }
 

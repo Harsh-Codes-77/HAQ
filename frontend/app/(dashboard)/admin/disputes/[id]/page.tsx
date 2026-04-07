@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useRef, useState, useEffect, use, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { resolveApiBase } from '@/lib/api'
@@ -119,7 +120,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
     }
   }
 
-  const formatAmount = (val: number) => `₹${val.toLocaleString('en-IN')}`
+  const formatAmount = (value: number) => abbreviateAmount(Number(value || 0))
 
   if (loading || !dispute) {
     return (
@@ -265,7 +266,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
                             winner === 'builder' ? 'bg-primary/10 border-primary shadow-[0_0_15px_rgba(245,166,35,0.1)] text-primary' : 'bg-card border-border/50 text-muted hover:border-primary/50'
                           }`}
                         >
-                          🏗️ <span className="text-sm font-bold">Builder</span>
+                           <span className="text-sm font-bold">Builder</span>
                           <span className="text-[10px] text-center leading-tight opacity-70">Refund to Builder</span>
                         </button>
                         <button
@@ -274,7 +275,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
                             winner === 'contractor' ? 'bg-green/10 border-green shadow-[0_0_15px_rgba(34,197,94,0.1)] text-green' : 'bg-card border-border/50 text-muted hover:border-green/50'
                           }`}
                         >
-                          👷 <span className="text-sm font-bold">Contractor</span>
+                           <span className="text-sm font-bold">Contractor</span>
                           <span className="text-[10px] text-center leading-tight opacity-70">Release to Contractor</span>
                         </button>
                       </div>
@@ -336,7 +337,7 @@ export default function DisputeResolutionPage({ params }: { params: Promise<{ id
         onConfirm={handleResolve}
         loading={actionLoading}
         title="Finalize Dispute Resolution"
-        description={`You are about to legally adjudicate this dispute in favour of the ${winner}. ${refundAmount ? `₹${refundAmount}` : 'The full escrow balance'} will be transferred to them. This action is final and irrecoverable.`}
+        description={`You are about to legally adjudicate this dispute in favour of the ${winner}. ${refundAmount ? abbreviateAmount(Number(refundAmount || 0)) : 'The full escrow balance'} will be transferred to them. This action is final and irrecoverable.`}
         actionLabel="Execute Ruling & Transfer Funds"
         isDestructive={true}
         requireConfirmationText={true}

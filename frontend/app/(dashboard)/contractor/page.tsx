@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { useUser } from '@clerk/nextjs'
@@ -9,10 +10,10 @@ import { useContractorSummary } from '@/hooks/useContractorSummary'
 import { useContractorActionItems } from '@/hooks/useContractorActionItems'
 import { useContractorProjects } from '@/hooks/useContractorProjects'
 
-const formatINR = (value: number) => `₹${(value || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const statusStyles: Record<string, string> = {
-  open: 'text-muted bg-white/5 border border-border',
+  open: 'text-muted bg-surface border border-border/70',
   funded: 'text-[#3FB950] bg-[rgba(63,185,80,0.12)] border border-[rgba(63,185,80,0.35)]',
   in_progress: 'text-[#F5A623] bg-[rgba(245,166,35,0.12)] border border-[rgba(245,166,35,0.35)]',
   completed: 'text-[#22C55E] bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.3)]',
@@ -48,15 +49,15 @@ export default function ContractorOverview() {
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <h2 className="font-syne text-3xl font-bold text-text">
-            {greeting}, {user?.firstName || 'Contractor'}! 👋
+            {greeting}, {user?.firstName || 'Contractor'}! 
           </h2>
           <p className="mt-1 text-sm text-muted">Here&apos;s your work summary for today.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/contractor/browse" className="btn-primary rounded-xl px-4 py-2 text-sm">
-            🔍 Browse Projects
+             Browse Projects
           </Link>
-          <Link href="/contractor/milestones" className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors">
+          <Link href="/contractor/milestones" className="rounded-xl border border-border/70 px-4 py-2 text-sm font-medium text-muted hover:text-text hover:border-border/80 transition-colors">
             Submit Milestones
           </Link>
         </div>
@@ -66,7 +67,7 @@ export default function ContractorOverview() {
       {!loadingSummary && summary && (summary.profile_completion || 0) < 70 && (
         <div className="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/8 px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="text-amber-400 text-lg">⚠️</span>
+            <span className="text-amber-400 text-lg"></span>
             <div>
               <p className="text-sm font-semibold text-amber-300">Profile {summary.profile_completion || 0}% complete</p>
               <p className="text-xs text-muted">Complete your profile to get more visibility from builders</p>
@@ -79,11 +80,11 @@ export default function ContractorOverview() {
       )}
 
       {/* Stats */}
-      <section className="border-y border-border/70 py-6">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4 xl:gap-0">
+      <section className="rounded-2xl border border-border/70 bg-surface p-4 md:p-5">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {loading
             ? Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
+                <div key={i} className="rounded-xl border border-border/70 bg-card p-4 md:p-5">
                   <div className="h-3 w-24 animate-pulse rounded bg-border" />
                   <div className="mt-4 h-9 w-20 animate-pulse rounded bg-border" />
                   <div className="mt-4 h-3 w-36 animate-pulse rounded bg-border" />
@@ -91,7 +92,7 @@ export default function ContractorOverview() {
               ))
             : (
               <>
-                <div className="stat-card px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
+                <div className="stat-card rounded-xl border border-border/70 bg-card p-4 md:p-5">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Active Projects</p>
                     <Briefcase className="h-4 w-4 text-muted/80" />
@@ -100,7 +101,7 @@ export default function ContractorOverview() {
                   <p className="mt-3 text-xs text-muted">currently in progress</p>
                 </div>
 
-                <div className="stat-card px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
+                <div className="stat-card rounded-xl border border-border/70 bg-card p-4 md:p-5">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Total Earned</p>
                     <IndianRupee className="h-4 w-4 text-muted/80" />
@@ -111,7 +112,7 @@ export default function ContractorOverview() {
                   </div>
                 </div>
 
-                <div className="stat-card px-1 xl:px-6 xl:[&:not(:last-child)]:border-r xl:border-border/70">
+                <div className="stat-card rounded-xl border border-border/70 bg-card p-4 md:p-5">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Pending Approval</p>
                     <Clock className="h-4 w-4 text-muted/80" />
@@ -127,7 +128,7 @@ export default function ContractorOverview() {
                   </div>
                 </div>
 
-                <div className="stat-card px-1 xl:px-6">
+                <div className="stat-card rounded-xl border border-border/70 bg-card p-4 md:p-5">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Profile Score</p>
                     <CheckCircle className="h-4 w-4 text-muted/80" />
@@ -150,11 +151,11 @@ export default function ContractorOverview() {
 
       {/* Action Items */}
       {actionItems.filter(i => i.priority === 'high').length > 0 && (
-        <section className="action-panel border-y border-border/70 py-6">
+        <section className="action-panel rounded-2xl border border-border/70 bg-surface px-4 py-5 md:px-5">
           <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-text">
             <TriangleAlert className="h-4 w-4" /> ACTION REQUIRED
           </div>
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-border/80">
             {actionItems.filter(i => i.priority === 'high').map((item, index) => (
               <div key={`${item.type}-${index}`} className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
                 <p className="text-sm text-text">{item.message}</p>
@@ -175,7 +176,7 @@ export default function ContractorOverview() {
       )}
 
       {/* Recent Active Projects */}
-      <section className="py-2">
+      <section className="rounded-2xl border border-border/70 bg-surface p-4 md:p-5">
         <div className="flex items-center justify-between pb-3 border-b border-border/70">
           <h3 className="text-xl font-semibold text-text">Active Projects</h3>
           <Link href="/contractor/active-projects" className="text-sm font-semibold text-muted">View All →</Link>
@@ -189,10 +190,10 @@ export default function ContractorOverview() {
           </div>
         ) : projects.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="text-4xl text-[#555555]">🏗️</div>
+            <div className="text-4xl text-[#555555]"></div>
             <p className="mt-3 font-syne text-lg text-text">No active projects</p>
             <p className="mt-1 text-sm text-muted">Browse available projects and apply to get started.</p>
-            <Link href="/contractor/browse" className="btn-primary mt-4 px-4 py-2 text-sm">🔍 Browse Projects</Link>
+            <Link href="/contractor/browse" className="btn-primary mt-4 px-4 py-2 text-sm"> Browse Projects</Link>
           </div>
         ) : (
           <div className="overflow-x-auto mt-2">
@@ -213,7 +214,7 @@ export default function ContractorOverview() {
                     ? Math.round((project.completed_milestones / project.total_milestones) * 100) : 0
 
                   return (
-                    <tr key={project.id} className="project-row border-b border-border/70 transition-colors hover:bg-card/40">
+                    <tr key={project.id} className="project-row border-b border-border/70 transition-colors hover:bg-card">
                       <td className="px-4 py-4 text-sm text-text font-medium">{project.title}</td>
                       <td className="px-4 py-4 text-sm text-muted">{project.builder_name}</td>
                       <td className="px-4 py-4 text-sm text-text">
@@ -227,7 +228,7 @@ export default function ContractorOverview() {
                         <span className="text-muted"> / {formatINR(project.my_total)}</span>
                       </td>
                       <td className="px-4 py-4">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[project.status] || 'text-muted border border-border'}`}>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[project.status] || 'text-muted border border-border/70'}`}>
                           {project.status.replaceAll('_', ' ')}
                         </span>
                       </td>

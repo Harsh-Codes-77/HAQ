@@ -220,7 +220,7 @@ export default function AdminUsersPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 font-mono text-sm text-text/80">
-                      {u.rating ? `${u.rating} ★` : '—'}
+                      {u.rating ? `${u.rating} ` : '—'}
                     </td>
                     <td className="px-6 py-4 text-sm text-muted">{u.city || '—'}</td>
                     <td className="px-6 py-4">

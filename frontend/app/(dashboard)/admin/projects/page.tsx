@@ -1,5 +1,6 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { resolveApiBase } from '@/lib/api'
@@ -102,10 +103,7 @@ export default function AdminProjectsPage() {
     }
   }
 
-  const formatAmount = (val: number) => {
-    if (!val) return '₹0'
-    return `₹${val.toLocaleString('en-IN')}`
-  }
+  const formatAmount = (val: number) => abbreviateAmount(Number(val || 0))
 
   const getRiskLevel = (proj: Project): RiskLevel => {
     if (proj.status === 'disputed') return 'high'

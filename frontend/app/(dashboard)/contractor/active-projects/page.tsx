@@ -1,14 +1,15 @@
 'use client'
 
+import { abbreviateAmount } from '@/lib/format'
 import { useState } from 'react'
 import Link from 'next/link'
 import { MapPin, IndianRupee, Calendar, ChevronRight, Building2 } from 'lucide-react'
 import { useContractorProjects } from '@/hooks/useContractorProjects'
 
-const formatINR = (v: number) => `₹${(v || 0).toLocaleString('en-IN')}`
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
 const statusStyles: Record<string, string> = {
-  open: 'text-muted bg-white/5 border border-border',
+  open: 'text-muted bg-surface border border-border/70',
   funded: 'text-[#3FB950] bg-[rgba(63,185,80,0.12)] border border-[rgba(63,185,80,0.35)]',
   in_progress: 'text-[#F5A623] bg-[rgba(245,166,35,0.12)] border border-[rgba(245,166,35,0.35)]',
   completed: 'text-[#22C55E] bg-[rgba(34,197,94,0.12)] border border-[rgba(34,197,94,0.3)]',
@@ -40,7 +41,7 @@ export default function ActiveProjectsPage() {
   return (
     <div className="page-content space-y-6">
       {/* Filter Tabs */}
-      <div className="border-b border-border">
+      <div className="border-b border-border/70">
         <div className="flex gap-0">
           {FILTER_TABS.map((tab) => (
             <button
@@ -59,7 +60,7 @@ export default function ActiveProjectsPage() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <div key={i} className="rounded-2xl border border-border/70 bg-card p-5 space-y-4">
               <div className="h-5 w-48 animate-pulse rounded bg-border" />
               <div className="h-3 w-32 animate-pulse rounded bg-border" />
               <div className="grid grid-cols-3 gap-3">
@@ -70,13 +71,13 @@ export default function ActiveProjectsPage() {
         </div>
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="text-5xl mb-4">🏗️</div>
+          <div className="text-5xl mb-4"></div>
           <p className="font-syne text-lg font-semibold text-text">No projects found</p>
           <p className="mt-1 text-sm text-muted">
             {filterStatus !== 'all' ? 'Try a different filter' : 'Apply to projects to see them here'}
           </p>
           {filterStatus === 'all' && (
-            <Link href="/contractor/browse" className="btn-primary mt-4 px-4 py-2 text-sm">🔍 Browse Projects</Link>
+            <Link href="/contractor/browse" className="btn-primary mt-4 px-4 py-2 text-sm"> Browse Projects</Link>
           )}
         </div>
       ) : (
@@ -88,7 +89,7 @@ export default function ActiveProjectsPage() {
               project.next_milestone.days_remaining < 0
 
             return (
-              <div key={project.id} className="rounded-2xl border border-border bg-card p-5 space-y-4 hover:border-border/80 transition-colors">
+              <div key={project.id} className="rounded-2xl border border-border/70 bg-card p-5 space-y-4 hover:border-border/80 transition-colors">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
@@ -102,7 +103,7 @@ export default function ActiveProjectsPage() {
                       <p className="text-xs text-muted">{project.city}</p>
                     </div>
                   </div>
-                  <span className={`flex-shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[project.status] || 'text-muted border border-border'}`}>
+                  <span className={`flex-shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[project.status] || 'text-muted border border-border/70'}`}>
                     {project.status.replaceAll('_', ' ')}
                   </span>
                 </div>
@@ -122,7 +123,7 @@ export default function ActiveProjectsPage() {
                 </div>
 
                 {/* Earnings */}
-                <div className="grid grid-cols-3 gap-3 border-y border-border/50 py-3">
+                <div className="grid grid-cols-3 gap-3 border-y border-border/70 py-3">
                   <div>
                     <p className="text-[10px] text-muted uppercase tracking-wide">Contract</p>
                     <p className="text-sm font-semibold text-text mt-0.5">{formatINR(project.my_total)}</p>
