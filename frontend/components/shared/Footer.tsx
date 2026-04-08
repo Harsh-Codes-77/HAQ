@@ -80,8 +80,8 @@ export default function Footer() {
           <p className="text-muted text-sm border-2 border-transparent">
             © {new Date().getFullYear()} DROITS Technologies Pvt. Ltd. All rights reserved.
           </p>
-          <p className="text-muted text-sm flex items-center gap-1 font-medium">
-            Made with <span className="text-red" aria-hidden="true">❤️</span> for Bharatiya Nirman
+          <p className="text-muted text-sm font-medium">
+            Developed by Droits
           </p>
           <div className="flex gap-4 text-sm">
             <Link href="#" className="text-muted hover:text-text transition-colors">Privacy Policy</Link>
