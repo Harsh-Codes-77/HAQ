@@ -382,7 +382,7 @@ export default function BuilderProjectDetailsPage() {
                   <span className="rounded-full bg-surface px-2 py-1 text-text"> BOCW</span>
                   <span className="rounded-full bg-surface px-2 py-1 text-text"> Insurance</span>
                 </div>
-                <p className="mt-2 text-sm text-muted"> {project.contractor?.city || '—'} | {(project.contractor?.total_reviews || 0)} projects on HAQ</p>
+                <p className="mt-2 text-sm text-muted"> {project.contractor?.city || '—'} | {(project.contractor?.total_reviews || 0)} projects on DROITS</p>
                 <div className="mt-4 flex gap-2">
                   <button type="button" onClick={() => toast('Profile page coming soon')} className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted">View Profile</button>
                   <button type="button" onClick={() => toast('Messaging coming soon')} className="rounded-lg border border-border/70 px-3 py-2 text-sm text-muted">Message</button>
@@ -462,7 +462,7 @@ export default function BuilderProjectDetailsPage() {
               ) : (
                 <>
                   <p className="mt-2 text-2xl font-bold text-primary">{formatINR(project.escrow_amount || 0)}</p>
-                  <p className="mt-1 text-sm text-muted"> Secured in HAQ Escrow</p>
+                  <p className="mt-1 text-sm text-muted"> Secured in DROITS Escrow</p>
                   <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface"><div className="h-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, releasedPct))}%` }} /></div>
                   <div className="mt-3 space-y-1 text-xs text-muted">
                     <p className="flex justify-between"><span>Deposited:</span><span className="text-text">{formatINR(project.escrow_amount || 0)}</span></p>

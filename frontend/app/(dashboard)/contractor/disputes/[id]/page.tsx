@@ -324,7 +324,7 @@ export default function ContractorDisputeDetailPage() {
               ? ' Builder'
               : isContractor
                 ? ' You (Contractor)'
-                : ' HAQ Admin'
+                : ' DROITS Admin'
 
             return (
               <article key={entry.id} className={`thread-entry rounded-xl border-l-[3px] border border-border/70 p-4 ${entryClass}`}>

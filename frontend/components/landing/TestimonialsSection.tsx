@@ -5,7 +5,7 @@ import { gsap, useGSAP } from '@/lib/gsap'
 import { Star } from 'lucide-react'
 
 const testimonials = [
-  { text: "HAQ saved me ₹8 lakh. The builder released payment in one day.", author: "Ramesh Contractor", location: "Pune", role: "Contractor" },
+  { text: "DROITS saved me ₹8 lakh. The builder released payment in one day.", author: "Ramesh Contractor", location: "Pune", role: "Contractor" },
   { text: "Verified contractors only feature is a lifesaver. No more dealing with fraud.", author: "Amit Sharma", location: "Delhi", role: "Builder" },
   { text: "Money is safe in escrow. Funds arrived in my account right after the foundation was completed.", author: "Sunil Verma", location: "Mumbai", role: "Contractor" },
   { text: "The milestone approval process is transparent. We have absolute digital proof and no arguments.", author: "Rishabh Associates", location: "Bangalore", role: "Builder" },

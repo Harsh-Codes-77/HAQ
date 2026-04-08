@@ -5,13 +5,13 @@ import { gsap, useGSAP } from '@/lib/gsap'
 import { ChevronDown } from 'lucide-react'
 
 const faqs = [
-  { q: "How does HAQ hold my money safely?", a: "HAQ uses Razorpay Escrow to create a nodal account specifically for your project. The funds are physically held by a regulated bank and can only be released when you physically approve a milestone or following a strict dispute resolution." },
+  { q: "How does DROITS hold my money safely?", a: "DROITS uses Razorpay Escrow to create a nodal account specifically for your project. The funds are physically held by a regulated bank and can only be released when you physically approve a milestone or following a strict dispute resolution." },
   { q: "What happens if a contractor abandons work?", a: "If work is abandoned, you can raise a dispute. Following an investigation showing lack of progress, the remaining escrowed funds allocated to unfinished milestones are refunded completely back to your original payment method." },
   { q: "How are disputes resolved?", a: "Disputes trigger a 7-day arbitration window. Our in-house engineering and legal team reviews the uploaded photo/video proof against the milestone requirements. If requirements aren't met, funds are partially returned or the contractor is mandated to fix the issue." },
-  { q: "Is my Aadhaar data safe with HAQ?", a: "Absolutely. We do not store your raw Aadhaar data. We use an RBI-approved KYC vendor to verify the identity and we only store the verification status and a tokenized reference id." },
+  { q: "Is my Aadhaar data safe with DROITS?", a: "Absolutely. We do not store your raw Aadhaar data. We use an RBI-approved KYC vendor to verify the identity and we only store the verification status and a tokenized reference id." },
   { q: "How quickly does the contractor receive payment after approval?", a: "Instantly. Once a builder clicks 'Approve' on a milestone, our automated system triggers an API call that immediately settles the funds into the contractor's registered bank account using IMPS/NEFT." },
-  { q: "What is TDS and does HAQ handle it?", a: "Tax Deducted at Source (TDS) under Section 194C of the Income Tax Act applies to construction contracts. HAQ automatically calculates and deducts the correct percentage (1% for individuals, 2% for companies) from the payout and provides a consolidated report." },
-  { q: "Can I use HAQ for commercial construction projects?", a: "Yes. HAQ supports residential, commercial, industrial, and major renovation projects. Our platform scales from a ₹5 Lakh home renovation to a ₹50 Crore commercial build." }
+  { q: "What is TDS and does DROITS handle it?", a: "Tax Deducted at Source (TDS) under Section 194C of the Income Tax Act applies to construction contracts. DROITS automatically calculates and deducts the correct percentage (1% for individuals, 2% for companies) from the payout and provides a consolidated report." },
+  { q: "Can I use DROITS for commercial construction projects?", a: "Yes. DROITS supports residential, commercial, industrial, and major renovation projects. Our platform scales from a ₹5 Lakh home renovation to a ₹50 Crore commercial build." }
 ]
 
 export default function FaqSection() {

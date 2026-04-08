@@ -18,8 +18,13 @@ const dmSans = Manrope({
 })
 
 export const metadata: Metadata = {
-  title: 'HAQ | Construction Escrow Platform for India',
-  description: 'HAQ holds your project funds in escrow — builders get trusted contractors, contractors get guaranteed payments. No more disputes. No more delays.',
+  title: 'DROITS | Construction Escrow Platform for India',
+  description: 'DROITS holds your project funds in escrow — builders get trusted contractors, contractors get guaranteed payments. No more disputes. No more delays.',
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
+  },
 }
 
 export default function RootLayout({

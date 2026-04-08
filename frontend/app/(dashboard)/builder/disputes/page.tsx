@@ -154,7 +154,7 @@ async function uploadEvidenceFiles(clerkId: string, files: File[]) {
 
 function DisputeTimeline({ status }: { status: string }) {
   const timeline = mapTimeline(status)
-  const labels = ['Raised', 'Contractor Response', 'HAQ Review', timeline.finalLabel]
+  const labels = ['Raised', 'Contractor Response', 'DROITS Review', timeline.finalLabel]
 
   return (
     <div className="pt-3">
@@ -318,7 +318,7 @@ function RaiseDisputeModal({
         { headers: authHeaders(user.id) },
       )
 
-      toast.success('Dispute submitted. HAQ team has been notified. ')
+      toast.success('Dispute submitted. DROITS team has been notified. ')
       closeWithAnimation()
       onSubmitted()
     } catch (err: any) {
@@ -878,7 +878,7 @@ export default function BuilderDisputesPage() {
 
                 {isUrgent && (
                   <div className="mt-3 rounded-lg border border-red/30 bg-red/10 p-3 text-sm text-red">
-                     This dispute has been open for {Math.max(2, elapsedDays)} days without contractor response. HAQ admin has been notified.
+                     This dispute has been open for {Math.max(2, elapsedDays)} days without contractor response. DROITS admin has been notified.
                   </div>
                 )}
 

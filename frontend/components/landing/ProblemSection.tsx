@@ -50,7 +50,7 @@ export default function ProblemSection() {
     },
     {
       old: "Disputes go unresolved forever",
-      new: "7-day HAQ arbitration guarantee",
+      new: "7-day DROITS arbitration guarantee",
     },
     {
       old: "No paper trail",
@@ -63,7 +63,7 @@ export default function ProblemSection() {
       <div className="max-w-6xl mx-auto px-6">
         <div className="text-center mb-16 problem-header">
           <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4">Construction payments are broken in India.</h2>
-          <p className="text-muted text-lg max-w-2xl mx-auto">See why builders and contractors are ditching the traditional model for HAQ&apos;s secure escrow system.</p>
+          <p className="text-muted text-lg max-w-2xl mx-auto">See why builders and contractors are ditching the traditional model for DROITS secure escrow system.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-8 relative">
@@ -72,7 +72,7 @@ export default function ProblemSection() {
 
           {/* Headers */}
           <div className="hidden md:block text-center font-syne font-semibold text-red opacity-80 mb-2">THE OLD WAY</div>
-          <div className="hidden md:block text-center font-syne font-semibold text-green opacity-80 mb-2">THE HAQ WAY</div>
+          <div className="hidden md:block text-center font-syne font-semibold text-green opacity-80 mb-2">THE DROITS WAY</div>
 
           {comparisons.map((item, i) => (
             <div key={i} className="reveal-row contents md:grid md:grid-cols-2 md:col-span-2 gap-4 lg:gap-8">

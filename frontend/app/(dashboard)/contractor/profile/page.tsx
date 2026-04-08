@@ -443,7 +443,7 @@ export default function ContractorProfilePage() {
             <div className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-muted">
-                KYC documents are reviewed manually by the HAQ team. Once submitted, allow 2–3 business days for verification. Your documents are stored securely.
+                KYC documents are reviewed manually by the DROITS team. Once submitted, allow 2–3 business days for verification. Your documents are stored securely.
               </p>
             </div>
           </div>
@@ -569,7 +569,7 @@ export default function ContractorProfilePage() {
             <div>
               <h3 className="font-semibold text-text">Submit KYC for Review</h3>
               <p className="text-xs text-muted mt-1">
-                Once you&apos;ve uploaded your documents, click below to notify the HAQ team for manual verification.
+                Once you&apos;ve uploaded your documents, click below to notify the DROITS team for manual verification.
                 You&apos;ll receive a confirmation once reviewed (2–3 business days).
               </p>
             </div>

@@ -314,13 +314,13 @@ export default function ContractorProfilePage() {
                 </div>
               )}
             </div>
-            <span className="rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">HAQ VERIFIED</span>
+            <span className="rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">DROITS VERIFIED</span>
           </div>
 
           <div>
             <h1 className="font-syne text-3xl font-bold text-text">{contractor.full_name}</h1>
             <p className="mt-1 text-sm text-muted"> {contractor.avg_rating.toFixed(1)} ({contractor.review_count} reviews) •  {contractor.city || '—'}, {contractor.state || '—'}</p>
-            <p className="mt-1 text-sm text-muted">{contractor.total_projects} projects completed on HAQ</p>
+            <p className="mt-1 text-sm text-muted">{contractor.total_projects} projects completed on DROITS</p>
 
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               <span className="rounded-full border border-border/70 bg-surface px-3 py-1 text-text"> Aadhaar Verified</span>
@@ -422,7 +422,7 @@ export default function ContractorProfilePage() {
           ) : history.length === 0 ? (
             <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
               <FileText className="h-10 w-10 text-muted" />
-              <p className="mt-3 text-lg font-semibold text-text">No completed projects on HAQ yet</p>
+              <p className="mt-3 text-lg font-semibold text-text">No completed projects on DROITS yet</p>
               <p className="mt-1 text-sm text-muted">This contractor is new to the platform.</p>
             </div>
           ) : (
@@ -601,7 +601,7 @@ export default function ContractorProfilePage() {
                   <p className="truncate text-sm font-semibold text-text">{contractor.full_name}</p>
                   <p className="text-xs text-muted"> {contractor.avg_rating.toFixed(1)} •  {contractor.city || '—'}</p>
                 </div>
-                <span className="rounded-full border border-primary bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">HAQ Verified </span>
+                <span className="rounded-full border border-primary bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">DROITS Verified </span>
               </div>
             </div>
 

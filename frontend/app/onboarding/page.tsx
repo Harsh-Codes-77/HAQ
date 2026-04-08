@@ -186,7 +186,7 @@ export default function OnboardingPage() {
             {/* STEP 1: Role Selection */}
             {step === 1 && (
               <div className="text-center animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both">
-                <h1 className="font-syne font-bold text-3xl md:text-4xl text-text mb-4">Welcome to HAQ, {user.firstName}</h1>
+                <h1 className="font-syne font-bold text-3xl md:text-4xl text-text mb-4">Welcome to DROITS, {user.firstName}</h1>
                 <p className="text-muted text-lg mb-12">Please select how you will be using the platform.</p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
