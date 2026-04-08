@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Manrope } from 'next/font/google'
 import './globals.css'
 import { ClerkProvider } from '@clerk/nextjs'
+import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'react-hot-toast'
 import { Providers } from './providers'
 
@@ -51,6 +52,7 @@ export default function RootLayout({
           <Providers>
             {children}
           </Providers>
+          <Analytics />
         </body>
       </html>
     </ClerkProvider>
