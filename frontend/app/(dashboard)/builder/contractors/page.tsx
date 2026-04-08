@@ -267,7 +267,7 @@ export default function BuilderContractorsPage() {
 
       <section className="rounded-xl border border-border/70 bg-card p-4 md:p-5">
         <h1 className="font-syne text-3xl font-bold text-text">Browse Contractors</h1>
-        <p className="mt-1 text-sm text-muted">All contractors are Aadhaar + GST verified by HAQ</p>
+        <p className="mt-1 text-sm text-muted">All contractors are Aadhaar + GST verified by DROITS</p>
       </section>
 
       <section className="rounded-xl border border-border/70 bg-card p-4">
@@ -625,7 +625,7 @@ export default function BuilderContractorsPage() {
                   <p className="truncate text-sm font-semibold text-text">{inviteContractor.full_name}</p>
                   <p className="text-xs text-muted"> {inviteContractor.rating.toFixed(1)} •  {inviteContractor.city || '—'}</p>
                 </div>
-                <span className="rounded-full border border-primary bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">HAQ Verified </span>
+                <span className="rounded-full border border-primary bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">DROITS Verified </span>
               </div>
             </div>
 

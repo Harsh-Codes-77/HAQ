@@ -471,7 +471,7 @@ export default function BuilderSettingsPage() {
               </div>
               <p className="mt-3 text-sm text-muted"> {city || 'City'}, {stateName || 'State'}</p>
               <p className="mt-2 text-sm text-muted">{bio || 'No bio added yet.'}</p>
-              <span className="mt-3 inline-flex rounded-full bg-green/15 px-2 py-0.5 text-xs font-semibold text-green">HAQ Builder </span>
+              <span className="mt-3 inline-flex rounded-full bg-green/15 px-2 py-0.5 text-xs font-semibold text-green">DROITS Builder </span>
             </div>
           </aside>
         </section>
@@ -481,7 +481,7 @@ export default function BuilderSettingsPage() {
         <section className="space-y-4">
           <div>
             <h3 className="font-syne text-xl font-bold text-text">Identity Verification Status</h3>
-            <p className="text-sm text-muted">HAQ verifies all users to ensure platform safety.</p>
+            <p className="text-sm text-muted">DROITS verifies all users to ensure platform safety.</p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -529,7 +529,7 @@ export default function BuilderSettingsPage() {
           </div>
 
           <div className="rounded-xl border border-border/70 bg-surface p-4 text-sm text-muted leading-relaxed">
-             Your KYC documents are encrypted and stored securely. HAQ never shares your personal data with third parties. Compliance with DPDP Act 2023.
+             Your KYC documents are encrypted and stored securely. DROITS never shares your personal data with third parties. Compliance with DPDP Act 2023.
             <p className="mt-2">To update verified documents, contact: support@haq.in</p>
           </div>
         </section>

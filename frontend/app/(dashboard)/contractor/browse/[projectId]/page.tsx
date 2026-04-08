@@ -223,7 +223,7 @@ export default function ProjectApplyPage() {
               </div>
             </div>
             <div className="mt-3 border-t border-border/70 pt-3">
-              <p className="text-xs text-muted">{project.builder_projects_posted} project{project.builder_projects_posted !== 1 ? 's' : ''} posted on HAQ</p>
+              <p className="text-xs text-muted">{project.builder_projects_posted} project{project.builder_projects_posted !== 1 ? 's' : ''} posted on DROITS</p>
             </div>
           </div>
 

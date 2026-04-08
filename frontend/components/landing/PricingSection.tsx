@@ -61,7 +61,7 @@ export default function PricingSection() {
             </div>
             <ul className="space-y-4 mb-8 flex-1">
                 {[
-                    'Verified HAQ badge', 
+                    'Verified DROITS badge', 
                     'Unlimited project bids', 
                     'Priority listing in search', 
                     'WhatsApp notifications', 

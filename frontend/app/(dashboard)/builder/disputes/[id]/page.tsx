@@ -156,7 +156,7 @@ function TimelineLarge({
   stageDates: Array<string | null>
 }) {
   const timeline = mapTimeline(status)
-  const labels = ['Raised', 'Contractor Response', 'HAQ Review', timeline.finalLabel]
+  const labels = ['Raised', 'Contractor Response', 'DROITS Review', timeline.finalLabel]
 
   return (
     <div className="rounded-xl border border-border/70 bg-surface p-4">
@@ -462,7 +462,7 @@ export default function BuilderDisputeDetailPage() {
               ? ' You (Builder)'
               : isContractor
                 ? ` ${entry.author?.full_name || dispute.contractor_name || 'Contractor'}`
-                : ' HAQ Admin'
+                : ' DROITS Admin'
 
             return (
               <article key={entry.id} className={`thread-entry rounded-xl border-l-[3px] border border-border/70 p-4 ${entryClass}`}>
@@ -501,7 +501,7 @@ export default function BuilderDisputeDetailPage() {
           <div className="mt-4 rounded-xl border border-dashed border-border bg-surface p-4">
             <p className="text-sm font-semibold text-text">⏳ Awaiting contractor response...</p>
             <p className="mt-1 text-sm text-muted">
-              Contractor has {awaitingResponse.remaining} hour{awaitingResponse.remaining === 1 ? '' : 's'} remaining to respond before HAQ admin intervenes.
+              Contractor has {awaitingResponse.remaining} hour{awaitingResponse.remaining === 1 ? '' : 's'} remaining to respond before DROITS admin intervenes.
             </p>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-card">
               <div className="h-full bg-primary" style={{ width: `${awaitingResponse.progress}%` }} />

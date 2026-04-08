@@ -1463,10 +1463,10 @@ export default function CreateProjectPage() {
             </div>
 
             <div className="rounded-xl border border-border/70 bg-card p-6" style={{ background: 'color-mix(in oklab, var(--primary), var(--card) 92%)' }}>
-              <h3 className="mb-3 text-lg font-bold text-text"> How payments work on HAQ</h3>
+              <h3 className="mb-3 text-lg font-bold text-text"> How payments work on DROITS</h3>
               <div className="space-y-2 text-sm">
                 <div className="flex items-center justify-between"><span className="text-muted">Project Budget:</span><span className="font-semibold text-text">{formatINR(formData.total_amount)}</span></div>
-                <div className="flex items-center justify-between"><span className="text-muted">HAQ Platform Fee:</span><span className="font-semibold text-text">2.5% = {formatINR(formData.total_amount * 0.025)}</span></div>
+                <div className="flex items-center justify-between"><span className="text-muted">DROITS Platform Fee:</span><span className="font-semibold text-text">2.5% = {formatINR(formData.total_amount * 0.025)}</span></div>
                 <div className="flex items-center justify-between"><span className="text-muted">TDS (approx):</span><span className="font-semibold text-text">1-2% per milestone</span></div>
                 <div className="flex items-center justify-between"><span className="text-muted">Net to Contractor:</span><span className="font-semibold text-text">approx. {formatINR(formData.total_amount * 0.965)}</span></div>
               </div>
@@ -1478,7 +1478,7 @@ export default function CreateProjectPage() {
                   background: 'color-mix(in oklab, var(--red), transparent 92%)',
                 }}
               >
-                ℹ You will fund {formatINR(formData.total_amount)} into HAQ&apos;s escrow account after posting. The platform fee is NOT charged separately — it&apos;s automatically deducted when each milestone payment is released to the contractor.
+                ℹ You will fund {formatINR(formData.total_amount)} into the DROITS escrow account after posting. The platform fee is NOT charged separately — it&apos;s automatically deducted when each milestone payment is released to the contractor.
               </div>
             </div>
 
@@ -1494,7 +1494,7 @@ export default function CreateProjectPage() {
                   className="mt-0.5 h-4 w-4 rounded border-border"
                 />
                 <span>
-                  I agree to HAQ&apos;s Builder Terms of Service, Escrow Policy, and Dispute Resolution Policy
+                  I agree to DROITS Builder Terms of Service, Escrow Policy, and Dispute Resolution Policy
                   {' '}
                   <a href="#" target="_blank" rel="noreferrer" className="font-semibold text-primary">Terms of Service</a>,{' '}
                   <a href="#" target="_blank" rel="noreferrer" className="font-semibold text-primary">Escrow Policy</a>,{' '}

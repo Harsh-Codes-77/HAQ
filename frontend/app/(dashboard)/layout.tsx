@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { 
   Home, FolderKanban, Users, ShieldAlert, Settings, LogOut,
-  Scale, FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
+  FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X, PlusCircle,
   ChevronDown, Search, Sun, Moon, Star, CircleHelp
 } from 'lucide-react'
@@ -18,6 +18,7 @@ import { useNotificationCounts } from '@/hooks/useNotificationCounts'
 import { useDisputeCounts } from '@/hooks/useDisputeCounts'
 import { useAdminSidebarCounts } from '@/hooks/useAdminSidebarCounts'
 import toast from 'react-hot-toast'
+import BrandLogo from '@/components/shared/BrandLogo'
 
 type BadgeType = 'disputes' | 'kyc'
 
@@ -283,9 +284,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Sidebar */}
       <aside className={`w-72 md:w-[18.5rem] bg-surface flex flex-col fixed inset-y-0 left-0 z-40 transform transition-transform duration-200 md:translate-x-0 border-r border-border ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="h-16 flex items-center px-5 border-b border-border bg-surface">
-          <Link href={isAdmin ? '/admin' : isBuilder ? '/builder' : '/contractor'} className="flex items-center gap-2 group">
-            <Scale className="w-5 h-5 text-muted" />
-            <span className="font-semibold text-lg text-text tracking-tight">HAQ</span>
+          <Link href="/landing" className="flex items-center gap-2 group">
+            <BrandLogo text="DROITS" iconClassName="w-5 h-5" textClassName="text-lg text-text" />
           </Link>
         </div>
 
@@ -529,10 +529,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <main className="flex-1 md:pl-[18.5rem] w-full flex flex-col min-h-screen">
         {/* Top Header Mobile (Hidden on Desktop) */}
         <div className="md:hidden sticky top-0 bg-surface backdrop-blur-md border-b border-border h-16 flex items-center justify-between px-4 z-20">
-          <div className="flex items-center gap-2">
-            <Scale className="w-5 h-5 text-muted" />
-            <span className="font-semibold text-lg text-text tracking-tight">HAQ</span>
-          </div>
+          <Link href="/landing" className="flex items-center gap-2">
+            <BrandLogo text="DROITS" iconClassName="w-5 h-5" textClassName="text-lg text-text" />
+          </Link>
           <button 
             onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
             className="p-2 text-text hover:text-primary transition-colors focus:outline-none"

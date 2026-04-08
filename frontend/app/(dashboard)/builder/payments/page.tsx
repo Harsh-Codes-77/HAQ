@@ -382,7 +382,7 @@ function TransactionHistoryTab() {
                       {tx.milestone_title && <p className="text-[11px] text-muted truncate">{tx.milestone_title}</p>}
                     </td>
                     <td className="px-4 py-3 text-muted text-xs max-w-[180px]">
-                      {isRelease ? `Milestone ${tx.milestone_order ?? ''} payment` : tx.type === 'escrow_deposit' ? 'Escrow funded' : 'HAQ platform fee'}
+                      {isRelease ? `Milestone ${tx.milestone_order ?? ''} payment` : tx.type === 'escrow_deposit' ? 'Escrow funded' : 'DROITS platform fee'}
                     </td>
                     <td className="px-4 py-3 text-right text-text whitespace-nowrap">{formatINR(Number(tx.amount))}</td>
                     <td className="px-4 py-3 text-right text-muted whitespace-nowrap text-xs">{Number(tx.tds_amount) > 0 ? formatINR(Number(tx.tds_amount)) : '—'}</td>
@@ -469,7 +469,7 @@ function TdsRecordsTab() {
         </div>
         <div className="rounded-lg bg-blue-500/10 border border-blue-500/20 p-3 text-xs text-blue-300 mb-5 flex gap-2">
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>TDS under Section 194C is automatically deducted by HAQ from each milestone payment. Download Form 16A certificates for each contractor below.</span>
+          <span>TDS under Section 194C is automatically deducted by DROITS from each milestone payment. Download Form 16A certificates for each contractor below.</span>
         </div>
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => toast('ZIP download coming soon!')} className="px-4 py-2 rounded-xl border border-border/70 text-sm text-muted hover:text-text transition-colors"> Download All Form 16A (ZIP)</button>
@@ -525,14 +525,14 @@ function TdsRecordsTab() {
 
       {/* Info card */}
       <div className="rounded-xl border border-border/70 bg-card p-5">
-        <h3 className="font-semibold text-text flex items-center gap-2 mb-3"><Info className="w-4 h-4 text-primary" /> About TDS on HAQ</h3>
+        <h3 className="font-semibold text-text flex items-center gap-2 mb-3"><Info className="w-4 h-4 text-primary" /> About TDS on DROITS</h3>
         <ul className="text-sm text-muted space-y-1.5">
           {[
-            'HAQ automatically deducts TDS under Section 194C when releasing milestone payments.',
+            'DROITS automatically deducts TDS under Section 194C when releasing milestone payments.',
             'Rate: 1% for individual/HUF contractors with valid PAN.',
             'Rate: 2% for company contractors with valid PAN.',
             'Rate: 20% if contractor has not provided PAN (strongly discouraged).',
-            'HAQ deposits deducted TDS to the Income Tax Department on your behalf.',
+            'DROITS deposits deducted TDS to the Income Tax Department on your behalf.',
             'Contractors can claim TDS credit in their ITR via Form 26AS.',
             'Download Form 16A certificates from this page after each quarter.',
           ].map((line, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span>{line}</li>)}
@@ -655,7 +655,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
       <h2 className="text-xl font-bold text-text mb-2">Funding Request Submitted!</h2>
       <p className="text-muted mb-1">We will verify your payment within 2 business hours.</p>
       <p className="text-sm text-muted mb-6">You'll receive a notification once verified.</p>
-      <p className="text-xs font-mono bg-surface border border-border/70 px-3 py-1.5 rounded-lg inline-block mb-8">Reference: HAQ-{projectIdShort}</p>
+      <p className="text-xs font-mono bg-surface border border-border/70 px-3 py-1.5 rounded-lg inline-block mb-8">Reference: DROITS-{projectIdShort}</p>
       <div className="flex gap-3 justify-center flex-wrap">
         <button onClick={() => { setSuccess(false); setStep(1); setSelectedProjectId(''); setAmount(''); setUtr(''); setScreenshotUrl(''); setConfirmed(false) }}
           className="px-5 py-2.5 rounded-xl bg-primary text-[#0B0F14] font-semibold text-sm">
@@ -785,16 +785,16 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
         <div className="space-y-5">
           {/* Bank details */}
           <div className="rounded-xl border border-border/70 bg-card p-5" style={{ borderLeft: '4px solid var(--primary)' }}>
-            <h3 className="font-semibold text-text mb-1">Transfer funds to HAQ Escrow Account</h3>
+            <h3 className="font-semibold text-text mb-1">Transfer funds to DROITS Escrow Account</h3>
             <p className="text-xs text-muted mb-4">Use NEFT, RTGS, or IMPS from your bank account.</p>
             <div className="font-mono text-xs space-y-2.5 bg-surface rounded-xl p-4 border border-border/70">
               {[
-                ['Account Name', 'HAQ Private Limited — Escrow A/c'],
+                ['Account Name', 'DROITS Private Limited — Escrow A/c'],
                 ['Bank', ESCROW_BANK],
                 ['Account Number', ESCROW_ACCOUNT],
                 ['IFSC Code', ESCROW_IFSC],
                 ['Account Type', 'Current Account'],
-                ['Reference', `HAQ-${projectIdShort}`],
+                ['Reference', `DROITS-${projectIdShort}`],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-center gap-2 flex-wrap">
                   <span className="text-muted w-32 shrink-0">{k}:</span>
@@ -849,7 +849,7 @@ function FundEscrowTab({ preselectedProjectId }: { preselectedProjectId?: string
               <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}
                 className="mt-0.5 w-4 h-4 accent-primary" />
               <span className="text-xs text-muted leading-relaxed">
-                I confirm that I have transferred <span className="text-primary font-semibold">{formatINR(parseFloat(amount) || 0)}</span> to the HAQ Escrow Account with reference <span className="font-mono text-text">HAQ-{projectIdShort}</span>. I understand that HAQ will verify this payment within 2 business hours.
+                I confirm that I have transferred <span className="text-primary font-semibold">{formatINR(parseFloat(amount) || 0)}</span> to the DROITS Escrow Account with reference <span className="font-mono text-text">DROITS-{projectIdShort}</span>. I understand that DROITS will verify this payment within 2 business hours.
               </span>
             </label>
 

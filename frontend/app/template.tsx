@@ -2,8 +2,8 @@
 
 import { useRef } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
-import { Scale } from 'lucide-react'
 import { usePathname } from 'next/navigation'
+import BrandLogo from '@/components/shared/BrandLogo'
 
 // The template wraps every page on navigation.
 // We only want the preloader on the initial load / home page and sign-in page.
@@ -79,9 +79,12 @@ export default function Template({ children }: { children: React.ReactNode }) {
         <div ref={logoRef} className="flex flex-col items-center gap-4 relative">
           {/* Subtle glow behind logo */}
           <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full scale-150" />
-          
-          <Scale className="w-16 h-16 text-primary relative z-10" />
-          <span className="font-syne font-black text-4xl text-text tracking-widest relative z-10">HAQ</span>
+
+          <BrandLogo
+            text="DROITS"
+            iconClassName="w-16 h-16 relative z-10"
+            textClassName="font-black text-4xl tracking-widest text-text relative z-10"
+          />
         </div>
       </div>
       

@@ -80,7 +80,7 @@ export default function AdminTDSPage() {
 
   const handleDownloadReceipt = (log: TDSLog) => {
     const content = [
-      'HAQ TDS RECEIPT',
+      'DROITS TDS RECEIPT',
       `Generated At: ${new Date().toISOString()}`,
       '',
       `Entry ID: ${log.id}`,

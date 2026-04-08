@@ -55,7 +55,7 @@ export default function HowItWorksSection() {
     <section id="how-it-works" ref={containerRef} className="py-24 relative border-t border-border/70">
       <div className="max-w-4xl mx-auto px-6">
         <div className="text-center mb-16">
-          <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4">Simple. Transparent. Haq se.</h2>
+          <h2 className="font-syne font-bold text-4xl md:text-5xl mb-4">Simple. Transparent. DROITS se.</h2>
           <p className="text-muted text-[15px]">How the platform bridges trust between parties seamlessly.</p>
         </div>
 

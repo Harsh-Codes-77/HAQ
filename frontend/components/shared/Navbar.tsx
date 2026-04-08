@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { gsap, useGSAP } from '@/lib/gsap'
-import { Scale, Menu, X, Sun, Moon } from 'lucide-react'
+import { Menu, X, Sun, Moon } from 'lucide-react'
 import { useUser } from '@clerk/nextjs'
+import BrandLogo from '@/components/shared/BrandLogo'
 
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>('dark')
   const navRef = useRef<HTMLElement>(null)
-  const itemsRef = useRef<HTMLDivElement>(null)
+  const logoRef = useRef<HTMLAnchorElement>(null)
+  const linksRef = useRef<HTMLDivElement>(null)
+  const ctaRef = useRef<HTMLDivElement>(null)
   const { isSignedIn } = useUser()
 
   useEffect(() => {
@@ -33,16 +36,30 @@ export default function Navbar() {
   }
 
   useGSAP(() => {
-    // Entrance animation
-    if (itemsRef.current) {
-      gsap.from(itemsRef.current.children, {
-        y: -30,
-        opacity: 0,
-        duration: 0.6,
-        stagger: 0.08,
-        ease: 'power3.out',
-        delay: 0.2
-      })
+    // Keep brand mark stable and only animate secondary nav groups.
+    if (logoRef.current) {
+      gsap.set(logoRef.current, { clearProps: 'opacity,visibility,transform' })
+    }
+
+    const entranceTargets = [linksRef.current, ctaRef.current].filter(Boolean) as HTMLElement[]
+    if (entranceTargets.length) {
+      gsap.set(entranceTargets, { clearProps: 'opacity,visibility,transform' })
+      gsap.fromTo(
+        entranceTargets,
+        {
+          y: -20,
+          autoAlpha: 0,
+        },
+        {
+          y: 0,
+          autoAlpha: 1,
+          duration: 0.55,
+          stagger: 0.08,
+          ease: 'power3.out',
+          delay: 0.12,
+          clearProps: 'opacity,visibility,transform',
+        }
+      )
     }
 
     // Scroll animation for backdrop
@@ -64,8 +81,21 @@ export default function Navbar() {
       }
     }
 
+    handleScroll()
     window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      if (logoRef.current) {
+        gsap.set(logoRef.current, { clearProps: 'opacity,visibility,transform' })
+      }
+      if (linksRef.current) {
+        gsap.set(linksRef.current, { clearProps: 'opacity,visibility,transform' })
+      }
+      if (ctaRef.current) {
+        gsap.set(ctaRef.current, { clearProps: 'opacity,visibility,transform' })
+      }
+    }
   }, { scope: navRef })
 
   return (
@@ -74,15 +104,18 @@ export default function Navbar() {
       className="fixed top-0 left-0 right-0 z-50 transition-colors border-b border-transparent"
     >
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        <div ref={itemsRef} className="flex items-center gap-12 w-full">
+        <div className="flex items-center gap-12 w-full">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 group">
-            <Scale className="w-6 h-6 text-primary group-hover:scale-110 transition-transform" />
-            <span className="font-syne font-bold text-2xl text-primary tracking-tight">HAQ</span>
+          <Link ref={logoRef} href="/landing" className="flex items-center gap-2 group">
+            <BrandLogo
+              text="DROITS"
+              iconClassName="w-6 h-6 transition-transform group-hover:scale-110"
+              textClassName="text-2xl"
+            />
           </Link>
 
           {/* Links */}
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted">
+          <div ref={linksRef} className="hidden md:flex items-center gap-8 text-sm font-medium text-muted">
             <Link href="#how-it-works" className="hover:text-text transition-colors">How It Works</Link>
             <Link href="#for-builders" className="hover:text-text transition-colors">For Builders</Link>
             <Link href="#for-contractors" className="hover:text-text transition-colors">For Contractors</Link>
@@ -90,7 +123,7 @@ export default function Navbar() {
           </div>
 
           {/* CTAs */}
-          <div className="hidden md:flex items-center gap-4 ml-auto">
+          <div ref={ctaRef} className="hidden md:flex items-center gap-4 ml-auto">
             <button
               type="button"
               onClick={toggleTheme}

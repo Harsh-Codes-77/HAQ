@@ -8,6 +8,9 @@ import { defaultLandingStats, fetchLandingStats } from '@/lib/landingStats'
 
 export default function HeroSection() {
   const sectionRef = useRef<HTMLDivElement>(null)
+  const ctaCopyRef = useRef<HTMLParagraphElement>(null)
+  const builderCtaRef = useRef<HTMLAnchorElement>(null)
+  const contractorCtaRef = useRef<HTMLAnchorElement>(null)
   const [disputesResolved, setDisputesResolved] = useState(defaultLandingStats.disputes_resolved)
 
   useEffect(() => {
@@ -21,15 +24,24 @@ export default function HeroSection() {
   }, [])
   
   useGSAP(() => {
+    const words = sectionRef.current?.querySelectorAll('.hero-word') ?? []
+    const ctaTargets = [ctaCopyRef.current, builderCtaRef.current, contractorCtaRef.current].filter(Boolean) as HTMLElement[]
+    const particles: HTMLDivElement[] = []
+
+    // Reset any stale inline styles before replaying animations.
+    if (ctaTargets.length) {
+      gsap.set(ctaTargets, { clearProps: 'opacity,visibility,transform' })
+    }
+
     // Word-by-word animation
-    const words = document.querySelectorAll('.hero-word')
     gsap.from(words, {
       y: 80,
       opacity: 0,
       duration: 0.7,
       stagger: 0.1,
       ease: 'power4.out',
-      delay: 0.5
+      delay: 0.5,
+      clearProps: 'opacity,transform',
     })
 
     // Badge slide in
@@ -38,18 +50,29 @@ export default function HeroSection() {
       opacity: 0,
       duration: 0.8,
       ease: 'back.out(1.7)',
-      delay: 0.2
+      delay: 0.2,
+      clearProps: 'opacity,transform',
     })
 
-    // CTA fade in
-    gsap.from('.hero-cta', {
-      y: 30,
-      opacity: 0,
-      duration: 0.6,
-      stagger: 0.15,
-      ease: 'power3.out',
-      delay: 1.2
-    })
+    // CTA animation scoped to refs to avoid stuck hidden states.
+    if (ctaTargets.length) {
+      gsap.fromTo(
+        ctaTargets,
+        {
+          y: 24,
+          autoAlpha: 0,
+        },
+        {
+          y: 0,
+          autoAlpha: 1,
+          duration: 0.6,
+          stagger: 0.15,
+          ease: 'power3.out',
+          delay: 1.0,
+          clearProps: 'opacity,visibility,transform',
+        }
+      )
+    }
 
     // Micro-stats fade in
     gsap.from('.hero-stat', {
@@ -58,7 +81,8 @@ export default function HeroSection() {
       duration: 0.5,
       stagger: 0.1,
       ease: 'power2.out',
-      delay: 1.5
+      delay: 1.5,
+      clearProps: 'opacity,transform',
     })
 
     // Floating Escrow Card Animation
@@ -67,7 +91,8 @@ export default function HeroSection() {
       opacity: 0,
       duration: 1,
       ease: 'power3.out',
-      delay: 0.8
+      delay: 0.8,
+      clearProps: 'opacity,transform',
     })
 
     gsap.to('.hero-card', {
@@ -92,25 +117,33 @@ export default function HeroSection() {
 
     // Background particles
     for (let i = 0; i < 20; i++) {
-        const particle = document.createElement('div');
-        particle.className = 'absolute rounded-full bg-primary/20 pointer-events-none';
-        const size = Math.random() * 6 + 2;
-        particle.style.width = `${size}px`;
-        particle.style.height = `${size}px`;
-        particle.style.left = `${Math.random() * 100}%`;
-        particle.style.top = `${Math.random() * 100}%`;
-        sectionRef.current?.appendChild(particle);
+      const particle = document.createElement('div')
+      particle.className = 'absolute rounded-full bg-primary/20 pointer-events-none'
+      const size = Math.random() * 6 + 2
+      particle.style.width = `${size}px`
+      particle.style.height = `${size}px`
+      particle.style.left = `${Math.random() * 100}%`
+      particle.style.top = `${Math.random() * 100}%`
+      sectionRef.current?.appendChild(particle)
+      particles.push(particle)
 
-        gsap.to(particle, {
-            y: `+=${Math.random() * 100 - 50}`,
-            x: `+=${Math.random() * 100 - 50}`,
-            opacity: Math.random() * 0.5,
-            duration: Math.random() * 5 + 3,
-            repeat: -1,
-            yoyo: true,
-            ease: 'sine.inOut',
-            delay: Math.random() * 2
-        });
+      gsap.to(particle, {
+        y: `+=${Math.random() * 100 - 50}`,
+        x: `+=${Math.random() * 100 - 50}`,
+        opacity: Math.random() * 0.5,
+        duration: Math.random() * 5 + 3,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: Math.random() * 2,
+      })
+    }
+
+    return () => {
+      if (ctaTargets.length) {
+        gsap.set(ctaTargets, { clearProps: 'opacity,visibility,transform' })
+      }
+      particles.forEach((particle) => particle.remove())
     }
 
   }, { scope: sectionRef })
@@ -139,16 +172,16 @@ export default function HeroSection() {
             </div>
           </h1>
 
-          <p className="text-xl text-muted font-sans max-w-2xl mb-10 leading-relaxed font-light hero-cta">
-            HAQ holds your project funds in escrow — builders get trusted contractors, contractors get guaranteed payments. <span className="text-text font-medium">No more disputes. No more delays.</span>
+          <p ref={ctaCopyRef} className="text-xl text-muted font-sans max-w-2xl mb-10 leading-relaxed font-light">
+            DROITS holds your project funds in escrow — builders get trusted contractors, contractors get guaranteed payments. <span className="text-text font-medium">No more disputes. No more delays.</span>
           </p>
 
           <div className="flex flex-col sm:flex-row items-center gap-4 mb-16 w-full sm:w-auto">
-            <Link href="/sign-up?role=builder" className="hero-cta w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-primary hover:bg-primary-dark text-bg rounded-xl font-semibold text-lg transition-all shadow-lg shadow-primary/20 hover:shadow-primary/40 group">
+            <Link ref={builderCtaRef} href="/sign-up?role=builder" className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-primary hover:bg-primary-dark text-bg rounded-xl font-semibold text-lg transition-all shadow-lg shadow-primary/20 hover:shadow-primary/40 group">
               I&apos;m a Builder 
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </Link>
-            <Link href="/sign-up?role=contractor" className="hero-cta w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 border border-border hover:border-text text-text rounded-xl font-semibold text-lg transition-all hover:bg-surface">
+            <Link ref={contractorCtaRef} href="/sign-up?role=contractor" className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 border border-border hover:border-text text-text rounded-xl font-semibold text-lg transition-all hover:bg-surface">
               I&apos;m a Contractor
             </Link>
           </div>
