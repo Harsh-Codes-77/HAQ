@@ -1,6 +1,8 @@
-# HAQ - Construction Escrow Platform for India
+# Droits - Construction Escrow Platform for India
 
-HAQ is a full-stack escrow platform for construction workflows. It helps builders and contractors collaborate with milestone-based payments, role-aware dashboards, KYC flows, dispute handling, and admin supervision.
+Droits is a full-stack escrow platform for construction workflows. It helps builders and contractors collaborate with milestone-based payments, role-aware dashboards, KYC flows, dispute handling, and admin supervision.
+
+Live URL: https://www.droits.in
 
 The repository contains:
 - A Next.js frontend for onboarding, dashboards, and role-based experiences.
@@ -9,7 +11,7 @@ The repository contains:
 
 ## Table of Contents
 
-- [What HAQ Solves](#what-haq-solves)
+- [What Droits Solves](#what-droits-solves)
 - [Core Features](#core-features)
 - [Tech Stack (With Purpose)](#tech-stack-with-purpose)
 - [Repository Structure](#repository-structure)
@@ -27,9 +29,9 @@ The repository contains:
 - [Available Scripts](#available-scripts)
 - [Troubleshooting](#troubleshooting)
 
-## What HAQ Solves
+## What Droits Solves
 
-In construction projects, payment trust is often the hardest part. HAQ addresses this with:
+In construction projects, payment trust is often the hardest part. Droits addresses this with:
 - Escrow-style project funding requests.
 - Milestone submission and controlled release flows.
 - Role separation across builder, contractor, and admin operations.
@@ -88,12 +90,267 @@ In construction projects, payment trust is often the hardest part. HAQ addresses
 ## Repository Structure
 
 ```text
-HAQ/
-├─ frontend/                      # Next.js app (UI + role routing + client logic)
-├─ backend/                       # Express API (routes, services, integrations)
-├─ supabase_schema.sql            # Base schema + incremental SQL additions
-├─ contractor_dashboard_migration.sql
-└─ README.md
+Droits/
+	README.md
+	.gitignore
+	supabase_schema.sql
+	contractor_dashboard_migration.sql
+	backend
+		tsconfig.json
+		package-lock.json
+		dev.log
+		src
+			middleware
+				adminMiddleware.ts
+			index.js.map
+			services
+				user.service.ts
+				supabase.d.ts.map
+				emailService.ts
+				supabase.js
+				audit.service.ts
+				supabase.d.ts
+				auditLogger.ts
+				supabase.ts
+				supabase.js.map
+				supabase.service.ts
+			validators
+			index.ts
+			index.d.ts.map
+			controllers
+			index.d.ts
+			index.js
+			routes
+				notification.routes.ts
+				upload.routes.ts
+				analytics.routes.ts
+				userRoutes.ts
+				adminRoutes.ts
+				landing.routes.ts
+				webhookRoutes.js.map
+				userRoutes.d.ts
+				userRoutes.d.ts.map
+				userRoutes.js.map
+				webhookRoutes.d.ts
+				settings.routes.ts
+				webhookRoutes.js
+				webhookRoutes.ts
+				builderRoutes.ts
+				milestone.routes.ts
+				payment.routes.ts
+				userRoutes.js
+				webhookRoutes.d.ts.map
+				contractor.routes.ts
+				contractor-dashboard.routes.ts
+				dispute.routes.ts
+				project.routes.ts
+		.env.example
+		.env
+		package.json
+	frontend
+		next-env.d.ts
+		tsconfig.json
+		fix_gsap.js
+		package-lock.json
+		components
+			dashboard
+				BuilderComingSoonPanel.tsx
+			ui
+				RealtimeCounter.tsx
+				ConfirmModal.tsx
+				HAQBadge.tsx
+				ExportButton.tsx
+				LongText.tsx
+				AdminActionModal.tsx
+				AdminGuard.tsx
+				RiskBadge.tsx
+			landing
+				HeroSection.tsx
+				ProblemSection.tsx
+				TestimonialsSection.tsx
+				FeaturesGridSection.tsx
+				PricingSection.tsx
+				TrustStatsSection.tsx
+				HowItWorksSection.tsx
+				FaqSection.tsx
+			shared
+				BrandLogo.tsx
+				Footer.tsx
+				Navbar.tsx
+		app
+			(dashboard)
+				contractor
+					tds
+						page.tsx
+					page.tsx
+					settings
+						page.tsx
+					browse
+						page.tsx
+						[projectId]
+							page.tsx
+					notifications
+						page.tsx
+					profile
+						page.tsx
+					active-projects
+						page.tsx
+					earnings
+						page.tsx
+					milestones
+						page.tsx
+						submit
+							[milestoneId]
+								page.tsx
+					projects
+						page.tsx
+					disputes
+						page.tsx
+						[id]
+							page.tsx
+				admin
+					tds
+						page.tsx
+					page.tsx
+					overview
+						page.tsx
+					settings
+						page.tsx
+					users
+						page.tsx
+						[id]
+							page.tsx
+					notifications
+						page.tsx
+					audit
+						page.tsx
+					kyc
+						page.tsx
+					analytics
+						page.tsx
+					escrow
+						page.tsx
+					projects
+						page.tsx
+						[id]
+							page.tsx
+					disputes
+						page.tsx
+						[id]
+							page.tsx
+				builder
+					page.tsx
+					settings
+						page.tsx
+					notifications
+						page.tsx
+					contractors
+						page.tsx
+						[contractorId]
+							page.tsx
+					payments
+						page.tsx
+					projects
+						new
+							page.tsx
+						page.tsx
+						[id]
+							page.tsx
+					disputes
+						page.tsx
+						[id]
+							page.tsx
+				layout.tsx
+			page.tsx
+			auth-redirect
+				page.tsx
+			escrow-mechanism
+				page.tsx
+			(auth)
+				sign-in
+					[[...sign-in]]
+						page.tsx
+				sign-up
+					[[...sign-up]]
+						page.tsx
+			api
+				auth
+					resolve-role
+						route.ts
+			dispute-resolution
+				page.tsx
+			onboarding
+				page.tsx
+			kyc
+				page.tsx
+			contractors
+				page.tsx
+			unsubscribe
+				page.tsx
+			success-stories
+				page.tsx
+			template.tsx
+			builder
+				guidelines
+					page.tsx
+			landing
+				page.tsx
+			globals.css
+			icon.svg
+			pro-plans
+				page.tsx
+			layout.tsx
+			projects
+				page.tsx
+			payment-schedule
+				page.tsx
+			providers.tsx
+		hooks
+			useTdsSummary.ts
+			useTransactions.ts
+			useMonthlyCashflow.ts
+			useBrowseProjects.ts
+			useEscrowSummary.ts
+			useContractorMilestones.ts
+			useContractors.ts
+			useContractorInvitations.ts
+			useContractorActionItems.ts
+			useActionItems.ts
+			useContractorSummary.ts
+			useNotificationCounts.ts
+			useNotifications.ts
+			useDisputes.ts
+			useSettings.ts
+			useBuilderSummary.ts
+			useProjectsEscrow.ts
+			useAdminSidebarCounts.ts
+			useContractorProjects.ts
+			useDisputeCounts.ts
+			useRecentProjects.ts
+			useContractorProfile.ts
+			useContractorEarnings.ts
+		tsconfig.tsbuildinfo
+		.env.example
+		lib
+			gsap.ts
+			api.ts
+			dashboardStore.ts
+			landingStats.ts
+			format.ts
+		middleware.ts
+		next.config.ts
+		.env.local
+		public
+			globe.svg
+			next.svg
+			file.svg
+			window.svg
+			vercel.svg
+		.gitignore
+		eslint.config.mjs
+		README.md
+		postcss.config.mjs
+		package.json
 ```
 
 ## Prerequisites
@@ -115,14 +372,14 @@ Click the Fork button on the repository page to create your own copy.
 ### 2. Clone your fork
 
 ```bash
-git clone https://github.com/<your-username>/HAQ.git
-cd HAQ
+git clone https://github.com/<your-username>/<repo-name>.git
+cd <repo-folder>
 ```
 
 ### 3. Add original repository as upstream (recommended)
 
 ```bash
-git remote add upstream https://github.com/Harsh-Codes-77/HAQ.git
+git remote add upstream https://github.com/<upstream-owner>/<repo-name>.git
 git remote -v
 ```
 
