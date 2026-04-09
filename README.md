@@ -63,7 +63,7 @@ THE BUILDER'S PROBLEM:
 THE CONTRACTOR'S PROBLEM:
 ┌─────────────────────────────────────────────────────────────┐
 │ "I finished all the work but the builder keeps delaying     │
-│  my payment for weeks or months. I can't pay my workers."  │
+│  my payment for weeks or months. I can't pay my workers."   │
 └─────────────────────────────────────────────────────────────┘
 
 THE RESULT:
@@ -77,7 +77,7 @@ THE RESULT:
 ```
 WITH DROITS:
 ┌──────────────┐     ┌─────────────────────────┐     ┌────────────────┐
-│   BUILDER    │────▶│   DROITS ESCROW ACCOUNT    │────▶│  CONTRACTOR    │
+│   BUILDER    │────▶│   DROITS ESCROW ACCOUNT │────▶│  CONTRACTOR    │
 │              │     │                         │     │                │
 │ Deposits     │     │ Money locked safely.    │     │ Gets paid      │
 │ full project │     │ Neither party can       │     │ immediately    │
@@ -152,21 +152,21 @@ STEP 8: Repeat for all milestones
 ```
 If builder rejects a milestone:
 ┌─────────────────────────────────────────────────────────────────┐
-│                                                                   │
-│  Builder rejects                                                  │
-│       ↓                                                           │
-│  Contractor gets reason, fixes and resubmits                     │
-│       ↓                                                           │
-│  If still unresolved → Builder raises formal dispute             │
-│       ↓                                                           │
+│                                                                 │
+│  Builder rejects                                                │
+│       ↓                                                         │
+│  Contractor gets reason, fixes and resubmits                    │
+│       ↓                                                         │
+│  If still unresolved → Builder raises formal dispute            │
+│       ↓                                                         │
 │  Contractor has 48 hours to respond with evidence               │
-│       ↓                                                           │
-│  DROITS Admin reviews both sides (photos, statements, chat)        │
-│       ↓                                                           │
-│  Admin decides: Release payment / Refund to builder / Split      │
-│       ↓                                                           │
-│  Both parties notified. Decision is final.                       │
-│                                                                   │
+│       ↓                                                         │
+│  DROITS Admin reviews both sides (photos, statements, chat)     │
+│       ↓                                                         │
+│  Admin decides: Release payment / Refund to builder / Split     │
+│       ↓                                                         │
+│  Both parties notified. Decision is final.                      │
+│                                                                 │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -273,70 +273,70 @@ If builder rejects a milestone:
 ### High-Level Architecture Diagram
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
+┌────────────────────────────────────────────────────────────── ───────┐
 │                         INTERNET / CLIENT                            │
-│                                                                       │
+│                                                                      │
 │  Builder Browser    Contractor Browser    Admin Browser              │
 │       │                    │                   │                     │
 └───────┼────────────────────┼───────────────────┼─────────────────────┘
         │                    │                   │
         ▼                    ▼                   ▼
-┌─────────────────────────────────────────────────────────────────────┐
+┌─────────────────────────────────────────────────────────────── ──────┐
 │                     NEXT.JS 14 FRONTEND                              │
 │                    (Vercel / Cloud Host)                             │
-│                                                                       │
-│  ┌─────────────┐  ┌──────────────────┐  ┌──────────────────────┐   │
-│  │  /builder/* │  │  /contractor/*   │  │      /admin/*        │   │
-│  │  Dashboard  │  │  Dashboard       │  │      Dashboard       │   │
-│  └─────────────┘  └──────────────────┘  └──────────────────────┘   │
-│                                                                       │
-│  ┌─────────────────────────────────────────────────────────────┐    │
-│  │                    SHARED COMPONENTS                         │    │
-│  │  Navbar | Sidebar | Modals | Forms | Charts | Tables        │    │
-│  └─────────────────────────────────────────────────────────────┘    │
-│                                                                       │
-│  ┌─────────────────────────────────────────────────────────────┐    │
-│  │                    MIDDLEWARE (middleware.ts)                 │    │
-│  │  Role-based routing | Auth check | Redirect logic           │    │
-│  └─────────────────────────────────────────────────────────────┘    │
-└────────────────────────────┬────────────────────────────────────────┘
+│                                                                      │
+│  ┌─────────────┐  ┌──────────────────┐  ┌──────────────────────┐     │
+│  │  /builder/* │  │  /contractor/*   │  │      /admin/*        │     │
+│  │  Dashboard  │  │  Dashboard       │  │      Dashboard       │     │
+│  └─────────────┘  └──────────────────┘  └──────────────────────┘     │
+│                                                                      │
+│  ┌─────────────────────────────────────────────────────────────┐     │
+│  │                    SHARED COMPONENTS                        │     │
+│  │  Navbar | Sidebar | Modals | Forms | Charts | Tables        │     │
+│  └─────────────────────────────────────────────────────────────┘     │
+│                                                                      │
+│  ┌─────────────────────────────────────────────────────────────┐     │
+│  │                    MIDDLEWARE (middleware.ts)               │     │
+│  │  Role-based routing | Auth check | Redirect logic           │     │
+│  └─────────────────────────────────────────────────────────────┘     │
+└────────────────────────────┬────────────────────────────────────────-┘ 
                              │ HTTPS API Calls
                              │ (Axios + JWT Bearer Token)
                              ▼
-┌─────────────────────────────────────────────────────────────────────┐
+┌────────────────────────────────────────────────────────────────────-─┐
 │                   EXPRESS.JS BACKEND API                             │
-│                  (Railway / Render / VPS)                           │
-│                                                                       │
-│  ┌──────────────────────────────────────────────────────────┐       │
-│  │                    MIDDLEWARE CHAIN                       │       │
-│  │  Helmet → CORS → Rate Limiter → Morgan → Express.json    │       │
-│  └──────────────────────────────────────────────────────────┘       │
-│                                                                       │
-│  ┌──────────────────────────────────────────────────────────┐       │
+│                  (Railway / Render / VPS)                            │
+│                                                                      │
+│  ┌──────────────────────────────────────────────────────────┐        │
+│  │                    MIDDLEWARE CHAIN                      │        │
+│  │  Helmet → CORS → Rate Limiter → Morgan → Express.json    │        │
+│  └──────────────────────────────────────────────────────────┘        │
+│                                                                      │
+│  ┌──────────────────────────────────────────────────────────┐        │
 │  │                    AUTH MIDDLEWARE                        │       │
-│  │  requireAuth: Clerk JWT verify → syncAndGetUser          │       │
-│  │  requireAdmin: role check = 'admin'                      │       │
-│  └──────────────────────────────────────────────────────────┘       │
-│                                                                       │
-│  ┌─────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌───────┐     │
-│  │/api/    │ │/api/     │ │/api/     │ │/api/     │ │/api/  │     │
-│  │auth     │ │projects  │ │milestone │ │payments  │ │admin  │     │
-│  └────┬────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ └───┬───┘     │
-│       │           │            │             │           │          │
-│  ┌────▼───────────▼────────────▼─────────────▼───────────▼──────┐  │
-│  │                    SERVICES LAYER                              │  │
-│  │   supabase.service.ts  |  user.service.ts  |  audit.service  │  │
-│  └────────────────────────────────────────────────────────────────┘  │
+│  │  requireAuth: Clerk JWT verify → syncAndGetUser          │        │
+│  │  requireAdmin: role check = 'admin'                      │        │
+│  └──────────────────────────────────────────────────────────┘        │
+│                                                                      │
+│  ┌─────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌───────┐        │
+│  │/api/    │ │/api/     │ │/api/     │ │/api/     │ │/api/  │        │
+│  │auth     │ │projects  │ │milestone │ │payments  │ │admin  │        │
+│  └────┬────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ └───┬───┘        │
+│       │           │            │            │           │            │
+│  ┌────▼───────────▼────────────▼─────────────▼───────────▼──────┐    │
+│  │                    SERVICES LAYER                            │    │
+│  │   supabase.service.ts  |  user.service.ts  |  audit.service  │    │
+│  └───────────────────────────────────────────────────────────────    │
 └──────────────────┬──────────────────────┬───────────────────────────┘
                    │                      │
-        ┌──────────▼──────────┐  ┌────────▼──────────┐
+        ┌──────────▼──────────┐   ┌────────▼──────────┐
         │     SUPABASE         │  │    CLOUDINARY      │
         │   (PostgreSQL DB)    │  │  (File Storage)    │
         │                      │  │                    │
-        │  users               │  │  /droits/avatars/     │
-        │  projects            │  │  /droits/kyc-docs/    │
-        │  milestones          │  │  /droits/proof/       │
-        │  transactions        │  │  /droits/payment-     │
+        │  users               │  │  /droits/avatars/  │
+        │  projects            │  │  /droits/kyc-docs/ │
+        │  milestones          │  │  /droits/proof/    │
+        │  transactions        │  │  /droits/payment-  │
         │  disputes            │  │   proofs/          │
         │  notifications       │  └────────────────────┘
         │  audit_log           │
@@ -553,10 +553,10 @@ Every request passes through this chain in order:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│                        USERS TABLE                                │
-│  id (UUID PK) | clerk_id | email | full_name | role             │
-│  city | state | rating | aadhaar_verified | gst_number          │
-│  specializations[] | bio | is_active | ban_reason               │
+│                        USERS TABLE                               │
+│  id (UUID PK) | clerk_id | email | full_name | role              │
+│  city | state | rating | aadhaar_verified | gst_number           │
+│  specializations[] | bio | is_active | ban_reason                │
 └──────────────────────────┬───────────────────────────────────────┘
                            │
             ┌──────────────┴──────────────┐
@@ -579,18 +579,18 @@ Every request passes through this chain in order:
            │                                     │
     ┌──────┴──────┐                    ┌─────────▼────────────┐
     │             │                    │   TRANSACTIONS TABLE │
-    ▼             ▼                    │  id | project_id    │
-┌────────┐ ┌──────────┐               │  milestone_id       │
-│MILESTON│ │DISPUTES  │               │  from_user_id       │
-│ES TABLE│ │TABLE     │               │  to_user_id         │
-│        │ │          │               │  amount             │
-│id      │ │id        │               │  platform_fee       │
-│project_│ │project_id│               │  tds_amount         │
-│id      │ │milestone_│               │  net_amount         │
-│title   │ │id        │               │  type               │
-│amount  │ │raised_by │               │  status             │
-│status  │ │status    │               │  created_at         │
-│sequenc.│ │descript. │               └─────────────────────┘
+    ▼             ▼                    │  id | project_id     │
+┌────────┐ ┌──────────┐                │  milestone_id        │
+│MILESTON│ │DISPUTES  │                │  from_user_id        │
+│ES TABLE│ │TABLE     │                │  to_user_id          │
+│        │ │          │                │  amount              │
+│id      │ │id        │                │  platform_fee        │
+│project_│ │project_id│                │  tds_amount          │
+│id      │ │milestone_│                │  net_amount          │
+│title   │ │id        │                │  type                │
+│amount  │ │raised_by │                │  status              │
+│status  │ │status    │                │  created_at          │
+│sequenc.│ │descript. │                └──────────────────── ─┘
 │proof_  │ │evidence[]│
 │url     │ └──────────┘
 │submitt.│
@@ -2230,25 +2230,25 @@ SOFTWARE.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                    DROITS QUICK REFERENCE                           │
+│                    DROITS QUICK REFERENCE                       │
 ├─────────────────────────────────────────────────────────────────┤
-│  Frontend:  http://localhost:3000                                │
-│  Backend:   http://localhost:5000                                │
-│  Health:    http://localhost:5000/health                         │
+│  Frontend:  http://localhost:3000                               │
+│  Backend:   http://localhost:5000                               │
+│  Health:    http://localhost:5000/health                        │
 ├─────────────────────────────────────────────────────────────────┤
-│  Builder Dashboard:     /builder                                 │
-│  Contractor Dashboard:  /contractor                              │
-│  Admin Dashboard:       /admin                                   │
-│  Onboarding:            /onboarding                              │
+│  Builder Dashboard:     /builder                                │
+│  Contractor Dashboard:  /contractor                             │
+│  Admin Dashboard:       /admin                                  │
+│  Onboarding:            /onboarding                             │
 ├─────────────────────────────────────────────────────────────────┤
-│  Platform Fee:   2.5% per milestone payment                      │
-│  TDS Individual: 1% (Section 194C)                               │
-│  TDS Company:    2% (Section 194C)                               │
-│  Min Project:    ₹1,00,000                                       │
-│  Max Project:    ₹10,00,00,000                                   │
+│  Platform Fee:   2.5% per milestone payment                     │
+│  TDS Individual: 1% (Section 194C)                              │
+│  TDS Company:    2% (Section 194C)                              │
+│  Min Project:    ₹1,00,000                                      │
+│  Max Project:    ₹10,00,00,000                                  │
 ├─────────────────────────────────────────────────────────────────┤
-│  Support:  droits2026@gmail.com                                  │
-│  Docs:     https://docs.droits.in                                │
+│  Support:  droits2026@gmail.com                                 │
+│  Docs:     https://docs.droits.in                               │
 └─────────────────────────────────────────────────────────────────┘
 
 ---
