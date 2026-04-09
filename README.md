@@ -1,9 +1,5 @@
 # ⚖️ DROITS — Escrow-Based Construction Marketplace
 
-> **DROITS** (हक़) — An Urdu/Hindi word meaning *"rightful due"* or *"what one deserves"*.
-> Because every contractor deserves to be paid, and every builder deserves trusted work.
-
----
 
 ## 📋 Table of Contents
 
