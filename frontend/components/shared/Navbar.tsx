@@ -1,38 +1,52 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { gsap, useGSAP } from '@/lib/gsap'
 import { Menu, X, Sun, Moon } from 'lucide-react'
 import { useUser } from '@clerk/nextjs'
 import BrandLogo from '@/components/shared/BrandLogo'
 
+const getThemeSnapshot = (): 'light' | 'dark' => {
+  if (typeof window === 'undefined') return 'dark'
+
+  const storedTheme = localStorage.getItem('haq-theme')
+  if (storedTheme === 'dark' || storedTheme === 'light') return storedTheme
+
+  return document.documentElement.classList.contains('light') ? 'light' : 'dark'
+}
+
+const getServerThemeSnapshot = (): 'light' | 'dark' => 'dark'
+
+const subscribeTheme = (onStoreChange: () => void) => {
+  if (typeof window === 'undefined') return () => {}
+
+  const handleChange = () => onStoreChange()
+  window.addEventListener('storage', handleChange)
+  window.addEventListener('haq-theme-change', handleChange)
+
+  return () => {
+    window.removeEventListener('storage', handleChange)
+    window.removeEventListener('haq-theme-change', handleChange)
+  }
+}
+
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark')
+  const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot)
   const navRef = useRef<HTMLElement>(null)
   const logoRef = useRef<HTMLAnchorElement>(null)
   const linksRef = useRef<HTMLDivElement>(null)
   const ctaRef = useRef<HTMLDivElement>(null)
   const { isSignedIn } = useUser()
 
-  useEffect(() => {
-    const storedTheme = localStorage.getItem('haq-theme')
-    if (storedTheme === 'dark' || storedTheme === 'light') {
-      setTheme(storedTheme)
-      return
-    }
-
-    setTheme(document.documentElement.classList.contains('light') ? 'light' : 'dark')
-  }, [])
-
   const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    const nextTheme = getThemeSnapshot() === 'dark' ? 'light' : 'dark'
     const root = document.documentElement
     root.classList.toggle('light', nextTheme === 'light')
     root.style.colorScheme = nextTheme
     localStorage.setItem('haq-theme', nextTheme)
-    setTheme(nextTheme)
+    window.dispatchEvent(new Event('haq-theme-change'))
   }
 
   useGSAP(() => {
@@ -64,18 +78,26 @@ export default function Navbar() {
 
     // Scroll animation for backdrop
     const handleScroll = () => {
-      if (window.scrollY > 80) {
+      const isLightTheme = getThemeSnapshot() === 'light'
+
+      if (window.scrollY > 0) {
         gsap.to(navRef.current, {
-          backgroundColor: 'rgba(10,10,10,0.85)',
-          backdropFilter: 'blur(12px)',
-          borderBottomColor: 'rgba(42,42,42,1)',
+            backgroundColor: isLightTheme ? 'rgba(255,255,255,1)' : 'rgba(11,15,20,1)',
+            backdropFilter: isLightTheme ? 'blur(12px)' : 'blur(0px)',
+            borderBottomColor: isLightTheme ? 'rgba(226,232,240,1)' : 'rgba(255,255,255,0.06)',
+          '--text': isLightTheme ? '#0F172A' : '',
+          '--muted': isLightTheme ? '#475569' : '',
+          '--border': isLightTheme ? 'rgba(15,23,42,0.12)' : '',
           duration: 0.3
         })
       } else {
         gsap.to(navRef.current, {
-          backgroundColor: 'rgba(10,10,10,0)',
+          backgroundColor: 'rgba(255,255,255,0)',
           backdropFilter: 'blur(0px)',
-          borderBottomColor: 'rgba(42,42,42,0)',
+          borderBottomColor: 'rgba(226,232,240,0)',
+          '--text': '',
+          '--muted': '',
+          '--border': '',
           duration: 0.3
         })
       }
@@ -83,9 +105,13 @@ export default function Navbar() {
 
     handleScroll()
     window.addEventListener('scroll', handleScroll)
+    window.addEventListener('haq-theme-change', handleScroll)
+    window.addEventListener('storage', handleScroll)
 
     return () => {
       window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('haq-theme-change', handleScroll)
+      window.removeEventListener('storage', handleScroll)
       if (logoRef.current) {
         gsap.set(logoRef.current, { clearProps: 'opacity,visibility,transform' })
       }
@@ -101,7 +127,7 @@ export default function Navbar() {
   return (
     <nav 
       ref={navRef}
-      className="fixed top-0 left-0 right-0 z-50 transition-colors border-b border-transparent"
+      className="fixed inset-x-0 top-0 w-full z-[60] transition-colors border-b border-transparent"
     >
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
         <div className="flex items-center gap-12 w-full">
@@ -184,10 +210,10 @@ export default function Navbar() {
         </button>
 
         <div className="flex flex-col items-center gap-4 text-lg font-medium text-text w-full px-6">
-          <Link href="#how-it-works" onClick={() => setIsMobileMenuOpen(false)} className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">How It Works</Link>
-          <Link href="#for-builders" onClick={() => setIsMobileMenuOpen(false)} className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">For Builders</Link>
-          <Link href="#for-contractors" onClick={() => setIsMobileMenuOpen(false)} className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">For Contractors</Link>
-          <Link href="#pricing" onClick={() => setIsMobileMenuOpen(false)} className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">Pricing</Link>
+          <Link href="#how-it-works" className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">How It Works</Link>
+          <Link href="#for-builders" className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">For Builders</Link>
+          <Link href="#for-contractors" className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">For Contractors</Link>
+          <Link href="#pricing" className="hover:text-primary transition-colors py-4 border-b border-border/50 w-full text-center">Pricing</Link>
         </div>
 
         <div className="flex flex-col items-center gap-4 w-full px-12 mt-4 pb-12">
@@ -195,14 +221,12 @@ export default function Navbar() {
             <>
               <Link 
                 href="/sign-in" 
-                onClick={() => setIsMobileMenuOpen(false)}
                 className="w-full text-center px-5 py-3.5 text-base font-medium text-text border border-border hover:border-primary rounded-xl transition-all"
               >
                 Sign In
               </Link>
               <Link 
                 href="/sign-up" 
-                onClick={() => setIsMobileMenuOpen(false)}
                 className="w-full text-center px-5 py-3.5 text-base font-medium bg-primary hover:bg-primary-dark text-bg rounded-xl transition-colors shadow-[0_0_15px_rgba(245,166,35,0.3)]"
               >
                 Get Started
@@ -211,7 +235,6 @@ export default function Navbar() {
           ) : (
             <Link 
               href="/onboarding" 
-              onClick={() => setIsMobileMenuOpen(false)}
               className="w-full text-center px-5 py-3.5 text-base font-medium bg-primary hover:bg-primary-dark text-bg rounded-xl transition-colors shadow-[0_0_15px_rgba(245,166,35,0.3)]"
             >
               Dashboard

@@ -36,12 +36,14 @@ export default function FeaturesGridSection() {
           
           {/* Large Card (2 span) - Dashboard */}
           <div className="bento-card md:col-span-2 bg-gradient-to-br from-surface to-card border border-border/60 hover:border-primary/40 transition-colors rounded-3xl p-8 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 blur-[80px] rounded-full group-hover:bg-primary/20 transition-colors" />
-            <h3 className="font-syne text-2xl font-semibold mb-2 text-text">Real-Time Escrow Dashboard</h3>
-            <p className="text-muted max-w-md">Track lock-ins, milestone approvals, and releases instantly.</p>
+            <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 blur-[80px] rounded-full group-hover:bg-primary/20 transition-colors z-0" />
+            <div className="relative z-20 max-w-md pr-[4.5rem] sm:pr-24 md:pr-0">
+              <h3 className="font-syne text-2xl font-semibold mb-2 text-text">Real-Time Escrow Dashboard</h3>
+              <p className="text-muted">Track lock-ins, milestone approvals, and releases instantly.</p>
+            </div>
             
             {/* Mini Dashboard Mockup */}
-            <div className="absolute -bottom-10 -right-10 w-3/4 h-2/3 bg-bg border border-border rounded-xl shadow-2xl p-4 rotate-[-2deg] group-hover:rotate-0 transition-transform duration-500">
+            <div className="absolute -bottom-14 sm:-bottom-10 -right-12 sm:-right-10 w-[78%] sm:w-3/4 h-[58%] sm:h-2/3 bg-bg border border-border rounded-xl shadow-2xl p-4 rotate-[-2deg] group-hover:rotate-0 transition-transform duration-500 z-10 pointer-events-none">
                 <div className="flex gap-2 mb-4 border-b border-border/50 pb-2">
                     <div className="w-1/3 h-4 bg-surface rounded" />
                     <div className="w-1/4 h-4 bg-surface rounded" />
@@ -87,19 +89,26 @@ export default function FeaturesGridSection() {
             <h3 className="font-syne text-2xl font-semibold mb-2 text-text">7-Day Dispute Resolution</h3>
             <p className="text-muted max-w-md mb-6">Objective, proof-based arbitration. Money stays safe in escrow while we review.</p>
             
-            <div className="flex items-center gap-0 w-full max-w-lg mt-8 text-xs font-mono font-medium">
-                <div className="flex-1 border-t-2 border-primary relative pt-2">
-                    <div className="absolute -top-[5px] left-0 w-2 h-2 rounded-full bg-primary" />
-                    Raised
+            <div className="mt-6 sm:mt-8 w-full max-w-lg">
+              <div className="relative h-3">
+                <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-0.5 bg-border/80" />
+                <div className="absolute left-0 top-1/2 -translate-y-1/2 h-0.5 w-1/2 bg-primary" />
+                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-primary" />
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-primary border-2 border-bg box-content" />
+                <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-surface border border-border/80" />
+              </div>
+
+              <div className="mt-2 grid grid-cols-3 text-[10px] sm:text-xs font-mono font-medium leading-tight">
+                <div className="text-left text-text/90">Raised</div>
+                <div className="text-center text-primary">
+                  <span className="block">Reviewing</span>
+                  <span className="block">Evidence</span>
                 </div>
-                <div className="flex-1 border-t-2 border-primary/50 relative pt-2 text-center text-primary">
-                    <div className="absolute -top-[5px] left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-primary border-2 border-bg box-content" />
-                    Reviewing Evidence
+                <div className="text-right text-muted">
+                  <span className="block">Resolved</span>
+                  <span className="block">(Max 7 Days)</span>
                 </div>
-                <div className="flex-1 border-t-2 border-surface relative pt-2 text-right text-muted">
-                    <div className="absolute -top-[5px] right-0 w-2 h-2 rounded-full bg-surface" />
-                    Resolved (Max 7 Days)
-                </div>
+              </div>
             </div>
           </div>
 

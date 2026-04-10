@@ -10,7 +10,7 @@ import { useUser } from '@clerk/nextjs'
 import { gsap } from '@/lib/gsap'
 import { useContractorProfile } from '@/hooks/useContractorProfile'
 import { abbreviateAmount, getAvatarColor, getInitials } from '@/lib/format'
-import { FileText, Briefcase, Award, X, Building2, Factory, Hammer, House } from 'lucide-react'
+import { FileText, Briefcase, Award, X, Building2, Factory, Hammer, House, Star } from 'lucide-react'
 
 type TabKey = 'about' | 'work-history' | 'reviews' | 'certifications'
 
@@ -69,6 +69,22 @@ const projectTypeMeta: Record<string, { label: string; icon: typeof House }> = {
   commercial: { label: 'Commercial', icon: Building2 },
   industrial: { label: 'Industrial', icon: Factory },
   renovation: { label: 'Renovation', icon: Hammer },
+}
+
+const renderRatingStars = (rating: number, starSizeClass = 'h-4 w-4') => {
+  const clamped = Math.max(0, Math.min(5, Number.isFinite(rating) ? rating : 0))
+  const rounded = Math.round(clamped)
+
+  return (
+    <div className="flex items-center gap-1" aria-label={`Rating ${clamped.toFixed(1)} out of 5`}>
+      {Array.from({ length: 5 }).map((_, index) => (
+        <Star
+          key={index}
+          className={`${starSizeClass} ${index < rounded ? 'fill-amber-400 text-amber-400' : 'text-amber-400/30'}`}
+        />
+      ))}
+    </div>
+  )
 }
 
 export default function ContractorProfilePage() {
@@ -484,7 +500,10 @@ export default function ContractorProfilePage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div>
                 <p className="font-syne text-5xl font-bold text-text">{contractor.avg_rating.toFixed(1)}</p>
-                <p className="mt-2 text-amber-400">{''.repeat(Math.max(1, Math.round(contractor.avg_rating)))}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  {renderRatingStars(contractor.avg_rating, 'h-5 w-5')}
+                  <span className="text-xs font-semibold text-muted">{contractor.avg_rating.toFixed(1)}/5</span>
+                </div>
                 <p className="mt-1 text-sm text-muted">{contractor.review_count} reviews</p>
               </div>
 
@@ -514,7 +533,10 @@ export default function ContractorProfilePage() {
                 {reviews.map((review) => (
                   <article key={review.id} className="rounded-xl border border-border/70 bg-card p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-amber-400">{''.repeat(Math.max(1, Math.round(review.rating)))}</p>
+                      <div className="flex items-center gap-2">
+                        {renderRatingStars(review.rating)}
+                        <span className="text-xs font-semibold text-muted">{review.rating.toFixed(1)}</span>
+                      </div>
                       <p className="text-xs text-muted">{formatMonthYear(review.created_at)}</p>
                     </div>
                     <p className="safe-text mt-2 text-sm text-text">&quot;{review.comment}&quot;</p>
