@@ -87,7 +87,7 @@ export default function HeroSection() {
 
     // Floating Escrow Card Animation
     gsap.from('.hero-card', {
-      x: 100,
+      x: window.innerWidth < 768 ? 28 : 100,
       opacity: 0,
       duration: 1,
       ease: 'power3.out',
@@ -149,7 +149,7 @@ export default function HeroSection() {
   }, { scope: sectionRef })
 
   return (
-    <section ref={sectionRef} className="relative min-h-screen pt-32 pb-20 overflow-hidden flex items-center">
+    <section ref={sectionRef} className="relative min-h-[100svh] lg:min-h-screen pt-28 md:pt-32 pb-16 md:pb-20 overflow-hidden flex items-start lg:items-center">
       <div className="absolute inset-0 bg-gradient-to-br from-bg via-surface to-bg z-0" />
       
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center relative z-10 w-full">
@@ -205,13 +205,13 @@ export default function HeroSection() {
         </div>
 
         {/* Right Content (40%) */}
-        <div className="col-span-1 lg:col-span-5 relative mt-12 lg:mt-0">
-          <div className="hero-card absolute lg:relative right-0 lg:right-auto inset-y-0 w-full max-w-md mx-auto aspect-[4/5] bg-card rounded-[2rem] border border-border/80 shadow-2xl p-6 flex flex-col justify-between overflow-hidden backdrop-blur-md">
+        <div className="col-span-1 lg:col-span-5 relative mt-10 lg:mt-0">
+          <div className="hero-card relative w-full max-w-md mx-auto min-h-[30rem] sm:min-h-[34rem] md:min-h-0 md:aspect-[4/5] bg-card rounded-[2rem] border border-border/80 shadow-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 sm:gap-6 overflow-visible md:overflow-hidden backdrop-blur-md">
             
             {/* Ambient glow behind card */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-primary/5 rounded-full blur-3xl -z-10" />
             
-            <div className="space-y-6 z-10">
+            <div className="space-y-5 sm:space-y-6 z-10">
               <div className="flex justify-between items-start border-b border-border/50 pb-4">
                 <div>
                   <p className="text-xs text-muted font-medium mb-1 uppercase tracking-wider">Active Escrow</p>
@@ -227,8 +227,8 @@ export default function HeroSection() {
 
               <div>
                 <p className="text-sm text-muted mb-2">Total Project Value</p>
-                <p className="font-mono text-4xl font-light text-text shadow-sm text-shadow-sm flex items-center">
-                  <span className="text-text/50 mr-1 text-3xl">₹</span>24,50,000
+                <p className="font-mono text-3xl sm:text-4xl font-light text-text shadow-sm text-shadow-sm flex items-center">
+                  <span className="text-text/50 mr-1 text-2xl sm:text-3xl">₹</span>24,50,000
                 </p>
               </div>
 
@@ -254,7 +254,7 @@ export default function HeroSection() {
               </div>
             </div>
 
-            <div className="mt-8 z-10 w-full animate-pulse-slow">
+            <div className="mt-4 sm:mt-6 md:mt-8 z-10 w-full animate-pulse-slow">
               <button className="w-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 py-3 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2">
                 Release Payment →
               </button>
