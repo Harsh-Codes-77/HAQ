@@ -129,27 +129,29 @@ export default function Navbar() {
       ref={navRef}
       className="fixed inset-x-0 top-0 w-full z-[60] transition-colors border-b border-transparent"
     >
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        <div className="flex items-center gap-12 w-full">
-          {/* Logo */}
-          <Link ref={logoRef} href="/landing" className="flex items-center gap-2 group">
-            <BrandLogo
-              text="DROITS"
-              iconClassName="w-6 h-6 transition-transform group-hover:scale-110"
-              textClassName="text-2xl"
-            />
-          </Link>
+      <div className="relative max-w-7xl mx-auto px-6 h-20 flex items-center">
+        {/* Logo */}
+        <Link ref={logoRef} href="/landing" className="flex items-center gap-2 group shrink-0">
+          <BrandLogo
+            text="DROITS"
+            iconClassName="w-6 h-6 transition-transform group-hover:scale-110"
+            textClassName="text-2xl"
+          />
+        </Link>
 
-          {/* Links */}
-          <div ref={linksRef} className="hidden md:flex items-center gap-8 text-sm font-medium text-muted">
-            <Link href="#how-it-works" className="hover:text-text transition-colors">How It Works</Link>
-            <Link href="#for-builders" className="hover:text-text transition-colors">For Builders</Link>
-            <Link href="#for-contractors" className="hover:text-text transition-colors">For Contractors</Link>
-            <Link href="#pricing" className="hover:text-text transition-colors">Pricing</Link>
-          </div>
+        {/* Links */}
+        <div
+          ref={linksRef}
+          className="pointer-events-auto hidden md:flex absolute left-1/2 -translate-x-1/2 items-center gap-8 text-sm font-medium text-muted"
+        >
+          <Link href="#how-it-works" className="hover:text-text transition-colors">How It Works</Link>
+          <Link href="#for-builders" className="hover:text-text transition-colors">For Builders</Link>
+          <Link href="#for-contractors" className="hover:text-text transition-colors">For Contractors</Link>
+          <Link href="#pricing" className="hover:text-text transition-colors">Pricing</Link>
+        </div>
 
-          {/* CTAs */}
-          <div ref={ctaRef} className="hidden md:flex items-center gap-4 ml-auto">
+        {/* CTAs */}
+        <div ref={ctaRef} className="hidden md:flex items-center gap-4 ml-auto">
             <button
               type="button"
               onClick={toggleTheme}
@@ -182,7 +184,6 @@ export default function Navbar() {
                   Dashboard
                 </Link>
             )}
-          </div>
         </div>
 
         {/* Mobile Menu Toggle */}
