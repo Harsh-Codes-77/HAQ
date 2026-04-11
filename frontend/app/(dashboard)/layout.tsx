@@ -8,7 +8,7 @@ import {
   Home, FolderKanban, Users, ShieldAlert, Settings, LogOut,
   FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X, PlusCircle,
-  ChevronDown, Search, Sun, Moon, Star, CircleHelp
+  ChevronDown, Search, Sun, Moon, Star, CircleHelp, BriefcaseBusiness
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
@@ -17,6 +17,7 @@ import { useBuilderSummary } from '@/hooks/useBuilderSummary'
 import { useNotificationCounts } from '@/hooks/useNotificationCounts'
 import { useDisputeCounts } from '@/hooks/useDisputeCounts'
 import { useAdminSidebarCounts } from '@/hooks/useAdminSidebarCounts'
+import { useMyBids } from '@/hooks/useMyBids'
 import toast from 'react-hot-toast'
 import BrandLogo from '@/components/shared/BrandLogo'
 
@@ -66,11 +67,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const mappedRole = role === 'admin' ? 'super_admin' : role
   const isBuilder = mappedRole === 'builder'
   const isAdmin = ['super_admin', 'kyc_reviewer', 'finance', 'dispute_admin'].includes(String(mappedRole || ''))
+  const isContractor = !isAdmin && !isBuilder
 
   const { data: builderSummary } = useBuilderSummary()
   const { totalUnread } = useNotificationCounts()
   const { counts: disputeCounts } = useDisputeCounts(isBuilder)
   const { counts: adminCounts } = useAdminSidebarCounts(isAdmin)
+  const { total: activeBidsTotal } = useMyBids({ status: 'active', page: 1, limit: 1, enabled: isContractor })
 
   const badges = {
     disputes: Number(adminCounts.open_disputes || 0),
@@ -174,6 +177,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const contractorPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/contractor', icon: Home },
     { name: ' Browse Projects', href: '/contractor/browse', icon: Search },
+    { name: ' My Bids', href: '/contractor/bids', icon: BriefcaseBusiness },
     { name: 'My Active Projects', href: '/contractor/active-projects', icon: FileSignature },
     { name: 'Submit Milestones', href: '/contractor/milestones', icon: ShieldAlert },
   ]
@@ -213,7 +217,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const contractorFinancialActiveHref = getMostSpecificActiveHref(pathname, contractorFinancialLinks.map((l) => l.href))
   const contractorProfileActiveHref = getMostSpecificActiveHref(pathname, contractorProfileLinks.map((l) => l.href))
   const generalActiveHref = getMostSpecificActiveHref(pathname, links.map((link) => link.href))
-  const isContractor = !isAdmin && !isBuilder
   const userMenuLabel = user?.firstName || (isAdmin ? 'Admin' : isBuilder ? 'Builder' : 'Contractor')
   const accountSettingsHref = isAdmin ? '/admin/settings' : isBuilder ? '/builder' : '/contractor/settings'
   const helpHref = isAdmin ? '/admin/overview' : isBuilder ? '/builder' : '/contractor'
@@ -230,7 +233,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/builder/notifications': { title: 'Notifications', subtitle: 'Stay updated with payments, milestones, and dispute events' },
       '/builder/settings': { title: 'Settings', subtitle: 'Manage your account and preferences' },
       '/contractor': { title: 'Contractor Overview', subtitle: 'Your active projects, milestones, and earnings' },
-      '/contractor/browse': { title: 'Browse Projects', subtitle: 'Find open projects and track your applications' },
+      '/contractor/browse': { title: 'Browse Projects', subtitle: 'Find open projects and place competitive bids' },
+      '/contractor/bids': { title: 'My Bids', subtitle: 'Track all your submitted bids' },
       '/contractor/active-projects': { title: 'Active Projects', subtitle: 'Track your ongoing project progress and milestones' },
       '/contractor/milestones': { title: 'Milestone Submissions', subtitle: 'Submit proof-of-work and track approvals' },
       '/contractor/earnings': { title: 'Earnings & Payments', subtitle: 'Your payment history and pending releases' },
@@ -401,6 +405,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {contractorPrimaryLinks.map((link) => {
                 const Icon = link.icon
                 const isActive = contractorPrimaryActiveHref === link.href
+                const badgeCount = link.href === '/contractor/bids' ? Number(activeBidsTotal || 0) : 0
                 return (
                   <Link
                     key={link.name}
@@ -417,6 +422,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Icon className={`w-4 h-4 ${isActive ? 'text-primary' : ''}`} />
                       {link.name}
                     </span>
+                    {badgeCount > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-primary/20 text-primary">
+                        {badgeCount}
+                      </span>
+                    )}
                   </Link>
                 )
               })}

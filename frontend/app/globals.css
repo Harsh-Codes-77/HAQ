@@ -21,6 +21,7 @@
     --surface: #0F141B;
     --card: #121821;
     --primary: #3FB950;
+    --primary-rgb: 63, 185, 80;
     --primary-dark: #2EA043;
     --text: #E6EDF3;
     --muted: #9BA3AF;
@@ -38,6 +39,7 @@
     --surface: #FFFFFF;
     --card: #FFFFFF;
     --primary: #2563EB;
+    --primary-rgb: 37, 99, 235;
     --primary-dark: #1D4ED8;
     --text: #0F172A;
     --muted: #64748B;

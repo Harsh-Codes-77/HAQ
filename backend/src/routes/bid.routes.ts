@@ -552,10 +552,30 @@ router.get('/:bidId', requireAuth, async (req: Request, res: Response) => {
 
     if (messageError) throw messageError
 
+    let rankPosition: number | null = null
+    let totalRanked = 0
+
+    if (bid.project_id) {
+      const { data: rankedBids } = await supabase
+        .from('project_bids')
+        .select('id')
+        .eq('project_id', bid.project_id)
+        .in('status', ['active', 'accepted'])
+        .order('score', { ascending: false, nullsFirst: false })
+        .order('bid_amount', { ascending: true })
+        .order('created_at', { ascending: true })
+
+      totalRanked = rankedBids?.length || 0
+      const rankIndex = (rankedBids || []).findIndex((rankedBid) => rankedBid.id === bid.id)
+      rankPosition = rankIndex >= 0 ? rankIndex + 1 : null
+    }
+
     return res.json({
       ...bid,
       messages: messages || [],
       can_message: isContractor || isBuilder,
+      rank_position: rankPosition,
+      total_ranked: totalRanked,
     })
   } catch (err: any) {
     console.error('GET /api/bids/:bidId error:', err)

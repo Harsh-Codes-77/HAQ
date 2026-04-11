@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import axios from 'axios'
 import { useUser } from '@clerk/nextjs'
+import api, { authHeaders } from '@/lib/axios'
 
 export type PublicProject = {
   id: string
@@ -22,14 +22,17 @@ export type PublicProject = {
   milestone_previews: string[]
   has_applied: boolean
   application_status?: string
+  total_bids?: number
+  lowest_bid?: number | null
+  highest_bid?: number | null
+  bidding_closed_at?: string | null
+  bid_deadline?: string | null
+  bidding_enabled?: boolean
+  my_bid_id?: string | null
+  my_bid_amount?: number | null
+  my_bid_status?: 'active' | 'accepted' | 'rejected' | 'withdrawn' | 'expired' | null
+  my_bid_created_at?: string | null
 }
-
-const resolveApiBase = () => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
-  return raw.endsWith('/api') ? raw : `${raw}/api`
-}
-const API_BASE = resolveApiBase()
-const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}` } : {})
 
 type Filters = {
   search?: string
@@ -38,6 +41,7 @@ type Filters = {
   budget_range?: string
   sort?: string
   page?: number
+  poll_interval_ms?: number
 }
 
 export function useBrowseProjects(filters: Filters = {}) {
@@ -48,9 +52,10 @@ export function useBrowseProjects(filters: Filters = {}) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchData = useCallback(() => {
+  const fetchData = useCallback(async () => {
     if (!isLoaded || !user?.id) { setLoading(false); return }
-    setLoading(true); setError(null)
+    setLoading(true)
+    setError(null)
 
     const params = new URLSearchParams()
     if (filters.search) params.set('search', filters.search)
@@ -60,18 +65,71 @@ export function useBrowseProjects(filters: Filters = {}) {
     if (filters.sort) params.set('sort', filters.sort)
     if (filters.page) params.set('page', String(filters.page))
 
-    axios
-      .get<{ projects: PublicProject[]; total: number; cities: string[] }>
-        (`${API_BASE}/projects/public?${params.toString()}`, { headers: authHeaders(user.id) })
-      .then((res) => {
-        setProjects(res.data.projects || [])
-        setTotal(res.data.total || 0)
-        setCities(res.data.cities || [])
-      })
-      .catch((err) => setError(err?.response?.data?.error || err?.message || 'Failed'))
-      .finally(() => setLoading(false))
-  }, [isLoaded, user?.id, JSON.stringify(filters)])
+    try {
+      const [projectsResponse, myBidsResponse] = await Promise.all([
+        api.get<{ projects: PublicProject[]; total: number; cities: string[] }>(
+          `/api/projects/public?${params.toString()}`,
+          { headers: authHeaders(user.id) },
+        ),
+        api
+          .get('/api/bids/my?status=all&page=1&limit=200', { headers: authHeaders(user.id) })
+          .catch(() => ({ data: { bids: [] } })),
+      ])
 
-  useEffect(() => { fetchData() }, [fetchData])
+      const myBidByProjectId = new Map<string, any>()
+      for (const bid of myBidsResponse.data?.bids || []) {
+        const projectId = bid.project?.id || bid.project_id
+        if (projectId) {
+          myBidByProjectId.set(String(projectId), bid)
+        }
+      }
+
+      const mergedProjects = (projectsResponse.data.projects || []).map((project) => {
+        const ownBid = myBidByProjectId.get(project.id)
+        return {
+          ...project,
+          my_bid_id: ownBid?.id ?? project.my_bid_id ?? null,
+          my_bid_amount: ownBid?.bid_amount ?? project.my_bid_amount ?? null,
+          my_bid_status: ownBid?.status ?? project.my_bid_status ?? null,
+          my_bid_created_at: ownBid?.created_at ?? project.my_bid_created_at ?? null,
+        }
+      })
+
+      setProjects(mergedProjects)
+      setTotal(projectsResponse.data.total || 0)
+      setCities(projectsResponse.data.cities || [])
+    } catch (err: any) {
+      setError(err?.response?.data?.error || err?.message || 'Failed')
+    } finally {
+      setLoading(false)
+    }
+  }, [
+    filters.budget_range,
+    filters.city,
+    filters.page,
+    filters.search,
+    filters.sort,
+    filters.type,
+    isLoaded,
+    user?.id,
+  ])
+
+  useEffect(() => {
+    void fetchData()
+  }, [fetchData])
+
+  useEffect(() => {
+    if (!isLoaded || !user?.id) return
+
+    const intervalMs = Math.max(5000, Number(filters.poll_interval_ms || 20000))
+    const id = window.setInterval(() => {
+      void fetchData()
+    }, intervalMs)
+
+    return () => {
+      window.clearInterval(id)
+    }
+  }, [fetchData, filters.poll_interval_ms, isLoaded, user?.id])
+
   return { projects, total, cities, loading, error, retry: fetchData }
 }

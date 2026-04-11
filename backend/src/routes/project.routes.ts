@@ -620,6 +620,7 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
       .select(`
         id, title, description, project_type, city, state, total_amount,
         start_date, end_date, created_at, requirements, note_to_contractors,
+        total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled,
         builder:users!builder_id(full_name, city),
         milestones(id, title, amount)
       `, { count: 'exact' })
@@ -650,6 +651,8 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
     // Check which ones the contractor already applied to
     const projectIds = (projects || []).map((p: any) => p.id)
     let appliedMap: Record<string, string> = {}
+    let myBidMap: Record<string, { id: string; bid_amount: number; status: string; created_at: string }> = {}
+
     if (projectIds.length > 0) {
       const { data: apps } = await supabase
         .from('contractor_applications')
@@ -657,6 +660,21 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
         .eq('contractor_id', dbUser.id)
         .in('project_id', projectIds)
       for (const app of apps || []) appliedMap[app.project_id] = app.status
+
+      const { data: myBids } = await supabase
+        .from('project_bids')
+        .select('id, project_id, bid_amount, status, created_at')
+        .eq('contractor_id', dbUser.id)
+        .in('project_id', projectIds)
+
+      for (const bid of myBids || []) {
+        myBidMap[bid.project_id] = {
+          id: bid.id,
+          bid_amount: Number(bid.bid_amount || 0),
+          status: String(bid.status || 'active'),
+          created_at: String(bid.created_at || ''),
+        }
+      }
     }
 
     const transformed = (projects || []).map((p: any) => {
@@ -682,6 +700,16 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
         milestone_previews: ms.slice(0, 2).map((m: any) => m.title),
         has_applied: !!appliedMap[p.id],
         application_status: appliedMap[p.id] || null,
+        total_bids: Number(p.total_bids || 0),
+        lowest_bid: p.lowest_bid,
+        highest_bid: p.highest_bid,
+        bid_deadline: p.bid_deadline,
+        bidding_closed_at: p.bidding_closed_at,
+        bidding_enabled: p.bidding_enabled !== false,
+        my_bid_id: myBidMap[p.id]?.id || null,
+        my_bid_amount: myBidMap[p.id]?.bid_amount || null,
+        my_bid_status: myBidMap[p.id]?.status || null,
+        my_bid_created_at: myBidMap[p.id]?.created_at || null,
       }
     })
 
@@ -718,6 +746,7 @@ router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: 
       .select(`
         id, title, description, project_type, city, state, total_amount,
         start_date, end_date, created_at, requirements, note_to_contractors, special_requirements,
+        total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled,
         builder:users!builder_id(
           id, full_name, city, created_at,
           built_projects:projects!builder_id(id)
@@ -742,6 +771,13 @@ router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: 
       .select('id', { count: 'exact', head: true })
       .eq('project_id', id)
 
+    const { data: myBid } = await supabase
+      .from('project_bids')
+      .select('id, bid_amount, status, score, discount_percentage, proposed_duration_days, proposed_start_date, proposed_end_date, cover_message, approach, proposed_milestones, created_at')
+      .eq('project_id', id)
+      .eq('contractor_id', dbUser.id)
+      .maybeSingle()
+
     const builder = project.builder as any
     const builtCount = Array.isArray(builder?.built_projects) ? builder.built_projects.length : 0
 
@@ -756,6 +792,8 @@ router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: 
       has_applied: !!app,
       application_status: app?.status || null,
       applicant_count: applicantCount || 0,
+      has_bid: !!myBid,
+      my_bid: myBid || null,
     })
   } catch (err: any) {
     return res.status(500).json({ error: err.message })
