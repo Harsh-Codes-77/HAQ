@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { supabase } from '../services/supabase.js'
 import { syncAndGetUser } from '../services/user.service.js'
 import { logAudit } from '../services/audit.service.js'
+import { notifyMatchingContractors } from '../services/bid-notification.service.js'
 
 const router = Router()
 
@@ -288,7 +289,7 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
     await supabase.from('notifications').insert({
       user_id: dbUser.id,
       title: 'Project Posted Successfully',
-      message: `Your project "${title}" is now live and accepting contractor applications.`,
+      message: `Your project "${title}" is now live and accepting contractor bids on DROITS.`,
       type: 'system',
       action_url: `/builder/projects/${project.id}`,
     })
@@ -306,6 +307,14 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
     } catch {
       // audit failures must never block primary flow
     }
+
+    void notifyMatchingContractors(project.id, dbUser)
+      .then((count) => {
+        console.log(`[BID][DROITS] Notified ${count} contractors about project ${project.id}`)
+      })
+      .catch((notifyErr: any) => {
+        console.error('[BID][DROITS] Notification error (non-critical):', notifyErr?.message || notifyErr)
+      })
 
     return res.status(201).json({ project_id: project.id, status: 'open', title: project.title })
   } catch (err: any) {
