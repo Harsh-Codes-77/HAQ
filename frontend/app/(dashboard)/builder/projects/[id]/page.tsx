@@ -5,12 +5,13 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import axios from 'axios'
 import toast from 'react-hot-toast'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { gsap } from '@/lib/gsap'
 import LongText from '@/components/ui/LongText'
+import BuilderBidsTab from '@/components/bidding/BuilderBidsTab'
 
-type TabKey = 'overview' | 'milestones' | 'payments' | 'documents' | 'messages' | 'dispute'
+type TabKey = 'overview' | 'bids' | 'milestones' | 'payments' | 'documents' | 'messages' | 'dispute'
 
 type Milestone = {
   id: string
@@ -44,6 +45,10 @@ type ProjectDetails = {
   special_requirements?: string | null
   builder_notes?: string | null
   contractor_id?: string | null
+  bidding_enabled?: boolean
+  total_bids?: number
+  lowest_bid?: number | null
+  highest_bid?: number | null
   contractor?: {
     id: string
     full_name: string
@@ -130,6 +135,7 @@ const statusStyles: Record<ProjectDetails['status'], string> = {
 export default function BuilderProjectDetailsPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { user } = useUser()
 
   const projectId = params?.id as string
@@ -142,6 +148,7 @@ export default function BuilderProjectDetailsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
+  const [liveBidCount, setLiveBidCount] = useState<number | null>(null)
 
   const [approveTarget, setApproveTarget] = useState<Milestone | null>(null)
   const [processingApprove, setProcessingApprove] = useState(false)
@@ -168,6 +175,7 @@ export default function BuilderProjectDetailsPage() {
       setPaymentSummary(paymentSummaryRes.data)
       setPayments(paymentRes.data.transactions || [])
       setNotes(projectRes.data.builder_notes || '')
+      setLiveBidCount(Number(projectRes.data.total_bids || 0))
     } catch (err: unknown) {
       const message = axios.isAxiosError(err)
         ? err.response?.data?.error || err.message
@@ -188,6 +196,37 @@ export default function BuilderProjectDetailsPage() {
   useEffect(() => {
     gsap.fromTo('.tab-content', { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.25, ease: 'power2.out' })
   }, [activeTab])
+
+  useEffect(() => {
+    const tab = searchParams.get('tab')
+    if (tab === 'bids') {
+      setActiveTab('bids')
+    }
+  }, [searchParams])
+
+  useEffect(() => {
+    if (!(project?.status === 'open' && project?.bidding_enabled)) return
+
+    const tween = gsap.to('.bidding-dot', {
+      scale: 1.4,
+      duration: 0.8,
+      yoyo: true,
+      repeat: -1,
+      ease: 'power1.inOut',
+    })
+
+    return () => {
+      tween.kill()
+      gsap.set('.bidding-dot', { clearProps: 'all' })
+    }
+  }, [project?.bidding_enabled, project?.status])
+
+  useEffect(() => {
+    const showBidsTab = project?.status === 'open' || project?.status === 'funded'
+    if (activeTab === 'bids' && !showBidsTab) {
+      setActiveTab('overview')
+    }
+  }, [activeTab, project?.status])
 
   const completedMilestones = useMemo(
     () => milestones.filter((m) => m.status === 'paid' || m.status === 'approved').length,
@@ -267,6 +306,10 @@ export default function BuilderProjectDetailsPage() {
   }
 
   const daysRemaining = getDaysRemaining(project.end_date)
+  const bidsTabVisible = project.status === 'open' || project.status === 'funded'
+  const bidsCount = liveBidCount ?? Number(project.total_bids || 0)
+  const lowestBid = Number(project.lowest_bid || 0)
+  const biddingPotentialSavings = Math.max(0, Number(project.total_amount || 0) - (lowestBid > 0 ? lowestBid : Number(project.total_amount || 0)))
   const durationDays = project.start_date && project.end_date
     ? Math.max(0, Math.ceil((new Date(project.end_date).getTime() - new Date(project.start_date).getTime()) / (1000 * 60 * 60 * 24)))
     : 0
@@ -331,29 +374,85 @@ export default function BuilderProjectDetailsPage() {
             </p>
           </div>
         </div>
+
+        {project.status === 'open' && project.bidding_enabled && (
+          <div className="mt-4 rounded-xl border border-green/30 bg-green/10 p-4">
+            <p className="inline-flex items-center gap-2 text-sm font-semibold text-green">
+              <span className="bidding-dot inline-flex h-2.5 w-2.5 rounded-full bg-green" />
+              🔥 BIDDING IN PROGRESS
+            </p>
+            <p className="mt-1 text-sm text-green/90">
+              {bidsCount} bids received • Lowest: {lowestBid > 0 ? formatINR(lowestBid) : '—'}
+            </p>
+            <p className="text-sm text-green/90">
+              Budget: {formatINR(project.total_amount)} • Potential savings: {formatINR(biddingPotentialSavings)}
+            </p>
+            <button
+              type="button"
+              onClick={() => setActiveTab('bids')}
+              className="mt-2 text-sm font-semibold text-primary"
+            >
+              View All Bids →
+            </button>
+          </div>
+        )}
       </section>
 
       <div className="border-b border-border/70">
         <div className="flex flex-wrap gap-4">
           {[
             ['overview', ' Overview'],
+            ...(bidsTabVisible ? [['bids', ' Bids 🔥']] : []),
             ['milestones', ' Milestones'],
             ['payments', ' Payments'],
             ['documents', ' Documents'],
             ['messages', ' Messages'],
             ['dispute', ' Dispute'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setActiveTab(key as TabKey)}
-              className={`border-b-2 pb-2 text-sm ${activeTab === key ? 'text-primary border-primary' : 'text-muted border-transparent hover:text-text'}`}
-            >
-              {label}
-            </button>
-          ))}
+          ].map(([key, label]) => {
+              const isBidsTab = key === 'bids'
+              const tabClass = activeTab === key
+                ? 'text-primary border-primary'
+                : isBidsTab
+                  ? 'text-primary/80 border-transparent hover:text-primary'
+                  : 'text-muted border-transparent hover:text-text'
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveTab(key as TabKey)}
+                  className={`border-b-2 pb-2 text-sm ${tabClass}`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {label}
+                    {key === 'bids' && (
+                      <span
+                        className={`bids-tab-badge inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold ${
+                          bidsCount > 0 ? 'bg-amber-400 text-black' : 'bg-surface text-muted'
+                        }`}
+                      >
+                        {bidsCount}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
         </div>
       </div>
+
+      {activeTab === 'bids' && bidsTabVisible && (
+        <BuilderBidsTab
+          projectId={project.id}
+          projectBudget={project.total_amount}
+          projectStatus={project.status}
+          projectMilestones={milestones.map((milestone) => ({ id: milestone.id, title: milestone.title, amount: milestone.amount }))}
+          projectStartDate={project.start_date}
+          projectEndDate={project.end_date}
+          onBidCountChangeAction={setLiveBidCount}
+          onBidAcceptedAction={refetchAll}
+        />
+      )}
 
       {activeTab === 'overview' && (
         <section className="tab-content grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
