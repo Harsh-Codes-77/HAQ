@@ -311,8 +311,19 @@ router.get('/project/:projectId', requireAuth, async (req: Request, res: Respons
 
     query = query.order(orderColumn, { ascending })
 
-    const { data: bids, error } = await query
+    const [{ data: bids, error }, { count: notifiedContractorsCount, error: notifiedCountError }] = await Promise.all([
+      query,
+      supabase
+        .from('bid_notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('project_id', projectId),
+    ])
+
     if (error) throw error
+
+    if (notifiedCountError) {
+      console.warn('GET /api/bids/project/:projectId notified count warning:', notifiedCountError)
+    }
 
     const activeBids = (bids || []).filter((bid: any) => bid.status === 'active')
     const avgBidAmount =
@@ -342,6 +353,7 @@ router.get('/project/:projectId', requireAuth, async (req: Request, res: Respons
         highest_bid: project.highest_bid,
         avg_bid: Math.round(avgBidAmount),
         project_budget: project.total_amount,
+        notified_contractors: notifiedContractorsCount || 0,
         avg_discount:
           projectBudget > 0
             ? ((projectBudget - avgBidAmount) / projectBudget * 100).toFixed(1)
