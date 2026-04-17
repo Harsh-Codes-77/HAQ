@@ -112,7 +112,7 @@ function OpenProjectsTab() {
     type,
     budget_range: budgetRange,
     sort,
-    poll_interval_ms: 20000,
+    poll_interval_ms: 10000,
   })
 
   useEffect(() => {
@@ -210,8 +210,8 @@ function OpenProjectsTab() {
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <p className="text-4xl mb-3"></p>
-          <p className="font-syne text-lg font-semibold text-text">No open projects found</p>
-          <p className="mt-1 text-sm text-muted">Try adjusting your filters</p>
+          <p className="font-syne text-lg font-semibold text-text">No live public projects found</p>
+          <p className="mt-1 text-sm text-muted">Only open public bidding projects appear here. Try adjusting your filters or check back soon.</p>
         </div>
       ) : (
         <>

@@ -55,7 +55,7 @@ export default function ProjectBidPage() {
     setFetchError(null)
 
     try {
-      const response = await api.get(`/api/projects/public/${projectId}`, {
+      const response = await api.get(`/projects/public/${projectId}`, {
         headers: authHeaders(user.id),
       })
       setProject(response.data)
@@ -103,6 +103,7 @@ export default function ProjectBidPage() {
   }, [milestones.length, project?.end_date, project?.start_date])
 
   const hasBid = Boolean(project?.has_bid && project?.my_bid?.id)
+  const contractorProfileCompletion = Number(project?.contractor_profile_completion || 0)
   const deadlineTs = project?.bid_deadline ? new Date(project.bid_deadline).getTime() : Number.NaN
   const biddingClosed = Boolean(project?.bidding_closed_at) || (Number.isFinite(deadlineTs) ? nowMs >= deadlineTs : false)
 
@@ -297,6 +298,7 @@ export default function ProjectBidPage() {
                 projectBudget={Number(project.total_amount || 0)}
                 projectDuration={projectDuration}
                 projectMilestones={milestones}
+                contractorProfileCompletion={contractorProfileCompletion}
                 onSuccessAction={() => setRefreshTick((tick) => tick + 1)}
               />
             </section>

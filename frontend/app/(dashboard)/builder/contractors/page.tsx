@@ -7,6 +7,7 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useUser } from '@clerk/nextjs'
 import { gsap } from '@/lib/gsap'
+import api from '@/lib/axios'
 import { Search, Star, MapPin, X } from 'lucide-react'
 import { useContractors, type ContractorCard } from '@/hooks/useContractors'
 import { abbreviateAmount, getAvatarColor, getInitials } from '@/lib/format'
@@ -36,12 +37,6 @@ type OpenProject = {
   status: string
 }
 
-const resolveApiBase = () => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
-  return raw.endsWith('/api') ? raw : `${raw}/api`
-}
-
-const API_BASE = resolveApiBase()
 const authHeaders = (clerkId?: string | null) => (clerkId ? { Authorization: `Bearer ${clerkId}` } : {})
 
 const formatMonthYear = (value?: string | null) => {
@@ -204,8 +199,8 @@ export default function BuilderContractorsPage() {
     setInviteError(null)
 
     try {
-      const response = await axios.get<{ projects: OpenProject[] }>(
-        `${API_BASE}/projects/my?status=open,funded&limit=100`,
+      const response = await api.get<{ projects: OpenProject[] }>(
+        '/projects/my?status=open,funded&limit=100',
         { headers: authHeaders(user.id) },
       )
 
@@ -231,8 +226,8 @@ export default function BuilderContractorsPage() {
     setInviteError(null)
 
     try {
-      await axios.post(
-        `${API_BASE}/contractors/${inviteContractor.id}/invite`,
+      await api.post(
+        `/contractors/${inviteContractor.id}/invite`,
         {
           project_id: selectedProjectId,
           message: inviteMessage.trim() || undefined,

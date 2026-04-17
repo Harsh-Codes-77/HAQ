@@ -3,10 +3,11 @@ import axios from 'axios'
 import { useUser } from '@clerk/nextjs'
 
 export type ActionItem = {
-  type: 'milestone_review' | 'dispute' | 'fund_escrow'
+  type: 'milestone_review' | 'dispute' | 'fund_escrow' | 'new_bids' | 'bid_expiring'
   message: string
   action_url: string
   urgency: 'high' | 'medium'
+  icon?: string
 }
 
 const resolveApiBase = () => {

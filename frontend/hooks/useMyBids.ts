@@ -74,7 +74,7 @@ export function useMyBids(filters: UseMyBidsFilters = {}) {
         limit: String(limit),
       })
 
-      const response = await api.get(`/api/bids/my?${params.toString()}`, {
+      const response = await api.get(`/bids/my?${params.toString()}`, {
         headers: authHeaders(user.id),
       })
 

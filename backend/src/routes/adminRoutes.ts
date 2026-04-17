@@ -3624,6 +3624,76 @@ router.get('/overview-stats', async (req: any, res: any) => {
   }
 })
 
+router.get('/bidding-stats', async (req: any, res: any) => {
+  try {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
+    const { count: bidsToday, error: bidsTodayError } = await supabase
+      .from('project_bids')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', today.toISOString())
+
+    if (bidsTodayError) throw bidsTodayError
+
+    const { count: acceptedToday, error: acceptedTodayError } = await supabase
+      .from('project_bids')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'accepted')
+      .gte('selected_at', today.toISOString())
+
+    if (acceptedTodayError) throw acceptedTodayError
+
+    const { data: avgData, error: avgDataError } = await supabase
+      .from('projects')
+      .select('total_bids')
+      .eq('bidding_enabled', true)
+      .gt('total_bids', 0)
+
+    if (avgDataError) throw avgDataError
+
+    const avgBids = avgData && avgData.length > 0
+      ? (avgData.reduce((sum: number, row: any) => sum + Number(row.total_bids || 0), 0) / avgData.length).toFixed(1)
+      : '0'
+
+    const { data: acceptedBids, error: acceptedBidsError } = await supabase
+      .from('project_bids')
+      .select('discount_percentage')
+      .eq('status', 'accepted')
+      .not('discount_percentage', 'is', null)
+
+    if (acceptedBidsError) throw acceptedBidsError
+
+    const avgDiscount = acceptedBids && acceptedBids.length > 0
+      ? (acceptedBids.reduce((sum: number, row: any) => sum + Number(row.discount_percentage || 0), 0) / acceptedBids.length).toFixed(1)
+      : '0'
+
+    const { data: topProjects, error: topProjectsError } = await supabase
+      .from('projects')
+      .select(`
+        id, title, total_bids, lowest_bid, total_amount, status,
+        builder:users!builder_id(full_name)
+      `)
+      .eq('bidding_enabled', true)
+      .gt('total_bids', 0)
+      .order('total_bids', { ascending: false })
+      .limit(5)
+
+    if (topProjectsError) throw topProjectsError
+
+    return res.status(200).json({
+      bids_today: bidsToday || 0,
+      accepted_today: acceptedToday || 0,
+      avg_bids_per_project: Number.parseFloat(avgBids),
+      avg_winning_discount: Number.parseFloat(avgDiscount),
+      top_projects: topProjects || [],
+    })
+  } catch (err: any) {
+    console.error('GET /admin/bidding-stats error:', err)
+    return res.status(500).json({ error: err.message || 'Failed to fetch bidding stats' })
+  }
+})
+
 router.get('/charts/escrow-flow', async (req: any, res: any) => {
   try {
     const now = new Date()

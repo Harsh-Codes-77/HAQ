@@ -7,6 +7,7 @@ type UseProjectBidsFilters = {
   projectId?: string
   status?: string
   sort?: string
+  poll_interval_ms?: number
 }
 
 export type BidMessage = {
@@ -87,23 +88,35 @@ type BidStats = {
   avg_discount: string
 }
 
-export function useProjectBids({ projectId, status = 'active', sort = 'score' }: UseProjectBidsFilters) {
+export function useProjectBids({
+  projectId,
+  status = 'active',
+  sort = 'score',
+  poll_interval_ms = 15000,
+}: UseProjectBidsFilters) {
   const { user, isLoaded } = useUser()
   const [bids, setBids] = useState<ProjectBid[]>([])
   const [stats, setStats] = useState<BidStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchProjectBids = useCallback(async () => {
+  const fetchProjectBids = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent ?? false
+
     if (!projectId || !isLoaded || !user?.id) {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
       return null
     }
 
-    setLoading(true)
+    if (!silent) {
+      setLoading(true)
+    }
+
     try {
       const params = new URLSearchParams({ status, sort })
-      const response = await api.get(`/api/bids/project/${projectId}?${params.toString()}`, {
+      const response = await api.get(`/bids/project/${projectId}?${params.toString()}`, {
         headers: authHeaders(user.id),
       })
 
@@ -120,13 +133,32 @@ export function useProjectBids({ projectId, status = 'active', sort = 'score' }:
       setError(axios.isAxiosError(err) ? err.response?.data?.error || err.message : 'Failed to load project bids')
       return null
     } finally {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
   }, [isLoaded, projectId, sort, status, user?.id])
 
   useEffect(() => {
     void fetchProjectBids()
   }, [fetchProjectBids])
+
+  useEffect(() => {
+    if (!projectId || !isLoaded || !user?.id) return
+
+    const intervalMs = Math.max(5000, Number(poll_interval_ms || 15000))
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return
+      }
+
+      void fetchProjectBids({ silent: true })
+    }, intervalMs)
+
+    return () => {
+      window.clearInterval(id)
+    }
+  }, [fetchProjectBids, isLoaded, poll_interval_ms, projectId, user?.id])
 
   return { bids, stats, loading, error, refetch: fetchProjectBids }
 }

@@ -126,7 +126,16 @@ router.get('/projects/my', requireAuth, async (req: AuthedRequest, res: Response
     }
 
     if (status && status !== 'all') {
-      query = query.eq('status', status)
+      const statusFilters = String(status)
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
+
+      if (statusFilters.length === 1) {
+        query = query.eq('status', statusFilters[0])
+      } else if (statusFilters.length > 1) {
+        query = query.in('status', statusFilters)
+      }
     }
 
     if (type && type !== 'all') {
@@ -347,7 +356,11 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
   }
 })
 
-router.get('/projects/:id', requireAuth, async (req: AuthedRequest, res: Response) => {
+router.get('/projects/:id', requireAuth, async (req: AuthedRequest, res: Response, next: NextFunction) => {
+  if (req.params.id === 'public') {
+    return next()
+  }
+
   try {
     const clerkUserId = req.clerkUserId!
     const dbUser = await syncAndGetUser(clerkUserId)
@@ -394,6 +407,136 @@ router.get('/projects/:id', requireAuth, async (req: AuthedRequest, res: Respons
   } catch (err: any) {
     console.error('GET /api/projects/:id error:', err)
     return res.status(500).json({ error: err.message || 'Internal server error' })
+  }
+})
+
+// PUT /api/projects/:id/close-bidding — builder closes bidding without selecting a bid
+router.put('/projects/:id/close-bidding', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id } = req.params
+
+    if (dbUser.role !== 'builder' && dbUser.role !== 'admin') {
+      return res.status(403).json({ error: 'Only builders or admins can close bidding' })
+    }
+
+    let projectQuery = supabase
+      .from('projects')
+      .select('id, title, builder_id, status, bidding_enabled, bidding_closed_at, winning_bid_id')
+      .eq('id', id)
+
+    if (dbUser.role !== 'admin') {
+      projectQuery = projectQuery.eq('builder_id', dbUser.id)
+    }
+
+    const { data: project, error: projectError } = await projectQuery.single()
+    if (projectError || !project) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    if (project.status !== 'open') {
+      return res.status(400).json({ error: 'Only open projects can close bidding' })
+    }
+
+    if (project.bidding_enabled === false) {
+      return res.status(400).json({ error: 'Bidding is not enabled for this project' })
+    }
+
+    if (project.winning_bid_id) {
+      return res.status(409).json({
+        error: 'A bid has already been accepted for this project',
+        winning_bid_id: project.winning_bid_id,
+      })
+    }
+
+    if (project.bidding_closed_at) {
+      return res.status(400).json({ error: 'Bidding is already closed for this project' })
+    }
+
+    const { data: activeBids, error: activeBidsError } = await supabase
+      .from('project_bids')
+      .select('id, contractor_id')
+      .eq('project_id', id)
+      .eq('status', 'active')
+
+    if (activeBidsError) throw activeBidsError
+
+    const activeBidCount = activeBids?.length || 0
+    if (activeBidCount === 0) {
+      return res.status(400).json({ error: 'No active bids found for this project' })
+    }
+
+    const nowIso = new Date().toISOString()
+
+    const { error: expireBidsError } = await supabase
+      .from('project_bids')
+      .update({ status: 'expired', updated_at: nowIso })
+      .eq('project_id', id)
+      .eq('status', 'active')
+
+    if (expireBidsError) throw expireBidsError
+
+    const { error: closeProjectError } = await supabase
+      .from('projects')
+      .update({ bidding_closed_at: nowIso, updated_at: nowIso })
+      .eq('id', id)
+
+    if (closeProjectError) throw closeProjectError
+
+    const bidderIds = Array.from(
+      new Set((activeBids || []).map((row: any) => String(row.contractor_id || '')).filter(Boolean)),
+    )
+
+    if (bidderIds.length > 0) {
+      const bidderNotifications = bidderIds.map((bidderId) => ({
+        user_id: bidderId,
+        title: 'DROITS: Bidding closed for project',
+        message: `Bidding for "${project.title}" was closed by the builder. Your bid has been marked as expired.`,
+        type: 'system' as const,
+        action_url: '/contractor/bids',
+      }))
+
+      const { error: bidderNotificationError } = await supabase.from('notifications').insert(bidderNotifications)
+      if (bidderNotificationError) {
+        console.error('Close bidding bidder notification error:', bidderNotificationError)
+      }
+    }
+
+    const { error: builderNotificationError } = await supabase.from('notifications').insert({
+      user_id: project.builder_id,
+      title: 'DROITS: Bidding closed',
+      message: 'Bidding closed. You can reopen or assign contractor manually.',
+      type: 'system',
+      action_url: `/builder/projects/${id}`,
+    })
+
+    if (builderNotificationError) {
+      console.error('Close bidding builder notification error:', builderNotificationError)
+    }
+
+    try {
+      await logAudit({
+        actor_id: dbUser.id,
+        actor_role: dbUser.role,
+        action: 'BIDDING_CLOSED_WITHOUT_SELECTION',
+        target_type: 'project',
+        target_id: String(id),
+        details: { expired_bids: activeBidCount },
+        ip_address: req.ip || (req.headers['x-forwarded-for'] as string),
+      })
+    } catch {
+      // audit failures must never block primary flow
+    }
+
+    return res.json({
+      success: true,
+      message: 'Bidding closed successfully. All active bids were marked as expired.',
+      expired_bids: activeBidCount,
+      bidding_closed_at: nowIso,
+    })
+  } catch (err: any) {
+    console.error('PUT /api/projects/:id/close-bidding error:', err)
+    return res.status(500).json({ error: err.message || 'Failed to close bidding' })
   }
 })
 
@@ -643,13 +786,17 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
       .from('projects')
       .select(`
         id, title, description, project_type, city, state, total_amount,
-        start_date, end_date, created_at, requirements, note_to_contractors,
+        start_date, end_date, created_at, visibility, requirements, note_to_contractors,
         total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled, minimum_bid_amount,
         builder:users!builder_id(full_name, city),
         milestones(id, title, amount)
       `, { count: 'exact' })
       .eq('status', 'open')
+      .eq('bidding_enabled', true)
+      .is('bidding_closed_at', null)
       .is('contractor_id', null)
+      .or('visibility.eq.public,visibility.is.null')
+      .not('requirements->>visibility', 'eq', 'private')
 
     if (search && search.trim()) {
       query = query.or(`title.ilike.%${search.trim()}%,city.ilike.%${search.trim()}%`)
@@ -676,8 +823,37 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
     const projectIds = (projects || []).map((p: any) => p.id)
     let appliedMap: Record<string, string> = {}
     let myBidMap: Record<string, { id: string; bid_amount: number; status: string; created_at: string }> = {}
+    let liveBidStatsMap: Record<string, { total_bids: number; lowest_bid: number | null; highest_bid: number | null }> = {}
 
     if (projectIds.length > 0) {
+      const { data: liveBids } = await supabase
+        .from('project_bids')
+        .select('project_id, bid_amount, status')
+        .in('project_id', projectIds)
+        .in('status', ['active', 'accepted'])
+
+      for (const row of liveBids || []) {
+        const projectId = String(row.project_id || '')
+        if (!projectId) continue
+
+        const amount = Number(row.bid_amount || 0)
+        if (!liveBidStatsMap[projectId]) {
+          liveBidStatsMap[projectId] = {
+            total_bids: 0,
+            lowest_bid: Number.isFinite(amount) && amount > 0 ? amount : null,
+            highest_bid: Number.isFinite(amount) && amount > 0 ? amount : null,
+          }
+        }
+
+        liveBidStatsMap[projectId].total_bids += 1
+
+        if (Number.isFinite(amount) && amount > 0) {
+          const current = liveBidStatsMap[projectId]
+          current.lowest_bid = current.lowest_bid === null ? amount : Math.min(current.lowest_bid, amount)
+          current.highest_bid = current.highest_bid === null ? amount : Math.max(current.highest_bid, amount)
+        }
+      }
+
       const { data: apps } = await supabase
         .from('contractor_applications')
         .select('project_id, status')
@@ -724,9 +900,9 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
         milestone_previews: ms.slice(0, 2).map((m: any) => m.title),
         has_applied: !!appliedMap[p.id],
         application_status: appliedMap[p.id] || null,
-        total_bids: Number(p.total_bids || 0),
-        lowest_bid: p.lowest_bid,
-        highest_bid: p.highest_bid,
+        total_bids: Number(liveBidStatsMap[p.id]?.total_bids ?? p.total_bids ?? 0),
+        lowest_bid: liveBidStatsMap[p.id]?.lowest_bid ?? p.lowest_bid,
+        highest_bid: liveBidStatsMap[p.id]?.highest_bid ?? p.highest_bid,
         bid_deadline: p.bid_deadline,
         bidding_closed_at: p.bidding_closed_at,
         bidding_enabled: p.bidding_enabled !== false,
@@ -743,7 +919,11 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
       .from('projects')
       .select('city')
       .eq('status', 'open')
+      .eq('bidding_enabled', true)
+      .is('bidding_closed_at', null)
       .is('contractor_id', null)
+      .or('visibility.eq.public,visibility.is.null')
+      .not('requirements->>visibility', 'eq', 'private')
       .not('city', 'is', null)
     const cities = Array.from(new Set((cityRows || []).map((r: any) => r.city).filter(Boolean))).sort()
 
@@ -770,7 +950,7 @@ router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: 
       .from('projects')
       .select(`
         id, title, description, project_type, city, state, total_amount,
-        start_date, end_date, created_at, requirements, note_to_contractors, special_requirements,
+        start_date, end_date, created_at, visibility, requirements, note_to_contractors, special_requirements,
         total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled, minimum_bid_amount,
         builder:users!builder_id(
           id, full_name, city, created_at,
@@ -783,6 +963,21 @@ router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: 
       .single()
 
     if (error || !project) return res.status(404).json({ error: 'Project not found' })
+
+    const rawVisibility = String((project as any).visibility || (project as any).requirements?.visibility || 'public').toLowerCase()
+    if (rawVisibility === 'private') {
+      const { data: invitation } = await supabase
+        .from('contractor_invitations')
+        .select('id, status')
+        .eq('project_id', id)
+        .eq('contractor_id', dbUser.id)
+        .in('status', ['pending', 'accepted'])
+        .maybeSingle()
+
+      if (!invitation) {
+        return res.status(404).json({ error: 'Project not found' })
+      }
+    }
 
     const { data: app } = await supabase
       .from('contractor_applications')
@@ -814,6 +1009,7 @@ router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: 
       builder_name: builder?.full_name ? String(builder.full_name).split(' ')[0] : 'Builder',
       builder_city: builder?.city,
       builder_projects_posted: builtCount,
+      contractor_profile_completion: Number(dbUser.profile_completion || 0),
       has_applied: !!app,
       application_status: app?.status || null,
       applicant_count: applicantCount || 0,

@@ -46,6 +46,7 @@ type ProjectDetails = {
   builder_notes?: string | null
   contractor_id?: string | null
   bidding_enabled?: boolean
+  bidding_closed_at?: string | null
   total_bids?: number
   lowest_bid?: number | null
   highest_bid?: number | null
@@ -205,7 +206,7 @@ export default function BuilderProjectDetailsPage() {
   }, [searchParams])
 
   useEffect(() => {
-    if (!(project?.status === 'open' && project?.bidding_enabled)) return
+    if (!(project?.status === 'open' && project?.bidding_enabled && !project?.bidding_closed_at)) return
 
     const tween = gsap.to('.bidding-dot', {
       scale: 1.4,
@@ -219,7 +220,7 @@ export default function BuilderProjectDetailsPage() {
       tween.kill()
       gsap.set('.bidding-dot', { clearProps: 'all' })
     }
-  }, [project?.bidding_enabled, project?.status])
+  }, [project?.bidding_closed_at, project?.bidding_enabled, project?.status])
 
   useEffect(() => {
     const showBidsTab = project?.status === 'open' || project?.status === 'funded'
@@ -375,7 +376,7 @@ export default function BuilderProjectDetailsPage() {
           </div>
         </div>
 
-        {project.status === 'open' && project.bidding_enabled && (
+        {project.status === 'open' && project.bidding_enabled && !project.bidding_closed_at && (
           <div className="mt-4 rounded-xl border border-green/30 bg-green/10 p-4">
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-green">
               <span className="bidding-dot inline-flex h-2.5 w-2.5 rounded-full bg-green" />
