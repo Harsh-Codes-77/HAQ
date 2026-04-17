@@ -96,7 +96,7 @@ export default function MyCurrentBidCard({
     setSaving(true)
     try {
       await api.put(
-        `/api/bids/${bid.id}/update`,
+        `/bids/${bid.id}/update`,
         { cover_message: message.trim() },
         { headers: authHeaders(user.id) },
       )
@@ -118,7 +118,7 @@ export default function MyCurrentBidCard({
 
     setWithdrawing(true)
     try {
-      await api.put(`/api/bids/${bid.id}/withdraw`, {}, { headers: authHeaders(user.id) })
+      await api.put(`/bids/${bid.id}/withdraw`, {}, { headers: authHeaders(user.id) })
       onChangedAction()
       toast.success('Bid withdrawn')
     } catch (err: any) {

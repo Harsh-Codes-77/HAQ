@@ -83,6 +83,15 @@ router.post('/submit', requireAuth, validateBody(submitBidSchema), async (req: R
       return res.status(403).json({ error: 'Only contractors can submit bids' })
     }
 
+    const profileCompletion = Number(dbUser.profile_completion || 0)
+    if (profileCompletion < 50) {
+      return res.status(400).json({
+        error: 'Your profile must be at least 50% complete to submit bids.',
+        profile_completion: profileCompletion,
+        redirect_to: '/contractor/profile',
+      })
+    }
+
     const { data: project, error: projectError } = await supabase
       .from('projects')
       .select('id, title, status, total_amount, bid_deadline, bidding_enabled, builder_id, bidding_closed_at, minimum_bid_amount')
@@ -120,6 +129,9 @@ router.post('/submit', requireAuth, validateBody(submitBidSchema), async (req: R
     if (project.builder_id === dbUser.id) {
       return res.status(400).json({ error: 'You cannot bid on your own project' })
     }
+
+    // Legacy contractor_applications statuses are not used to block bidding.
+    // Bids and applications are treated as independent systems.
 
     const { data: existingBid } = await supabase
       .from('project_bids')
@@ -641,9 +653,52 @@ router.put('/:bidId/accept', requireAuth, validateBody(acceptBidSchema), async (
       return res.status(400).json({ error: 'Bidding has already been closed' })
     }
 
+    const { data: latestProject, error: latestProjectError } = await supabase
+      .from('projects')
+      .select('winning_bid_id, bidding_closed_at')
+      .eq('id', project.id)
+      .single()
+
+    if (latestProjectError) throw latestProjectError
+
+    if (latestProject?.winning_bid_id) {
+      return res.status(409).json({
+        error: 'A bid has already been accepted for this project',
+        winning_bid_id: latestProject.winning_bid_id,
+      })
+    }
+
+    if (latestProject?.bidding_closed_at) {
+      return res.status(400).json({ error: 'Bidding has already been closed' })
+    }
+
     const nowIso = new Date().toISOString()
 
-    const { error: acceptError } = await supabase
+    const { data: updatedProject, error: projectUpdateError } = await supabase
+      .from('projects')
+      .update({
+        contractor_id: bid.contractor_id,
+        status: 'funded',
+        total_amount: bid.bid_amount,
+        bidding_closed_at: nowIso,
+        winning_bid_id: bidId,
+        updated_at: nowIso,
+      })
+      .eq('id', project.id)
+      .eq('status', 'open')
+      .is('winning_bid_id', null)
+      .is('bidding_closed_at', null)
+      .select('id')
+      .maybeSingle()
+
+    if (projectUpdateError) throw projectUpdateError
+    if (!updatedProject) {
+      return res.status(409).json({
+        error: 'A bid has already been accepted for this project',
+      })
+    }
+
+    const { data: acceptedRow, error: acceptError } = await supabase
       .from('project_bids')
       .update({
         status: 'accepted',
@@ -651,8 +706,26 @@ router.put('/:bidId/accept', requireAuth, validateBody(acceptBidSchema), async (
         updated_at: nowIso,
       })
       .eq('id', bidId)
+      .eq('status', 'active')
+      .select('id')
+      .maybeSingle()
 
     if (acceptError) throw acceptError
+    if (!acceptedRow) {
+      await supabase
+        .from('projects')
+        .update({
+          contractor_id: null,
+          status: 'open',
+          bidding_closed_at: null,
+          winning_bid_id: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', project.id)
+        .eq('winning_bid_id', bidId)
+
+      return res.status(409).json({ error: 'This bid is no longer active and cannot be accepted' })
+    }
 
     const { data: rejectedBids, error: rejectError } = await supabase
       .from('project_bids')
@@ -668,20 +741,6 @@ router.put('/:bidId/accept', requireAuth, validateBody(acceptBidSchema), async (
       .select('contractor_id')
 
     if (rejectError) throw rejectError
-
-    const { error: projectUpdateError } = await supabase
-      .from('projects')
-      .update({
-        contractor_id: bid.contractor_id,
-        status: 'funded',
-        total_amount: bid.bid_amount,
-        bidding_closed_at: nowIso,
-        winning_bid_id: bidId,
-        updated_at: nowIso,
-      })
-      .eq('id', project.id)
-
-    if (projectUpdateError) throw projectUpdateError
 
     const proposedMilestones = Array.isArray(bid.proposed_milestones) ? bid.proposed_milestones : []
     if (proposedMilestones.length > 0) {

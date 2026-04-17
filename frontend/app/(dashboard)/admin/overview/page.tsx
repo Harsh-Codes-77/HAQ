@@ -88,6 +88,24 @@ type ActionQueueResponse = {
   this_week: ActionQueueItem[]
 }
 
+type BiddingTopProject = {
+  id: string
+  title: string
+  total_bids: number
+  lowest_bid: number | null
+  total_amount: number
+  status: string
+  builder?: { full_name?: string | null } | Array<{ full_name?: string | null }> | null
+}
+
+type BiddingStats = {
+  bids_today: number
+  accepted_today: number
+  avg_bids_per_project: number
+  avg_winning_discount: number
+  top_projects: BiddingTopProject[]
+}
+
 const resolveApiBase = () => {
   const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
   return raw.endsWith('/api') ? raw : `${raw}/api`
@@ -120,19 +138,21 @@ export default function AdminOverviewPage() {
   const [userGrowth, setUserGrowth] = useState<UserGrowthPoint[]>([])
   const [activity, setActivity] = useState<ActivityEvent[]>([])
   const [queue, setQueue] = useState<ActionQueueResponse>({ urgent: [], this_week: [] })
+  const [biddingStats, setBiddingStats] = useState<BiddingStats | null>(null)
 
   const fetchOverview = useCallback(async (initial = false) => {
     if (!user?.id) return
     if (initial) setLoading(true)
 
     try {
-      const [statsRes, flowRes, statusRes, growthRes, activityRes, queueRes] = await Promise.all([
+      const [statsRes, flowRes, statusRes, growthRes, activityRes, queueRes, biddingRes] = await Promise.all([
         axios.get<OverviewStats>(`${API_BASE}/admin/overview-stats`, { headers: authHeaders(user.id) }),
         axios.get<{ weeks: EscrowFlowPoint[] }>(`${API_BASE}/admin/charts/escrow-flow`, { headers: authHeaders(user.id) }),
         axios.get<ProjectStatus>(`${API_BASE}/admin/charts/project-status`, { headers: authHeaders(user.id) }),
         axios.get<{ weeks: UserGrowthPoint[] }>(`${API_BASE}/admin/charts/user-growth`, { headers: authHeaders(user.id) }),
         axios.get<{ events: ActivityEvent[] }>(`${API_BASE}/admin/activity-feed?limit=10`, { headers: authHeaders(user.id) }),
         axios.get<ActionQueueResponse & { normal?: ActionQueueItem[] }>(`${API_BASE}/admin/action-queue`, { headers: authHeaders(user.id) }),
+        axios.get<BiddingStats>(`${API_BASE}/admin/bidding-stats`, { headers: authHeaders(user.id) }),
       ])
 
       setStats(statsRes.data)
@@ -144,6 +164,7 @@ export default function AdminOverviewPage() {
         urgent: queueRes.data.urgent || [],
         this_week: queueRes.data.this_week || queueRes.data.normal || [],
       })
+      setBiddingStats(biddingRes.data)
     } catch (err) {
       console.error('Admin overview fetch failed:', err)
     } finally {
@@ -229,6 +250,14 @@ export default function AdminOverviewPage() {
       },
     ]
   }, [stats])
+
+  const biddingSummary = biddingStats || {
+    bids_today: 0,
+    accepted_today: 0,
+    avg_bids_per_project: 0,
+    avg_winning_discount: 0,
+    top_projects: [] as BiddingTopProject[],
+  }
 
   if (!user || loading) {
     return (
@@ -349,6 +378,79 @@ export default function AdminOverviewPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </div>
+
+      <div className="chart-panel rounded-2xl border border-border/60 bg-surface p-5 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-text">Bidding Activity</h3>
+          <span className="text-xs text-muted">Updated live</span>
+        </div>
+
+        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border border-border/70 bg-card p-4">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Active Bids Today</p>
+            <p className="mt-2 font-syne text-2xl font-bold text-text">{biddingSummary.bids_today}</p>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-card p-4">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Bids Accepted Today</p>
+            <p className="mt-2 font-syne text-2xl font-bold text-text">{biddingSummary.accepted_today}</p>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-card p-4">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Avg Bids per Project</p>
+            <p className="mt-2 font-syne text-2xl font-bold text-text">{Number(biddingSummary.avg_bids_per_project || 0).toFixed(1)}</p>
+          </div>
+          <div className="rounded-xl border border-border/70 bg-card p-4">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Avg Winning Discount</p>
+            <p className="mt-2 font-syne text-2xl font-bold text-text">{Number(biddingSummary.avg_winning_discount || 0).toFixed(1)}%</p>
+            <p className="mt-1 text-xs text-muted">below budget</p>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/70 bg-card p-4">
+          <h4 className="mb-3 text-sm font-semibold text-text">Most Active Projects (by bid count)</h4>
+          {biddingSummary.top_projects.length === 0 ? (
+            <p className="text-sm text-muted">No bidding activity yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border/70 text-xs uppercase tracking-wide text-muted">
+                    <th className="py-2 pr-3">Project</th>
+                    <th className="py-2 pr-3">Builder</th>
+                    <th className="py-2 pr-3">Bids</th>
+                    <th className="py-2 pr-3">Lowest Bid</th>
+                    <th className="py-2 pr-3">Budget</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {biddingSummary.top_projects.map((project) => {
+                    const builderName = Array.isArray(project.builder)
+                      ? project.builder[0]?.full_name || 'Builder'
+                      : project.builder?.full_name || 'Builder'
+
+                    return (
+                      <tr key={project.id} className="border-b border-border/70 text-text/90">
+                        <td className="py-2 pr-3">{project.title}</td>
+                        <td className="py-2 pr-3">{builderName}</td>
+                        <td className="py-2 pr-3">{Number(project.total_bids || 0)}</td>
+                        <td className="py-2 pr-3">{project.lowest_bid ? formatMoney(Number(project.lowest_bid || 0)) : '—'}</td>
+                        <td className="py-2 pr-3">{formatMoney(Number(project.total_amount || 0))}</td>
+                        <td className="py-2 pr-3 capitalize">{String(project.status || '').replaceAll('_', ' ')}</td>
+                        <td className="py-2">
+                          <Link href={`/admin/projects/${project.id}`} className="text-xs font-semibold text-primary hover:underline">
+                            View →
+                          </Link>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 

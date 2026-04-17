@@ -31,6 +31,7 @@ type BidSubmissionFormProps = {
   projectBudget: number
   projectDuration: number
   projectMilestones: BidMilestone[]
+  contractorProfileCompletion?: number
   onSuccessAction: (bidId: string) => void
 }
 
@@ -71,6 +72,7 @@ export default function BidSubmissionForm({
   projectBudget,
   projectDuration,
   projectMilestones,
+  contractorProfileCompletion = 0,
   onSuccessAction,
 }: BidSubmissionFormProps) {
   const { user } = useUser()
@@ -104,6 +106,8 @@ export default function BidSubmissionForm({
   const savingsAmount = budget - bidAmount
   const savingsPercent = budget > 0 ? ((budget - bidAmount) / budget) * 100 : 0
   const completionDate = addDays(proposedStartDate, proposedDurationDays)
+  const profileCompletion = Math.max(0, Number(contractorProfileCompletion || 0))
+  const isProfileIncomplete = profileCompletion < 50
 
   const timelineDelta = proposedDurationDays - Number(projectDuration || 0)
   const coverCount = coverMessage.trim().length
@@ -123,7 +127,7 @@ export default function BidSubmissionForm({
   const milestoneMismatch = milestonesOpen && Math.abs(milestoneYourTotal - bidAmount) > 1
 
   const requiredReady = bidAmount > 0 && coverCount >= 100
-  const canSubmit = requiredReady && !milestoneMismatch
+  const canSubmit = requiredReady && !milestoneMismatch && !isProfileIncomplete
 
   const estimatedScore = useMemo(() => {
     if (budget <= 0) return 60
@@ -228,7 +232,9 @@ export default function BidSubmissionForm({
 
   const handleSubmitIntent = () => {
     if (!canSubmit) {
-      if (coverCount < 100) {
+      if (isProfileIncomplete) {
+        toast.error('Your profile must be at least 50% complete to submit bids')
+      } else if (coverCount < 100) {
         toast.error('Add more detail to your pitch before submitting')
       } else if (milestoneMismatch) {
         toast.error('Milestone amounts must match your bid amount')
@@ -244,7 +250,7 @@ export default function BidSubmissionForm({
 
     setSubmitting(true)
     try {
-      const response = await api.post('/api/bids/submit', buildPayload(), {
+      const response = await api.post('/bids/submit', buildPayload(), {
         headers: authHeaders(user.id),
       })
 
@@ -257,7 +263,7 @@ export default function BidSubmissionForm({
       let totalRanked: number | null = null
 
       try {
-        const detail = await api.get(`/api/bids/${bidId}`, { headers: authHeaders(user.id) })
+        const detail = await api.get(`/bids/${bidId}`, { headers: authHeaders(user.id) })
         rankPosition = detail.data?.rank_position ?? null
         totalRanked = detail.data?.total_ranked ?? null
       } catch {
@@ -360,6 +366,16 @@ export default function BidSubmissionForm({
 
   return (
     <div className="space-y-4">
+      {isProfileIncomplete ? (
+        <section className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm">
+          <p className="font-semibold text-amber-200">⚠️ Your profile is {profileCompletion}% complete.</p>
+          <p className="mt-1 text-amber-100/90">Complete at least 50% to bid on projects.</p>
+          <Link href="/contractor/profile" className="mt-2 inline-flex text-xs font-semibold text-amber-200 underline">
+            Complete Profile →
+          </Link>
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border border-border/70 bg-card p-5">
         <h3 className="font-syne text-xl font-bold text-text">Your Bid Price</h3>
         <p className="mt-1 text-sm text-muted">Set your final price for this project.</p>
@@ -580,6 +596,12 @@ export default function BidSubmissionForm({
             <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
             Bid amount and a 100+ character pitch are required before submission.
           </p>
+        </div>
+      ) : null}
+
+      {isProfileIncomplete ? (
+        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-100/90">
+          Complete your profile to at least 50% before submitting this bid.
         </div>
       ) : null}
     </div>

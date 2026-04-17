@@ -82,11 +82,14 @@ export default function BuilderBidsTab({
 
   const [sortKey, setSortKey] = useState<(typeof SORT_OPTIONS)[number]['key']>('score')
   const [acceptState, setAcceptState] = useState<AcceptState | null>(null)
+  const [closeModalOpen, setCloseModalOpen] = useState(false)
+  const [closingBidding, setClosingBidding] = useState(false)
 
   const { bids, stats, loading, error, refetch } = useProjectBids({
     projectId,
     status: 'active',
     sort: sortKey,
+    poll_interval_ms: projectStatus === 'open' ? 10000 : 20000,
   })
 
   const previousBidCountRef = useRef<number>(0)
@@ -103,6 +106,7 @@ export default function BuilderBidsTab({
   const notifiedContractors = toFinite(stats?.notified_contractors, 0)
 
   const potentialSavings = Math.max(0, toFinite(projectBudget) - (lowestBid > 0 ? lowestBid : toFinite(projectBudget)))
+  const canCloseBiddingWithoutSelecting = projectStatus === 'open' && totalBids > 0 && activeBids > 0
 
   const scoreRankedIds = useMemo(
     () =>
@@ -254,7 +258,7 @@ export default function BuilderBidsTab({
     setAcceptState((current) => (current ? { ...current, loading: true } : current))
     try {
       const response = await api.put(
-        `/api/bids/${acceptState.bid.id}/accept`,
+        `/bids/${acceptState.bid.id}/accept`,
         { message_to_contractor: acceptState.message.trim() || undefined },
         { headers: authHeaders(user.id) },
       )
@@ -274,6 +278,28 @@ export default function BuilderBidsTab({
     } catch (err: unknown) {
       setAcceptState((current) => (current ? { ...current, loading: false } : current))
       toast.error(axios.isAxiosError(err) ? err.response?.data?.error || err.message : 'Failed to accept bid')
+    }
+  }
+
+  const handleCloseBiddingWithoutSelecting = async () => {
+    if (!user?.id || closingBidding) return
+
+    setClosingBidding(true)
+    try {
+      const response = await api.put(
+        `/projects/${projectId}/close-bidding`,
+        {},
+        { headers: authHeaders(user.id) },
+      )
+
+      toast.success(response.data?.message || 'Bidding closed successfully')
+      setCloseModalOpen(false)
+      await refetch()
+      onBidCountChangeAction?.(0)
+    } catch (err: unknown) {
+      toast.error(axios.isAxiosError(err) ? err.response?.data?.error || err.message : 'Failed to close bidding')
+    } finally {
+      setClosingBidding(false)
     }
   }
 
@@ -520,6 +546,56 @@ export default function BuilderBidsTab({
               </>
             )}
           </div>
+        </div>
+      ) : null}
+
+      {closeModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-[460px] rounded-xl border border-border/70 bg-card p-5">
+            <h3 className="text-lg font-bold text-text">Close bidding without selecting a contractor?</h3>
+            <p className="mt-2 text-sm text-muted">
+              All {activeBids} bids will be marked as expired.
+              <br />
+              Bidders will be notified. You can reopen bidding later.
+            </p>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCloseModalOpen(false)}
+                className="rounded-lg border border-border/70 px-4 py-2 text-sm text-muted"
+                disabled={closingBidding}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseBiddingWithoutSelecting}
+                disabled={closingBidding}
+                className="rounded-lg border border-red/45 px-4 py-2 text-sm font-semibold text-red hover:bg-red/10 disabled:opacity-60"
+              >
+                {closingBidding ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Closing...
+                  </span>
+                ) : (
+                  'Close Bidding Without Selecting'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {canCloseBiddingWithoutSelecting ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setCloseModalOpen(true)}
+            className="rounded-lg border border-red/45 px-3 py-1.5 text-xs font-semibold text-red hover:bg-red/10"
+          >
+            Close Bidding Without Selecting
+          </button>
         </div>
       ) : null}
 

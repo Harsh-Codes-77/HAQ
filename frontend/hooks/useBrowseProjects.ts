@@ -69,11 +69,11 @@ export function useBrowseProjects(filters: Filters = {}) {
     try {
       const [projectsResponse, myBidsResponse] = await Promise.all([
         api.get<{ projects: PublicProject[]; total: number; cities: string[] }>(
-          `/api/projects/public?${params.toString()}`,
+          `/projects/public?${params.toString()}`,
           { headers: authHeaders(user.id) },
         ),
         api
-          .get('/api/bids/my?status=all&page=1&limit=200', { headers: authHeaders(user.id) })
+          .get('/bids/my?status=all&page=1&limit=200', { headers: authHeaders(user.id) })
           .catch(() => ({ data: { bids: [] } })),
       ])
 

@@ -110,7 +110,7 @@ export default function ContractorMyBidsPage() {
     if (!user?.id) return
 
     try {
-      const response = await api.get(`/api/bids/${bidId}`, {
+      const response = await api.get(`/bids/${bidId}`, {
         headers: authHeaders(user.id),
       })
       setEditingBidId(bidId)
@@ -131,7 +131,7 @@ export default function ContractorMyBidsPage() {
     setSavingBidId(bidId)
     try {
       await api.put(
-        `/api/bids/${bidId}/update`,
+        `/bids/${bidId}/update`,
         { cover_message: messageDraft.trim() },
         { headers: authHeaders(user.id) },
       )
@@ -154,7 +154,7 @@ export default function ContractorMyBidsPage() {
 
     setWithdrawingBidId(bidId)
     try {
-      await api.put(`/api/bids/${bidId}/withdraw`, {}, { headers: authHeaders(user.id) })
+      await api.put(`/bids/${bidId}/withdraw`, {}, { headers: authHeaders(user.id) })
       toast.success('Bid withdrawn')
       await Promise.all([listQuery.refetch(), statsQuery.refetch()])
     } catch (err: any) {

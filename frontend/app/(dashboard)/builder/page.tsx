@@ -205,12 +205,16 @@ export default function BuilderOverview() {
           <div className="divide-y divide-border/80">
             {actionItems.map((item, index) => (
               <div key={`${item.type}-${index}`} className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
-                <p className="text-sm text-text">{item.message}</p>
+                <p className="text-sm text-text">{item.icon ? `${item.icon} ` : ''}{item.message}</p>
                 <Link
                   href={item.action_url}
                   className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
                     item.type === 'dispute'
                       ? 'border-[rgba(239,68,68,0.45)] text-[#EF4444]'
+                      : item.type === 'bid_expiring'
+                        ? 'border-[rgba(245,158,11,0.45)] text-amber-300'
+                        : item.type === 'new_bids'
+                          ? 'border-primary/45 text-primary'
                       : item.type === 'fund_escrow'
                         ? 'border-[rgba(249,115,22,0.45)] text-[#F97316]'
                         : 'border-border text-muted'

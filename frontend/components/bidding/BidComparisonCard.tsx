@@ -261,7 +261,7 @@ export default function BidComparisonCard({
 
     setThreadLoading(true)
     try {
-      const detail = await api.get(`/api/bids/${bid.id}`, { headers: authHeaders(user.id) })
+      const detail = await api.get(`/bids/${bid.id}`, { headers: authHeaders(user.id) })
       setMessages((detail.data?.messages || []) as BidMessage[])
       setThreadLoaded(true)
     } catch (err: unknown) {
@@ -307,7 +307,7 @@ export default function BidComparisonCard({
 
     try {
       const response = await api.post(
-        `/api/bids/${bid.id}/message`,
+        `/bids/${bid.id}/message`,
         { message: body },
         { headers: authHeaders(user.id) },
       )
@@ -341,7 +341,7 @@ export default function BidComparisonCard({
 
     setProfileLoading(true)
     try {
-      const profileResponse = await api.get(`/api/contractors/${bid.contractor.id}`, {
+      const profileResponse = await api.get(`/contractors/${bid.contractor.id}`, {
         headers: authHeaders(user.id),
       })
       setContractorProfile(profileResponse.data as ContractorProfile)

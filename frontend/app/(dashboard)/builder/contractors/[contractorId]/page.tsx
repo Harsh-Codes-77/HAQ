@@ -8,6 +8,7 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useUser } from '@clerk/nextjs'
 import { gsap } from '@/lib/gsap'
+import api from '@/lib/axios'
 import { useContractorProfile } from '@/hooks/useContractorProfile'
 import { abbreviateAmount, getAvatarColor, getInitials } from '@/lib/format'
 import { FileText, Briefcase, Award, X, Building2, Factory, Hammer, House, Star } from 'lucide-react'
@@ -219,7 +220,7 @@ export default function ContractorProfilePage() {
     setProjectsLoading(true)
     setInviteError(null)
     try {
-      const response = await axios.get<{ projects: OpenProject[] }>(`${API_BASE}/projects/my?status=open,funded&limit=100`, {
+      const response = await api.get<{ projects: OpenProject[] }>('/projects/my?status=open,funded&limit=100', {
         headers: authHeaders(user.id),
       })
       const projects = (response.data.projects || []).filter((project) => ['open', 'funded'].includes(project.status))
@@ -260,8 +261,8 @@ export default function ContractorProfilePage() {
     setInviteError(null)
 
     try {
-      await axios.post(
-        `${API_BASE}/contractors/${contractor.id}/invite`,
+      await api.post(
+        `/contractors/${contractor.id}/invite`,
         {
           project_id: selectedProjectId,
           message: inviteMessage.trim() || undefined,

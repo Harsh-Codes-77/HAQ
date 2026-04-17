@@ -151,7 +151,10 @@ router.get('/builder/action-items', requireClerkId, async (req: AuthedRequest, r
   const builder = await ensureBuilder(req, res)
   if (!builder) return
 
-  const { data: projects } = await supabase.from('projects').select('id, status, escrow_amount').eq('builder_id', builder.id)
+  const { data: projects } = await supabase
+    .from('projects')
+    .select('id, title, status, escrow_amount, total_bids, bid_deadline')
+    .eq('builder_id', builder.id)
   const projectIds = (projects || []).map((p) => p.id)
 
   const { data: milestones } = projectIds.length
@@ -166,7 +169,13 @@ router.get('/builder/action-items', requireClerkId, async (req: AuthedRequest, r
   const openDisputes = (disputes || []).filter((d) => ['open', 'under_review', 'escalated'].includes(String(d.status))).length
   const unfundedProjects = (projects || []).filter((p) => String(p.status) === 'open' || toNumber(p.escrow_amount) <= 0).length
 
-  const items: Array<{ type: 'milestone_review' | 'dispute' | 'fund_escrow'; message: string; action_url: string; urgency: 'high' | 'medium' }> = []
+  const items: Array<{
+    type: 'milestone_review' | 'dispute' | 'fund_escrow' | 'new_bids' | 'bid_expiring'
+    message: string
+    action_url: string
+    urgency: 'high' | 'medium'
+    icon?: string
+  }> = []
 
   if (pendingMilestones > 0) {
     items.push({
@@ -193,6 +202,77 @@ router.get('/builder/action-items', requireClerkId, async (req: AuthedRequest, r
       action_url: '/builder',
       urgency: 'medium',
     })
+  }
+
+  const last24Hours = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const next24Hours = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+  const nowIso = new Date().toISOString()
+
+  const { data: newBids, error: newBidsError } = await supabase
+    .from('project_bids')
+    .select('project_id, projects!inner(id, title, builder_id)')
+    .eq('projects.builder_id', builder.id)
+    .eq('status', 'active')
+    .gt('created_at', last24Hours)
+
+  if (newBidsError) {
+    console.error('builder action-items new bids fetch error:', newBidsError)
+  }
+
+  if (newBids && newBids.length > 0) {
+    const byProject: Record<string, { project_id: string; title: string; count: number }> = {}
+
+    for (const row of newBids as any[]) {
+      const projectRef = row.projects as any
+      const projectId = String(row.project_id || '')
+      if (!projectId) continue
+
+      if (!byProject[projectId]) {
+        byProject[projectId] = {
+          project_id: projectId,
+          title: String(projectRef?.title || 'Project'),
+          count: 0,
+        }
+      }
+
+      byProject[projectId].count += 1
+    }
+
+    for (const projectRow of Object.values(byProject)) {
+      items.push({
+        type: 'new_bids',
+        message: `${projectRow.count} new bid${projectRow.count > 1 ? 's' : ''} received on "${projectRow.title}"`,
+        action_url: `/builder/projects/${projectRow.project_id}?tab=bids`,
+        urgency: 'medium',
+        icon: '💼',
+      })
+    }
+  }
+
+  const { data: expiringProjects, error: expiringProjectsError } = await supabase
+    .from('projects')
+    .select('id, title, total_bids, bid_deadline')
+    .eq('builder_id', builder.id)
+    .eq('status', 'open')
+    .is('bidding_closed_at', null)
+    .not('bid_deadline', 'is', null)
+    .lt('bid_deadline', next24Hours)
+    .gt('bid_deadline', nowIso)
+
+  if (expiringProjectsError) {
+    console.error('builder action-items expiring bids fetch error:', expiringProjectsError)
+  }
+
+  if (expiringProjects && expiringProjects.length > 0) {
+    for (const projectRow of expiringProjects as any[]) {
+      items.push({
+        type: 'bid_expiring',
+        message: `Bidding closes in <24 hours for "${projectRow.title}" — ${Number(projectRow.total_bids || 0)} bids received`,
+        action_url: `/builder/projects/${projectRow.id}?tab=bids`,
+        urgency: 'high',
+        icon: '⏰',
+      })
+    }
   }
 
   return res.status(200).json({ items })
@@ -245,10 +325,42 @@ router.put('/projects/:id', requireClerkId, async (req: AuthedRequest, res: Resp
   const id = req.params.id
   const payload = req.body || {}
 
-  const allowedKeys = ['title', 'description', 'city', 'project_type', 'start_date', 'end_date', 'status']
+  const allowedKeys = ['title', 'description', 'city', 'project_type', 'start_date', 'end_date', 'status', 'total_amount']
   const updatePayload: Record<string, unknown> = {}
   for (const key of allowedKeys) {
-    if (key in payload) updatePayload[key] = payload[key]
+    if (!(key in payload)) continue
+
+    if (key === 'total_amount') {
+      continue
+    }
+
+    updatePayload[key] = payload[key]
+  }
+
+  if ('total_amount' in payload) {
+    const totalAmount = Number(payload.total_amount)
+    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+      return res.status(400).json({ error: 'Invalid total_amount value' })
+    }
+
+    const { count: activeBidsCount, error: activeBidsError } = await supabase
+      .from('project_bids')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', id)
+      .eq('status', 'active')
+
+    if (activeBidsError) {
+      return res.status(500).json({ error: 'Failed to validate active bids before budget update' })
+    }
+
+    if ((activeBidsCount || 0) > 0) {
+      return res.status(400).json({
+        error: 'Cannot change budget after bids are received. Close bidding first.',
+        active_bids: activeBidsCount || 0,
+      })
+    }
+
+    updatePayload.total_amount = totalAmount
   }
 
   if (Object.keys(updatePayload).length === 0) {
