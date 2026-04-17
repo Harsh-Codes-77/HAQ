@@ -12,6 +12,58 @@ import { gsap } from '@/lib/gsap'
 
 const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
 
+const daysUntil = (input?: string | null) => {
+  if (!input) return null
+  const target = new Date(input)
+  if (!Number.isFinite(target.getTime())) return null
+  const diffMs = target.getTime() - Date.now()
+  return Math.ceil(diffMs / (1000 * 60 * 60 * 24))
+}
+
+const getBidDeadlineChip = (bidDeadline?: string | null) => {
+  const daysLeft = daysUntil(bidDeadline)
+
+  if (daysLeft === null) {
+    return {
+      label: '📅 Open bidding',
+      className: 'border-border/80 bg-bg text-muted',
+    }
+  }
+
+  if (daysLeft <= 0) {
+    return {
+      label: '⏰ Bidding Closed',
+      className: 'border-border/80 bg-bg text-muted',
+    }
+  }
+
+  if (daysLeft <= 1) {
+    return {
+      label: '🔴 Last day to bid!',
+      className: 'border-[rgba(239,68,68,0.55)] bg-[rgba(239,68,68,0.12)] text-[#EF4444] animate-pulse',
+    }
+  }
+
+  if (daysLeft <= 3) {
+    return {
+      label: `⚡ ${daysLeft} days left`,
+      className: 'border-[rgba(249,115,22,0.45)] bg-[rgba(249,115,22,0.12)] text-[#F97316]',
+    }
+  }
+
+  if (daysLeft <= 7) {
+    return {
+      label: `📅 ${daysLeft} days left`,
+      className: 'border-[rgba(245,158,11,0.45)] bg-[rgba(245,158,11,0.12)] text-[#F59E0B]',
+    }
+  }
+
+  return {
+    label: `📅 ${daysLeft} days to bid`,
+    className: 'border-border/80 bg-bg text-muted',
+  }
+}
+
 const projectTypeLabels: Record<string, string> = {
   residential: ' Residential',
   commercial: ' Commercial',
@@ -170,15 +222,25 @@ function OpenProjectsTab() {
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <span className="text-xs text-muted">{projectTypeLabels[project.project_type] || project.project_type}</span>
-                    {project.my_bid_status && (
-                      <span
-                        className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                          bidStatusBadgeStyles[project.my_bid_status] || 'border-border/80 bg-bg text-muted'
-                        }`}
-                      >
-                        <CheckCircle className="w-2.5 h-2.5" /> {bidStatusLabels[project.my_bid_status] || 'Bid'}
-                      </span>
-                    )}
+                    <div className="flex flex-col items-end gap-1">
+                      {(() => {
+                        const deadlineChip = getBidDeadlineChip(project.bid_deadline)
+                        return (
+                          <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${deadlineChip.className}`}>
+                            {deadlineChip.label}
+                          </span>
+                        )
+                      })()}
+                      {project.my_bid_status && (
+                        <span
+                          className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                            bidStatusBadgeStyles[project.my_bid_status] || 'border-border/80 bg-bg text-muted'
+                          }`}
+                        >
+                          <CheckCircle className="w-2.5 h-2.5" /> {bidStatusLabels[project.my_bid_status] || 'Bid'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <h3 className="text-sm font-semibold text-text line-clamp-2">{project.title}</h3>
                   <div className="flex items-center gap-1 mt-1">
@@ -277,14 +339,14 @@ function OpenProjectsTab() {
 
                 <div className="flex items-center justify-between">
                   <div className="text-xs text-muted">
-                    {project.days_since_posted === 0 ? 'Posted today' : `${project.days_since_posted}d ago`}
-                    <span className="mx-1.5 text-border">·</span>
-                    {project.builder_name} · {project.builder_city}
+                    {project.builder_name}
+                    {project.builder_city ? ` · ${project.builder_city}` : ''}
                   </div>
                   {(() => {
                     const hasMyBid = Boolean(project.my_bid_id)
                     const myBidStatus = String(project.my_bid_status || '')
-                    const biddingClosed = Boolean(project.bidding_closed_at)
+                    const deadlineDaysLeft = daysUntil(project.bid_deadline)
+                    const biddingClosed = Boolean(project.bidding_closed_at) || (deadlineDaysLeft !== null && deadlineDaysLeft <= 0)
 
                     let label = 'View & Place Bid'
                     let className = 'flex items-center gap-1 rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-semibold text-bg bg-primary hover:bg-primary-dark transition-colors'

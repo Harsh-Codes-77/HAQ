@@ -32,6 +32,9 @@ const createProjectSchema = z.object({
   end_date: z.string(),
   total_amount: z.number().min(100000).max(100000000),
   special_requirements: z.string().optional(),
+  bidding_enabled: z.boolean().default(true),
+  bid_deadline_days: z.number().int().min(1).max(90).nullable().optional(),
+  minimum_bid_amount: z.number().min(0).nullable().optional(),
   requirements: z.object({
     specializations: z.array(z.string()),
     min_rating: z.string(),
@@ -213,6 +216,9 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
     end_date,
     total_amount,
     special_requirements,
+    bidding_enabled,
+    bid_deadline_days,
+    minimum_bid_amount,
     requirements,
     milestones,
   } = parsed.data
@@ -243,6 +249,17 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
       }
     }
 
+    if (minimum_bid_amount !== null && minimum_bid_amount !== undefined && minimum_bid_amount > total_amount) {
+      return res.status(400).json({ error: 'Minimum bid amount cannot exceed project budget' })
+    }
+
+    let bid_deadline: string | null = null
+    if (bidding_enabled && bid_deadline_days) {
+      const computedDeadline = new Date()
+      computedDeadline.setDate(computedDeadline.getDate() + bid_deadline_days)
+      bid_deadline = computedDeadline.toISOString()
+    }
+
     const { data: project, error: projectError } = await supabase
       .from('projects')
       .insert({
@@ -263,6 +280,9 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
         builder_id: dbUser.id,
         status: 'open',
         escrow_amount: 0,
+        bidding_enabled: bidding_enabled ?? true,
+        bid_deadline,
+        minimum_bid_amount: bidding_enabled ? (minimum_bid_amount ?? null) : null,
       })
       .select('id, title')
       .single()
@@ -289,7 +309,9 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
     await supabase.from('notifications').insert({
       user_id: dbUser.id,
       title: 'Project Posted Successfully',
-      message: `Your project "${title}" is now live and accepting contractor bids on DROITS.`,
+      message: bidding_enabled
+        ? `Your project "${title}" is live for bidding${bid_deadline ? ` until ${new Date(bid_deadline).toLocaleDateString('en-IN')}` : ''}. Matching contractors will be notified.`
+        : `Your project "${title}" is live in invite-only mode. You can now invite specific contractors manually.`,
       type: 'system',
       action_url: `/builder/projects/${project.id}`,
     })
@@ -308,13 +330,15 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
       // audit failures must never block primary flow
     }
 
-    void notifyMatchingContractors(project.id, dbUser)
-      .then((count) => {
-        console.log(`[BID][DROITS] Notified ${count} contractors about project ${project.id}`)
-      })
-      .catch((notifyErr: any) => {
-        console.error('[BID][DROITS] Notification error (non-critical):', notifyErr?.message || notifyErr)
-      })
+    if (bidding_enabled) {
+      void notifyMatchingContractors(project.id, dbUser)
+        .then((count) => {
+          console.log(`[BID] ${count} contractors notified`)
+        })
+        .catch((notifyErr: any) => {
+          console.error('[BID]', notifyErr?.message || notifyErr)
+        })
+    }
 
     return res.status(201).json({ project_id: project.id, status: 'open', title: project.title })
   } catch (err: any) {
@@ -620,7 +644,7 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
       .select(`
         id, title, description, project_type, city, state, total_amount,
         start_date, end_date, created_at, requirements, note_to_contractors,
-        total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled,
+        total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled, minimum_bid_amount,
         builder:users!builder_id(full_name, city),
         milestones(id, title, amount)
       `, { count: 'exact' })
@@ -706,6 +730,7 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
         bid_deadline: p.bid_deadline,
         bidding_closed_at: p.bidding_closed_at,
         bidding_enabled: p.bidding_enabled !== false,
+        minimum_bid_amount: p.minimum_bid_amount,
         my_bid_id: myBidMap[p.id]?.id || null,
         my_bid_amount: myBidMap[p.id]?.bid_amount || null,
         my_bid_status: myBidMap[p.id]?.status || null,
@@ -746,7 +771,7 @@ router.get('/projects/public/:id', requireAuth, async (req: AuthedRequest, res: 
       .select(`
         id, title, description, project_type, city, state, total_amount,
         start_date, end_date, created_at, requirements, note_to_contractors, special_requirements,
-        total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled,
+        total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled, minimum_bid_amount,
         builder:users!builder_id(
           id, full_name, city, created_at,
           built_projects:projects!builder_id(id)

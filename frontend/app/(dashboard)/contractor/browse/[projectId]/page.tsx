@@ -46,6 +46,7 @@ export default function ProjectBidPage() {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [refreshTick, setRefreshTick] = useState(0)
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   const loadProject = useCallback(async () => {
     if (!user?.id || !projectId) return
@@ -70,6 +71,18 @@ export default function ProjectBidPage() {
     void loadProject()
   }, [loadProject, refreshTick])
 
+  useEffect(() => {
+    if (!project?.bid_deadline) return
+
+    const id = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 60 * 1000)
+
+    return () => {
+      window.clearInterval(id)
+    }
+  }, [project?.bid_deadline])
+
   const milestones: BidMilestone[] = useMemo(() => {
     if (!Array.isArray(project?.milestones)) return []
     return [...project.milestones]
@@ -90,7 +103,41 @@ export default function ProjectBidPage() {
   }, [milestones.length, project?.end_date, project?.start_date])
 
   const hasBid = Boolean(project?.has_bid && project?.my_bid?.id)
-  const biddingClosed = Boolean(project?.bidding_closed_at)
+  const deadlineTs = project?.bid_deadline ? new Date(project.bid_deadline).getTime() : Number.NaN
+  const biddingClosed = Boolean(project?.bidding_closed_at) || (Number.isFinite(deadlineTs) ? nowMs >= deadlineTs : false)
+
+  const biddingCountdown = useMemo(() => {
+    if (!project?.bid_deadline) {
+      return {
+        label: '📅 Open bidding',
+        subLabel: 'No bid deadline has been set for this project.',
+        tone: 'border-border/70 bg-bg text-muted',
+      }
+    }
+
+    const deadline = new Date(project.bid_deadline)
+    const deadlineMs = deadline.getTime()
+    if (!Number.isFinite(deadlineMs) || deadlineMs <= nowMs) {
+      return {
+        label: '⏰ Bidding closed',
+        subLabel: `Closed on ${new Date(project.bid_deadline).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+        tone: 'border-border/80 bg-bg text-muted',
+      }
+    }
+
+    const diffMs = deadlineMs - nowMs
+    const totalHours = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)))
+    const days = Math.floor(totalHours / 24)
+    const hours = totalHours % 24
+
+    return {
+      label: `⏱ Bidding closes in ${days} days ${hours} hours`,
+      subLabel: `Deadline: ${deadline.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+      tone: totalHours <= 24
+        ? 'border-[rgba(239,68,68,0.45)] bg-[rgba(239,68,68,0.08)] text-[#EF4444]'
+        : 'border-primary/30 bg-primary/5 text-primary',
+    }
+  }, [nowMs, project?.bid_deadline])
 
   if (loading) {
     return (
@@ -150,6 +197,14 @@ export default function ProjectBidPage() {
               </div>
             </div>
             {project.description ? <p className="mt-4 text-sm leading-relaxed text-muted">{project.description}</p> : null}
+
+            <div className={`mt-4 rounded-xl border p-3 ${biddingCountdown.tone}`}>
+              <p className="text-sm font-semibold">{biddingCountdown.label}</p>
+              <p className="mt-1 text-xs opacity-90">{biddingCountdown.subLabel}</p>
+              {Number(project.minimum_bid_amount || 0) > 0 ? (
+                <p className="mt-2 text-xs font-medium">Minimum bid: {formatINR(Number(project.minimum_bid_amount || 0))}</p>
+              ) : null}
+            </div>
           </section>
 
           {project.requirements ? (

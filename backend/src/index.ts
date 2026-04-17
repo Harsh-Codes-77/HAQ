@@ -57,6 +57,7 @@ import notificationRoutes from './routes/notification.routes.js'
 import settingsRoutes, { utilsRoutes } from './routes/settings.routes.js'
 import contractorDashboardRoutes from './routes/contractor-dashboard.routes.js'
 import bidRoutes from './routes/bid.routes.js'
+import { expireOverdueBids } from './services/bid-expiry.service.js'
 
 
 // Parse JSON config EXCEPT for the webhooks route which needs raw parsing
@@ -107,6 +108,21 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
     error: err.message || 'Internal Server Error',
     code: err.code || 'UNKNOWN_ERROR'
   })
+})
+
+// Run bid expiry check every hour
+setInterval(async () => {
+  try {
+    await expireOverdueBids()
+    console.log('[BID] Expiry check completed')
+  } catch (err) {
+    console.error('[BID] Expiry check failed:', err)
+  }
+}, 60 * 60 * 1000)
+
+// Also run once on startup
+void expireOverdueBids().catch((err) => {
+  console.error('[BID] Initial expiry check failed:', err)
 })
 
 // Start server
