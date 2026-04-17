@@ -46,6 +46,7 @@ type ProjectDetails = {
   builder_notes?: string | null
   contractor_id?: string | null
   bidding_enabled?: boolean
+  bidding_closed_at?: string | null
   total_bids?: number
   lowest_bid?: number | null
   highest_bid?: number | null
