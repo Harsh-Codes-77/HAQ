@@ -69,13 +69,6 @@ const parsePositiveInt = (raw: unknown, fallback: number, max: number) => {
 
 const formatINR = (value: number) => value.toLocaleString('en-IN')
 
-const isPast = (input?: string | null) => {
-  if (!input) return false
-  const ts = new Date(input).getTime()
-  if (!Number.isFinite(ts)) return false
-  return ts < Date.now()
-}
-
 // ============================================================
 // ENDPOINT 1: POST /api/bids/submit
 // Contractor submits a bid on a project
@@ -92,7 +85,7 @@ router.post('/submit', requireAuth, validateBody(submitBidSchema), async (req: R
 
     const { data: project, error: projectError } = await supabase
       .from('projects')
-      .select('id, title, status, total_amount, bid_deadline, bidding_enabled, builder_id, bidding_closed_at')
+      .select('id, title, status, total_amount, bid_deadline, bidding_enabled, builder_id, bidding_closed_at, minimum_bid_amount')
       .eq('id', data.project_id)
       .single()
 
@@ -112,8 +105,16 @@ router.post('/submit', requireAuth, validateBody(submitBidSchema), async (req: R
       return res.status(400).json({ error: 'Bidding has been closed for this project' })
     }
 
-    if (isPast(project.bid_deadline)) {
-      return res.status(400).json({ error: 'Bid deadline has passed for this project' })
+    if (project.bid_deadline && new Date(project.bid_deadline) < new Date()) {
+      return res.status(400).json({ error: 'Bid deadline has passed' })
+    }
+
+    const minimumBidAmount = Number(project.minimum_bid_amount || 0)
+    if (minimumBidAmount > 0 && data.bid_amount < minimumBidAmount) {
+      return res.status(400).json({
+        error: `Minimum bid amount is ₹${minimumBidAmount.toLocaleString('en-IN')}`,
+        minimum_bid_amount: minimumBidAmount,
+      })
     }
 
     if (project.builder_id === dbUser.id) {
@@ -203,7 +204,11 @@ router.post('/submit', requireAuth, validateBody(submitBidSchema), async (req: R
     await supabase.from('notifications').insert({
       user_id: project.builder_id,
       title: 'DROITS: New Bid Received',
-      message: `${dbUser.full_name} submitted a bid of INR ${formatINR(data.bid_amount)} on "${project.title}".`,
+      message: `${dbUser.full_name} submitted a bid of INR ${formatINR(data.bid_amount)} on "${project.title}".${
+        project.bid_deadline
+          ? ` Bidding closes on ${new Date(project.bid_deadline).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}.`
+          : ' Open bidding is enabled for this project.'
+      }`,
       type: 'system',
       action_url: `/builder/projects/${data.project_id}?tab=bids`,
     })
@@ -701,7 +706,7 @@ router.put('/:bidId/accept', requireAuth, validateBody(acceptBidSchema), async (
       title: 'DROITS: Your bid was accepted',
       message: `Your bid of INR ${formatINR(acceptedAmount)} for "${project.title}" was accepted.${
         message_to_contractor ? ` Message from builder: "${message_to_contractor}".` : ''
-      } Please wait for escrow funding before starting work.`,
+      } Bidding is now closed for this project. Please wait for escrow funding before starting work.`,
       type: 'payment',
       action_url: `/contractor/projects`,
     })
@@ -710,7 +715,7 @@ router.put('/:bidId/accept', requireAuth, validateBody(acceptBidSchema), async (
       const rejectionNotifications = rejectedBids.map((rejectedBid: any) => ({
         user_id: rejectedBid.contractor_id,
         title: 'DROITS: Project awarded to another contractor',
-        message: `Thank you for bidding on "${project.title}". The builder selected another contractor for this project.`,
+        message: `Thank you for bidding on "${project.title}". Bidding is now closed and the builder selected another contractor.`,
         type: 'system' as const,
         action_url: `/contractor/browse`,
       }))
@@ -721,7 +726,7 @@ router.put('/:bidId/accept', requireAuth, validateBody(acceptBidSchema), async (
     await supabase.from('notifications').insert({
       user_id: dbUser.id,
       title: 'DROITS: Contractor hired successfully',
-      message: `You hired a contractor for "${project.title}". Next step: fund escrow to activate the project.`,
+      message: `You hired a contractor for "${project.title}" and bidding is now closed. Next step: fund escrow to activate the project.`,
       type: 'system',
       action_url: `/builder/payments#fund`,
     })

@@ -28,6 +28,7 @@ export type PublicProject = {
   bidding_closed_at?: string | null
   bid_deadline?: string | null
   bidding_enabled?: boolean
+  minimum_bid_amount?: number | null
   my_bid_id?: string | null
   my_bid_amount?: number | null
   my_bid_status?: 'active' | 'accepted' | 'rejected' | 'withdrawn' | 'expired' | null

@@ -88,10 +88,16 @@ ALTER TABLE projects
   ADD COLUMN IF NOT EXISTS bidding_enabled BOOLEAN DEFAULT true,
   ADD COLUMN IF NOT EXISTS bid_deadline TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS bidding_closed_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS minimum_bid_amount DECIMAL(15,2),
   ADD COLUMN IF NOT EXISTS total_bids INTEGER DEFAULT 0,
   ADD COLUMN IF NOT EXISTS lowest_bid DECIMAL(15,2),
   ADD COLUMN IF NOT EXISTS highest_bid DECIMAL(15,2),
   ADD COLUMN IF NOT EXISTS winning_bid_id UUID REFERENCES project_bids(id);
+
+-- Separate guard to support environments where projects table already has
+-- bidding columns but not minimum bid.
+ALTER TABLE projects
+  ADD COLUMN IF NOT EXISTS minimum_bid_amount DECIMAL(15,2);
 
 -- ============================================================
 -- TRIGGER FUNCTION: Update project bid stats
@@ -231,6 +237,32 @@ CREATE INDEX IF NOT EXISTS idx_bid_messages_bid_id
 
 CREATE INDEX IF NOT EXISTS idx_bid_notifications_contractor
   ON bid_notifications(contractor_id, project_id);
+
+-- ============================================================
+-- ANALYTICS VIEW: bid_analytics
+-- ============================================================
+CREATE OR REPLACE VIEW bid_analytics AS
+SELECT
+  p.id as project_id,
+  p.title as project_title,
+  p.total_amount as budget,
+  p.total_bids,
+  p.lowest_bid,
+  p.highest_bid,
+  p.bid_deadline,
+  p.bidding_closed_at,
+  p.status as project_status,
+  COUNT(pb.id) FILTER (WHERE pb.status = 'active') as active_bids,
+  COUNT(pb.id) FILTER (WHERE pb.status = 'accepted') as accepted_bids,
+  COUNT(pb.id) FILTER (WHERE pb.status = 'rejected') as rejected_bids,
+  COUNT(pb.id) FILTER (WHERE pb.status = 'withdrawn') as withdrawn_bids,
+  AVG(pb.bid_amount) FILTER (WHERE pb.status IN ('active', 'accepted')) as avg_bid,
+  MIN(pb.bid_amount) FILTER (WHERE pb.status IN ('active', 'accepted')) as min_bid,
+  MAX(pb.score) FILTER (WHERE pb.status = 'active') as highest_score
+FROM projects p
+LEFT JOIN project_bids pb ON pb.project_id = p.id
+WHERE p.bidding_enabled = true
+GROUP BY p.id;
 
 -- ============================================================
 -- VERIFY CREATED TABLES

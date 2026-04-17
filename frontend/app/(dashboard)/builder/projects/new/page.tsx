@@ -43,6 +43,9 @@ type ProjectFormData = {
   insurance_required: boolean
   note_to_contractors: string
   visibility: VisibilityType
+  bidding_enabled: boolean
+  bid_deadline_days: number | null
+  minimum_bid_amount: number | null
 }
 
 const STORAGE_KEY = 'haq_new_project_form'
@@ -160,6 +163,9 @@ const initialFormData: ProjectFormData = {
   insurance_required: false,
   note_to_contractors: '',
   visibility: 'public',
+  bidding_enabled: true,
+  bid_deadline_days: 7,
+  minimum_bid_amount: null,
 }
 
 const templates = {
@@ -201,6 +207,14 @@ const addDays = (dateStr: string, days: number) => {
   const d = new Date(dateStr)
   d.setDate(d.getDate() + days)
   return d.toISOString().slice(0, 10)
+}
+
+const getBidDeadlineLabel = (days: number | null) => {
+  if (!days) return 'No deadline'
+  const date = new Date()
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() + days)
+  return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(date)
 }
 
 const dayDiff = (start: string, end: string) => {
@@ -310,6 +324,22 @@ export default function CreateProjectPage() {
     }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft))
   }, [formData, currentStep, termsAccepted])
+
+  useEffect(() => {
+    if (formData.minimum_bid_amount === null) return
+
+    const maxAllowed = Number(formData.total_amount || 0)
+    if (!Number.isFinite(maxAllowed) || maxAllowed < 0) return
+
+    if (formData.minimum_bid_amount > maxAllowed) {
+      setFormData((prev) => ({ ...prev, minimum_bid_amount: maxAllowed }))
+      return
+    }
+
+    if (formData.minimum_bid_amount < 0) {
+      setFormData((prev) => ({ ...prev, minimum_bid_amount: 0 }))
+    }
+  }, [formData.minimum_bid_amount, formData.total_amount])
 
   const setField = <K extends keyof ProjectFormData>(key: K, value: ProjectFormData[K]) => {
     setFormData((prev) => ({ ...prev, [key]: value }))
@@ -425,6 +455,23 @@ export default function CreateProjectPage() {
       nextErrors.total_amount = 'Total budget is required'
     } else if (Number(formData.total_amount) < 100000 || Number(formData.total_amount) > 100000000) {
       nextErrors.total_amount = 'Budget must be between ₹1,00,000 and ₹10,00,00,000'
+    }
+
+    if (formData.bidding_enabled && formData.bid_deadline_days !== null) {
+      if (!Number.isInteger(formData.bid_deadline_days) || formData.bid_deadline_days < 1 || formData.bid_deadline_days > 90) {
+        nextErrors.bid_deadline_days = 'Bidding deadline must be between 1 and 90 days'
+      }
+    }
+
+    if (formData.bidding_enabled && formData.minimum_bid_amount !== null) {
+      const minimumBid = Number(formData.minimum_bid_amount)
+      const totalBudget = Number(formData.total_amount || 0)
+
+      if (!Number.isFinite(minimumBid) || minimumBid < 0) {
+        nextErrors.minimum_bid_amount = 'Minimum bid must be zero or higher'
+      } else if (minimumBid > totalBudget) {
+        nextErrors.minimum_bid_amount = 'Minimum bid cannot be greater than total budget'
+      }
     }
 
     setErrors(nextErrors)
@@ -602,6 +649,9 @@ export default function CreateProjectPage() {
         end_date: formData.end_date,
         total_amount: Number(formData.total_amount),
         special_requirements: formData.special_requirements.trim() || undefined,
+        bidding_enabled: formData.bidding_enabled,
+        bid_deadline_days: formData.bidding_enabled ? formData.bid_deadline_days : null,
+        minimum_bid_amount: formData.bidding_enabled ? formData.minimum_bid_amount : null,
         requirements: {
           specializations: formData.specializations,
           min_rating: formData.min_rating,
@@ -645,6 +695,16 @@ export default function CreateProjectPage() {
   const durationDays = dayDiff(formData.start_date, formData.end_date)
   const durationMonths = Math.floor(Math.max(durationDays, 0) / 30)
   const durationRemainDays = Math.max(durationDays, 0) % 30
+
+  const suggestedMinimumBid = useMemo(
+    () => Math.max(0, Math.min(Number(formData.total_amount || 0), Math.round(Number(formData.total_amount || 0) * 0.5))),
+    [formData.total_amount],
+  )
+
+  const bidDeadlinePreview = useMemo(() => {
+    if (!formData.bidding_enabled) return 'Manual invites only'
+    return getBidDeadlineLabel(formData.bid_deadline_days)
+  }, [formData.bid_deadline_days, formData.bidding_enabled])
 
   const progress = formData.total_amount > 0 ? (allocated / formData.total_amount) * 100 : 0
   const isPerfectBudget = Math.abs(remaining) <= 1
@@ -904,6 +964,163 @@ export default function CreateProjectPage() {
                   className="w-full rounded-xl border border-border/70 bg-surface px-4 py-3 text-sm text-text outline-none focus:border-primary"
                 />
                 <p className="mt-1 text-right text-xs text-muted">{formData.special_requirements.length}/500</p>
+              </div>
+
+              <div className="rounded-xl border border-border/70 bg-surface p-5">
+                <h3 className="text-base font-bold text-text">⚙️ Bidding Settings</h3>
+                <p className="mt-1 text-sm text-muted">Control how contractors bid on your project.</p>
+
+                <div className="mt-5 space-y-5">
+                  <div className="rounded-xl border border-border/70 bg-card p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-text">Accept contractor bids</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextEnabled = !formData.bidding_enabled
+                          setField('bidding_enabled', nextEnabled)
+                          if (!nextEnabled) {
+                            setField('minimum_bid_amount', null)
+                            setErrors((prev) => {
+                              const next = { ...prev }
+                              delete next.minimum_bid_amount
+                              delete next.bid_deadline_days
+                              return next
+                            })
+                          }
+                        }}
+                        className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                        style={{ background: formData.bidding_enabled ? 'var(--primary)' : 'var(--muted)' }}
+                        aria-label="Accept contractor bids"
+                      >
+                        <span
+                          className="inline-block h-4 w-4 transform rounded-full bg-surface transition-transform"
+                          style={{ transform: `translateX(${formData.bidding_enabled ? '24px' : '4px'})` }}
+                        />
+                      </button>
+                    </div>
+
+                    {formData.bidding_enabled ? (
+                      <p className="mt-2 text-xs text-muted">
+                        Contractors will be notified and can submit competitive bids.
+                        <br />
+                        You review all bids and choose the best one.
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-xs text-muted">
+                        You&apos;ll manually invite specific contractors.
+                        <br />
+                        No competitive bidding.
+                      </p>
+                    )}
+                  </div>
+
+                  {formData.bidding_enabled && (
+                    <div className="rounded-xl border border-border/70 bg-card p-4">
+                      <label className="mb-2 block text-sm font-semibold text-text">Close bidding after:</label>
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          { label: '3 days', value: 3 },
+                          { label: '7 days', value: 7 },
+                          { label: '14 days', value: 14 },
+                          { label: '30 days', value: 30 },
+                          { label: 'No deadline', value: null },
+                        ].map((option) => {
+                          const isSelected = formData.bid_deadline_days === option.value
+                          return (
+                            <button
+                              key={option.label}
+                              type="button"
+                              data-field="bid_deadline_days"
+                              onClick={() => setField('bid_deadline_days', option.value)}
+                              className="rounded-full px-3 py-1.5 text-xs font-semibold"
+                              style={{
+                                background: isSelected ? 'var(--primary)' : 'var(--card)',
+                                border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border)'}`,
+                                color: isSelected ? 'white' : 'var(--text)',
+                              }}
+                            >
+                              {option.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <p className="mt-2 text-xs text-muted">
+                        After this period, no new bids accepted.
+                        <br />
+                        You can still accept existing bids anytime.
+                      </p>
+                      <p className="mt-2 text-sm font-semibold text-text">Bidding closes: {bidDeadlinePreview}</p>
+                      {errors.bid_deadline_days && <p className="mt-1 text-xs" style={{ color: 'var(--red)' }}>{errors.bid_deadline_days}</p>}
+                    </div>
+                  )}
+
+                  {formData.bidding_enabled && (
+                    <div className="rounded-xl border border-border/70 bg-card p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-text">Set minimum bid amount</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (formData.minimum_bid_amount === null) {
+                              setField('minimum_bid_amount', suggestedMinimumBid)
+                              return
+                            }
+                            setField('minimum_bid_amount', null)
+                            setErrors((prev) => {
+                              if (!prev.minimum_bid_amount) return prev
+                              const next = { ...prev }
+                              delete next.minimum_bid_amount
+                              return next
+                            })
+                          }}
+                          className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                          style={{ background: formData.minimum_bid_amount !== null ? 'var(--primary)' : 'var(--muted)' }}
+                          aria-label="Set minimum bid amount"
+                        >
+                          <span
+                            className="inline-block h-4 w-4 transform rounded-full bg-surface transition-transform"
+                            style={{ transform: `translateX(${formData.minimum_bid_amount !== null ? '24px' : '4px'})` }}
+                          />
+                        </button>
+                      </div>
+
+                      {formData.minimum_bid_amount !== null && (
+                        <div className="mt-3">
+                          <label className="mb-1 block text-sm font-medium text-text">Contractors must bid at least ₹{formatINR(formData.minimum_bid_amount || 0)}</label>
+                          <div
+                            className="flex items-center rounded-xl border bg-surface px-3"
+                            style={{ borderColor: errors.minimum_bid_amount ? 'var(--red)' : 'var(--border)' }}
+                          >
+                            <span className="mr-2 text-sm text-muted">₹</span>
+                            <input
+                              data-field="minimum_bid_amount"
+                              type="number"
+                              min={0}
+                              max={Math.max(0, Number(formData.total_amount || 0))}
+                              value={formData.minimum_bid_amount}
+                              onChange={(e) => {
+                                const raw = Number(e.target.value || 0)
+                                const upper = Math.max(0, Number(formData.total_amount || 0))
+                                const clamped = Math.max(0, Math.min(raw, upper))
+                                setField('minimum_bid_amount', clamped)
+                              }}
+                              className="w-full bg-transparent py-2.5 text-sm text-text outline-none"
+                            />
+                          </div>
+                          <p className="mt-1 text-xs text-muted">Default suggestion: 50% of project budget ({formatINR(suggestedMinimumBid)})</p>
+                          {errors.minimum_bid_amount && (
+                            <p className="mt-1 text-xs" style={{ color: 'var(--red)' }}>{errors.minimum_bid_amount}</p>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="mt-2 text-xs text-muted">Prevents unrealistically low bids that compromise quality.</p>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1378,6 +1595,9 @@ export default function CreateProjectPage() {
                 <p><span className="text-muted">Location:</span> <span className="font-medium text-text">{[formData.city, formData.state, formData.pincode].filter(Boolean).join(', ') || '—'}</span></p>
                 <p><span className="text-muted">Budget:</span> <span className="font-medium text-text">{formatINR(formData.total_amount || 0)}</span></p>
                 <p><span className="text-muted">Timeline:</span> <span className="font-medium text-text">{toDateLabel(formData.start_date)} → {toDateLabel(formData.end_date)} ({Math.max(durationDays, 0)} days)</span></p>
+                <p><span className="text-muted">Bidding:</span> <span className="font-medium text-text">{formData.bidding_enabled ? 'Enabled' : 'Disabled (Invite only)'}</span></p>
+                <p><span className="text-muted">Bid Deadline:</span> <span className="font-medium text-text">{formData.bidding_enabled ? bidDeadlinePreview : 'Not applicable'}</span></p>
+                <p><span className="text-muted">Minimum Bid:</span> <span className="font-medium text-text">{formData.minimum_bid_amount !== null ? formatINR(formData.minimum_bid_amount) : 'Not set'}</span></p>
                 <div className="md:col-span-2">
                   <span className="text-muted">Description:</span>
                   <LongText text={formData.description} emptyText="—" collapsedChars={180} className="mt-1 font-medium text-text" />

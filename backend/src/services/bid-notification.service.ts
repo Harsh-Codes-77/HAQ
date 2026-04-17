@@ -14,7 +14,7 @@ const parseMinRating = (value: unknown): number | null => {
 export async function notifyMatchingContractors(projectId: string, builderUser: any): Promise<number> {
   const { data: project, error: projectError } = await supabase
     .from('projects')
-    .select('id, title, project_type, city, state, total_amount, requirements, bidding_enabled')
+    .select('id, title, project_type, city, state, total_amount, requirements, bidding_enabled, bid_deadline, minimum_bid_amount')
     .eq('id', projectId)
     .single()
 
@@ -72,10 +72,18 @@ export async function notifyMatchingContractors(projectId: string, builderUser: 
   if (matched.length === 0) return 0
 
   const budget = Number(project.total_amount || 0)
+  const minBid = Number(project.minimum_bid_amount || 0)
+  const hasMinBid = minBid > 0
+  const deadlineLabel = project.bid_deadline
+    ? new Date(project.bid_deadline).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : null
+
   const notificationRows = matched.map((contractor: any) => ({
     user_id: contractor.id,
     title: 'DROITS: New Project Available - Bid Now',
-    message: `"${project.title}" in ${project.city}. Budget: Rs ${budget.toLocaleString('en-IN')}. Submit your best bid on DROITS.`,
+    message: `"${project.title}" in ${project.city}. Budget: Rs ${budget.toLocaleString('en-IN')}.${
+      hasMinBid ? ` Minimum bid: Rs ${minBid.toLocaleString('en-IN')}.` : ''
+    } ${deadlineLabel ? `Bidding closes on ${deadlineLabel}.` : 'Open bidding with no deadline.'} Submit your best bid on DROITS.`,
     type: 'system' as const,
     action_url: `/contractor/browse/${project.id}`,
   }))
