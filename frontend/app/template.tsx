@@ -15,6 +15,8 @@ export default function Template({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
 
   const shouldShowPreloader = pathname === '/' || pathname === '/sign-in'
+  const isAuthRoute = pathname.startsWith('/sign-in') || pathname.startsWith('/sign-up')
+  const shouldApplyAppBackground = !isAuthRoute
 
   useGSAP(() => {
     if (!shouldShowPreloader) return
@@ -66,8 +68,14 @@ export default function Template({ children }: { children: React.ReactNode }) {
 
   }, { scope: overlayRef, dependencies: [shouldShowPreloader] }) // scope allows cleaning up on unmount
 
+  const content = shouldApplyAppBackground ? (
+    <div className="min-h-screen bg-bg">{children}</div>
+  ) : (
+    children
+  )
+
   if (!shouldShowPreloader) {
-    return <>{children}</>
+    return <>{content}</>
   }
 
   return (
@@ -89,7 +97,7 @@ export default function Template({ children }: { children: React.ReactNode }) {
       </div>
       
       <div ref={contentRef} className="opacity-100 min-h-screen">
-        {children}
+        {content}
       </div>
     </>
   )

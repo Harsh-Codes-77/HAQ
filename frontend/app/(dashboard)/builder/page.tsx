@@ -20,6 +20,25 @@ const statusStyles: Record<string, string> = {
   disputed: 'text-[#EF4444] bg-[rgba(239,68,68,0.12)] border border-[rgba(239,68,68,0.3)]',
 }
 
+const resolveBuilderActionUrl = (item: { type: string; action_url?: string | null }) => {
+  const raw = String(item.action_url || '').trim()
+  if (raw && raw !== '/builder' && raw !== '#') return raw
+
+  switch (item.type) {
+    case 'milestone_review':
+      return '/builder/projects'
+    case 'dispute':
+      return '/builder/disputes'
+    case 'fund_escrow':
+      return '/builder/payments'
+    case 'new_bids':
+    case 'bid_expiring':
+      return '/builder/projects'
+    default:
+      return '/builder/projects'
+  }
+}
+
 export default function BuilderOverview() {
   const { user } = useUser()
   const { data: summary, loading: loadingSummary, error: errorSummary, retry: retrySummary } = useBuilderSummary()
@@ -103,17 +122,17 @@ export default function BuilderOverview() {
 
         <div className="flex flex-wrap gap-2">
           {pendingMilestoneQuickCount > 0 ? (
-            <Link href="/builder" className="btn-primary rounded-xl px-3 py-2 text-sm">
+            <Link href="/builder/projects" className="btn-primary rounded-xl px-3 py-2 text-sm">
               Review {pendingMilestoneQuickCount} Pending Milestones
             </Link>
           ) : null}
           {openDisputeQuickCount > 0 ? (
-            <Link href="/builder" className="rounded-lg border border-[rgba(239,68,68,0.45)] px-3 py-2 text-sm font-semibold text-[#EF4444]">
+            <Link href="/builder/disputes" className="rounded-lg border border-[rgba(239,68,68,0.45)] px-3 py-2 text-sm font-semibold text-[#EF4444]">
               {openDisputeQuickCount} Open Disputes
             </Link>
           ) : null}
           {fundEscrowQuickCount > 0 ? (
-            <Link href="/builder" className="rounded-lg border border-[rgba(245,166,35,0.45)] px-3 py-2 text-sm font-semibold text-[#F5A623]">
+            <Link href="/builder/payments" className="rounded-lg border border-[rgba(245,166,35,0.45)] px-3 py-2 text-sm font-semibold text-[#F5A623]">
               Fund Escrow for {fundEscrowQuickCount} Projects
             </Link>
           ) : null}
@@ -207,7 +226,7 @@ export default function BuilderOverview() {
               <div key={`${item.type}-${index}`} className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
                 <p className="text-sm text-text">{item.icon ? `${item.icon} ` : ''}{item.message}</p>
                 <Link
-                  href={item.action_url}
+                  href={resolveBuilderActionUrl(item)}
                   className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
                     item.type === 'dispute'
                       ? 'border-[rgba(239,68,68,0.45)] text-[#EF4444]'
@@ -231,7 +250,7 @@ export default function BuilderOverview() {
       <section className="rounded-2xl border border-border/70 bg-surface p-4 md:p-5">
         <div className="flex items-center justify-between pb-3 border-b border-border/70">
           <h3 className="text-xl font-semibold text-text">Recent Projects</h3>
-          <Link href="/builder" className="text-sm font-semibold text-muted">View All →</Link>
+          <Link href="/builder/projects" className="text-sm font-semibold text-muted">View All →</Link>
         </div>
 
         {loading ? (
@@ -281,7 +300,7 @@ export default function BuilderOverview() {
                         </span>
                       </td>
                       <td className="px-5 py-4">
-                        <Link href="/builder" className="rounded-md border border-[#84CC16]/40 px-2.5 py-1.5 text-xs font-semibold text-[#84CC16]">
+                        <Link href={`/builder/projects/${project.id}`} className="rounded-md border border-[#84CC16]/40 px-2.5 py-1.5 text-xs font-semibold text-[#84CC16]">
                           Manage →
                         </Link>
                       </td>

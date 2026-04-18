@@ -58,9 +58,6 @@
 
   body {
     background-color: var(--bg);
-    background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--muted), transparent 72%) 1px, transparent 0);
-    background-size: 16px 16px;
-    background-attachment: fixed;
     color: var(--text);
     font-family: var(--font-dm-sans), system-ui, sans-serif;
     letter-spacing: -0.01em;
@@ -167,19 +164,13 @@
   }
 
     .organic-dot-grid {
-      background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--muted), transparent 72%) 1px, transparent 0);
-      background-size: 16px 16px;
+      background-image: none;
     }
 
-    /* Dotted grid with edge fade for dashboards */
     .dashboard-grid-bg {
       position: relative;
       background-color: var(--bg);
-      background-image:
-        radial-gradient(ellipse 85% 85% at 50% 50%, transparent 40%, var(--bg) 100%),
-        radial-gradient(circle at 1.5px 1.5px, color-mix(in oklab, var(--muted), transparent 70%) 1.5px, transparent 0);
-      background-size: 100% 100%, 24px 24px;
-      background-attachment: fixed;
+      background-image: none;
     }
 
 } /* end @layer utilities */

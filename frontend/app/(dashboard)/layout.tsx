@@ -283,7 +283,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen dashboard-grid-bg text-text flex">
+    <div className="min-h-screen bg-transparent text-text flex">
       {/* Mobile Sidebar Overlay */}
       <div 
         className={`md:hidden fixed inset-0 bg-black/40 backdrop-blur-sm z-30 transition-opacity duration-200 ${
