@@ -232,6 +232,13 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
     milestones,
   } = parsed.data
 
+  const effectiveBiddingEnabled = bidding_enabled ?? true
+  const effectiveVisibility = effectiveBiddingEnabled ? 'public' : requirements.visibility
+  const normalizedRequirements = {
+    ...requirements,
+    visibility: effectiveVisibility,
+  }
+
   try {
     const clerkUserId = req.clerkUserId!
     const dbUser = await syncAndGetUser(clerkUserId)
@@ -258,12 +265,38 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
       }
     }
 
+    const recentDuplicateThresholdMs = 10 * 60 * 1000
+    const recentDuplicateCutoffIso = new Date(Date.now() - recentDuplicateThresholdMs).toISOString()
+
+    const { data: recentDuplicate } = await supabase
+      .from('projects')
+      .select('id, created_at')
+      .eq('builder_id', dbUser.id)
+      .eq('status', 'open')
+      .is('contractor_id', null)
+      .ilike('title', title.trim())
+      .eq('project_type', project_type)
+      .ilike('city', city.trim())
+      .ilike('state', state.trim())
+      .eq('total_amount', total_amount)
+      .gte('created_at', recentDuplicateCutoffIso)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (recentDuplicate?.id) {
+      return res.status(409).json({
+        error: 'A similar project was just posted. Please check your project list instead of posting again.',
+        project_id: recentDuplicate.id,
+      })
+    }
+
     if (minimum_bid_amount !== null && minimum_bid_amount !== undefined && minimum_bid_amount > total_amount) {
       return res.status(400).json({ error: 'Minimum bid amount cannot exceed project budget' })
     }
 
     let bid_deadline: string | null = null
-    if (bidding_enabled && bid_deadline_days) {
+    if (effectiveBiddingEnabled && bid_deadline_days) {
       const computedDeadline = new Date()
       computedDeadline.setDate(computedDeadline.getDate() + bid_deadline_days)
       bid_deadline = computedDeadline.toISOString()
@@ -283,15 +316,15 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
         end_date,
         total_amount,
         special_requirements: special_requirements || null,
-        requirements,
-        visibility: requirements.visibility,
-        note_to_contractors: requirements.note_to_contractors || null,
+        requirements: normalizedRequirements,
+        visibility: effectiveVisibility,
+        note_to_contractors: normalizedRequirements.note_to_contractors || null,
         builder_id: dbUser.id,
         status: 'open',
         escrow_amount: 0,
-        bidding_enabled: bidding_enabled ?? true,
+        bidding_enabled: effectiveBiddingEnabled,
         bid_deadline,
-        minimum_bid_amount: bidding_enabled ? (minimum_bid_amount ?? null) : null,
+        minimum_bid_amount: effectiveBiddingEnabled ? (minimum_bid_amount ?? null) : null,
       })
       .select('id, title')
       .single()
@@ -318,7 +351,7 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
     await supabase.from('notifications').insert({
       user_id: dbUser.id,
       title: 'Project Posted Successfully',
-      message: bidding_enabled
+      message: effectiveBiddingEnabled
         ? `Your project "${title}" is live for bidding${bid_deadline ? ` until ${new Date(bid_deadline).toLocaleDateString('en-IN')}` : ''}. Matching contractors will be notified.`
         : `Your project "${title}" is live in invite-only mode. You can now invite specific contractors manually.`,
       type: 'system',
@@ -339,7 +372,7 @@ router.post('/projects', requireAuth, async (req: AuthedRequest, res: Response) 
       // audit failures must never block primary flow
     }
 
-    if (bidding_enabled) {
+    if (effectiveBiddingEnabled) {
       void notifyMatchingContractors(project.id, dbUser)
         .then((count) => {
           console.log(`[BID] ${count} contractors notified`)
@@ -788,7 +821,7 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
         id, title, description, project_type, city, state, total_amount,
         start_date, end_date, created_at, visibility, requirements, note_to_contractors,
         total_bids, lowest_bid, highest_bid, bid_deadline, bidding_closed_at, bidding_enabled, minimum_bid_amount,
-        builder:users!builder_id(full_name, city),
+        builder:users!builder_id(id, full_name, city),
         milestones(id, title, amount)
       `, { count: 'exact' })
       .eq('status', 'open')
@@ -911,8 +944,35 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
         my_bid_amount: myBidMap[p.id]?.bid_amount || null,
         my_bid_status: myBidMap[p.id]?.status || null,
         my_bid_created_at: myBidMap[p.id]?.created_at || null,
+        _dedupe_signature: [
+          String(p.builder?.id || ''),
+          String(p.title || '').trim().toLowerCase(),
+          String(p.city || '').trim().toLowerCase(),
+          String(p.project_type || '').trim().toLowerCase(),
+          Number(p.total_amount || 0),
+        ].join('|'),
+        _created_ts: Number.isFinite(new Date(p.created_at).getTime()) ? new Date(p.created_at).getTime() : 0,
       }
     })
+
+    const dedupeWindowMs = 10 * 60 * 1000
+    const seenBySignature = new Map<string, number>()
+    const dedupedProjects = transformed
+      .filter((project: any) => {
+        const signature = String(project._dedupe_signature || '')
+        const createdTs = Number(project._created_ts || 0)
+
+        if (!signature) return true
+
+        const seenAt = seenBySignature.get(signature)
+        if (seenAt !== undefined && createdTs > 0 && Math.abs(createdTs - seenAt) <= dedupeWindowMs) {
+          return false
+        }
+
+        seenBySignature.set(signature, createdTs)
+        return true
+      })
+      .map(({ _dedupe_signature, _created_ts, ...project }: any) => project)
 
     // Get unique cities for filter
     const { data: cityRows } = await supabase
@@ -927,11 +987,14 @@ router.get('/projects/public', requireAuth, async (req: AuthedRequest, res: Resp
       .not('city', 'is', null)
     const cities = Array.from(new Set((cityRows || []).map((r: any) => r.city).filter(Boolean))).sort()
 
+    const rawTotal = count || 0
+    const totalForResponse = rawTotal <= limitNum ? dedupedProjects.length : rawTotal
+
     return res.json({
-      projects: transformed,
-      total: count || 0,
+      projects: dedupedProjects,
+      total: totalForResponse,
       page: pageNum,
-      total_pages: Math.ceil((count || 0) / limitNum),
+      total_pages: Math.max(1, Math.ceil(totalForResponse / limitNum)),
       cities,
     })
   } catch (err: any) {

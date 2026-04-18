@@ -123,7 +123,7 @@ router.get('/action-items', requireAuth, async (req: AuthedRequest, res: Respons
       items.push({
         type: 'invitation',
         message: `You have ${inviteCount} project invitation${inviteCount === 1 ? '' : 's'}`,
-        action_url: '/contractor/browse?tab=invitations',
+        action_url: '/contractor/projects/invitations',
         priority: 'medium',
       })
     }
@@ -335,6 +335,113 @@ router.get('/projects', requireAuth, async (req: AuthedRequest, res: Response) =
   } catch (err: any) {
     console.error('GET /api/contractor/projects error:', err)
     return res.status(500).json({ error: err.message })
+  }
+})
+
+// ─────────────────────────────────────
+// GET /api/contractor/projects/:id
+// ─────────────────────────────────────
+router.get('/projects/:id', requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    const dbUser = await syncAndGetUser(req.clerkUserId!)
+    const { id } = req.params
+
+    const { data: project, error: projectError } = await supabase
+      .from('projects')
+      .select(`
+        id, title, description, city, state, project_type, status, total_amount,
+        start_date, end_date, escrow_amount, contractor_id, builder_id, updated_at, created_at,
+        builder:users!builder_id(id, full_name, city, state, rating),
+        milestones(id, title, description, amount, status, sequence_order, deadline, submitted_at, paid_at, rejection_reason, proof_url, proof_description)
+      `)
+      .eq('id', id)
+      .single()
+
+    if (projectError || !project) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    const isAssignedContractor = project.contractor_id === dbUser.id
+
+    const { data: invitation } = isAssignedContractor
+      ? { data: null }
+      : await supabase
+          .from('contractor_invitations')
+          .select('id, status')
+          .eq('project_id', id)
+          .eq('contractor_id', dbUser.id)
+          .in('status', ['pending', 'accepted'])
+          .maybeSingle()
+
+    if (!isAssignedContractor && !invitation) {
+      return res.status(404).json({ error: 'Project not found' })
+    }
+
+    const milestones = Array.isArray(project.milestones)
+      ? [...project.milestones].sort((a: any, b: any) => Number(a.sequence_order || 0) - Number(b.sequence_order || 0))
+      : []
+
+    const builder = Array.isArray(project.builder) ? project.builder[0] : project.builder
+
+    const totalMilestoneValue = milestones.reduce((sum: number, milestone: any) => sum + Number(milestone.amount || 0), 0)
+    const paidMilestones = milestones.filter((milestone: any) => milestone.status === 'paid')
+    const submittedMilestones = milestones.filter((milestone: any) => milestone.status === 'submitted')
+    const rejectedMilestones = milestones.filter((milestone: any) => milestone.status === 'rejected')
+    const pendingMilestones = milestones.filter((milestone: any) => milestone.status === 'pending')
+
+    const paidValue = paidMilestones.reduce((sum: number, milestone: any) => sum + Number(milestone.amount || 0), 0)
+    const pendingValue = Math.max(totalMilestoneValue - paidValue, 0)
+
+    const actionableStatuses = ['pending', 'rejected', 'submitted']
+    const nextMilestone = milestones.find((milestone: any) => actionableStatuses.includes(String(milestone.status || '')))
+    const daysRemaining = nextMilestone?.deadline
+      ? Math.ceil((new Date(nextMilestone.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+      : null
+
+    return res.json({
+      id: project.id,
+      title: project.title,
+      description: project.description,
+      city: project.city,
+      state: project.state,
+      project_type: project.project_type,
+      status: project.status,
+      total_amount: Number(project.total_amount || 0),
+      start_date: project.start_date,
+      end_date: project.end_date,
+      escrow_amount: Number(project.escrow_amount || 0),
+      builder_name: builder?.full_name || 'Builder',
+      builder_city: builder?.city,
+      builder_state: builder?.state,
+      builder_rating: builder?.rating,
+      total_milestones: milestones.length,
+      completed_milestones: paidMilestones.length,
+      submitted_milestones: submittedMilestones.length,
+      rejected_milestones: rejectedMilestones.length,
+      pending_milestones: pendingMilestones.length,
+      total_milestone_value: totalMilestoneValue,
+      paid_value: paidValue,
+      pending_value: pendingValue,
+      milestones,
+      next_milestone: nextMilestone
+        ? {
+            id: nextMilestone.id,
+            title: nextMilestone.title,
+            amount: Number(nextMilestone.amount || 0),
+            deadline: nextMilestone.deadline,
+            days_remaining: daysRemaining,
+            status: nextMilestone.status,
+          }
+        : null,
+      access_source: isAssignedContractor ? 'assigned' : 'invited',
+      invitation_id: invitation?.id || null,
+      invitation_status: invitation?.status || null,
+      updated_at: project.updated_at,
+      created_at: project.created_at,
+    })
+  } catch (err: any) {
+    console.error('GET /api/contractor/projects/:id error:', err)
+    return res.status(500).json({ error: err.message || 'Failed to load project details' })
   }
 })
 
