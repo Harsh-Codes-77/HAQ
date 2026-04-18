@@ -69,6 +69,21 @@ const parsePositiveInt = (raw: unknown, fallback: number, max: number) => {
 
 const formatINR = (value: number) => value.toLocaleString('en-IN')
 
+const isBidScoringExtractError = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false
+
+  const code = String((error as { code?: unknown }).code ?? '')
+  const message = String((error as { message?: unknown }).message ?? '')
+
+  return code === '42883' && /pg_catalog\.extract\(unknown,\s*integer\)/i.test(message)
+}
+
+const bidScoringConfigErrorResponse = {
+  error:
+    'Bidding is temporarily unavailable due to a scoring configuration issue. Please ask support/admin to apply the latest bidding SQL hotfix.',
+  code: 'BID_SCORING_CONFIG_ERROR',
+}
+
 // ============================================================
 // ENDPOINT 1: POST /api/bids/submit
 // Contractor submits a bid on a project
@@ -204,6 +219,11 @@ router.post('/submit', requireAuth, validateBody(submitBidSchema), async (req: R
       if (bidError.code === '23505') {
         return res.status(400).json({ error: 'You have already bid on this project' })
       }
+
+      if (isBidScoringExtractError(bidError)) {
+        return res.status(500).json(bidScoringConfigErrorResponse)
+      }
+
       throw bidError
     }
 
@@ -849,7 +869,12 @@ router.put('/:bidId/withdraw', requireAuth, async (req: Request, res: Response) 
       .update({ status: 'withdrawn', updated_at: new Date().toISOString() })
       .eq('id', bidId)
 
-    if (updateError) throw updateError
+    if (updateError) {
+      if (isBidScoringExtractError(updateError)) {
+        return res.status(500).json(bidScoringConfigErrorResponse)
+      }
+      throw updateError
+    }
 
     await logAudit({
       actor_id: dbUser.id,
@@ -912,7 +937,12 @@ router.put('/:bidId/update', requireAuth, validateBody(updateBidSchema), async (
     }
 
     const { error: updateError } = await supabase.from('project_bids').update(updates).eq('id', bidId)
-    if (updateError) throw updateError
+    if (updateError) {
+      if (isBidScoringExtractError(updateError)) {
+        return res.status(500).json(bidScoringConfigErrorResponse)
+      }
+      throw updateError
+    }
 
     return res.json({ success: true, message: 'Bid updated successfully' })
   } catch (err: any) {

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { gsap, useGSAP } from '@/lib/gsap'
+import Link from 'next/link'
 import { Search, MapPin, Building2, CheckCircle2, ChevronDown, Filter } from 'lucide-react'
 
 const dummyProjects = [
@@ -86,9 +87,12 @@ export default function BrowseProjectsPage() {
                           <p className="text-xs text-muted mb-0.5">Project Budget</p>
                           <p className="font-mono font-bold text-lg text-text leading-none">{proj.budget}</p>
                       </div>
-                      <button className="bg-transparent border border-primary hover:bg-primary text-primary hover:text-bg font-bold px-4 py-2 rounded-lg text-sm transition-all group-hover:shadow-[0_0_15px_rgba(245,166,35,0.2)]">
+                      <Link
+                          href="/contractor/browse"
+                          className="inline-flex bg-transparent border border-primary hover:bg-primary text-primary hover:text-bg font-bold px-4 py-2 rounded-lg text-sm transition-all group-hover:shadow-[0_0_15px_rgba(245,166,35,0.2)]"
+                      >
                           View & Apply
-                      </button>
+                      </Link>
                   </div>
               </div>
           ))}

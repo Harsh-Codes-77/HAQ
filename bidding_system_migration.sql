@@ -160,7 +160,10 @@ BEGIN
   FROM users
   WHERE id = NEW.contractor_id;
 
-  SELECT EXTRACT(DAY FROM (end_date - start_date))::INTEGER
+  SELECT CASE
+    WHEN start_date IS NULL OR end_date IS NULL THEN NULL
+    ELSE (end_date::date - start_date::date)::INTEGER
+  END
   INTO project_duration
   FROM projects
   WHERE id = NEW.project_id;

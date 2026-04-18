@@ -160,30 +160,8 @@ export default function SignInPage() {
     )
 
     return (
-        <div ref={rootRef} className="relative min-h-screen overflow-hidden bg-bg">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(63,185,80,0.12),transparent_45%),radial-gradient(circle_at_80%_18%,rgba(63,185,80,0.08),transparent_35%)]" />
-            <div className="pointer-events-none absolute inset-0 organic-dot-grid opacity-50" />
-
-            <div
-                ref={(node) => {
-                    floatRefs.current[0] = node
-                }}
-                className="pointer-events-none absolute left-[8%] top-[12%] h-56 w-56 rounded-full bg-primary/8 blur-3xl"
-            />
-            <div
-                ref={(node) => {
-                    floatRefs.current[1] = node
-                }}
-                className="pointer-events-none absolute bottom-[10%] right-[6%] h-72 w-72 rounded-full bg-primary/10 blur-3xl"
-            />
-            <div
-                ref={(node) => {
-                    floatRefs.current[2] = node
-                }}
-                className="pointer-events-none absolute right-[22%] top-[36%] h-40 w-40 rounded-full bg-card blur-2xl"
-            />
-
-            <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col px-3 py-4 sm:px-6 sm:py-7 lg:px-12">
+        <div ref={rootRef} className="min-h-screen bg-bg">
+            <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-3 py-4 sm:px-6 sm:py-7 lg:px-12">
                 <div ref={navRef} className="flex items-center justify-between gap-3 pb-5 sm:pb-10">
                     <Link href="/landing" className="group inline-flex items-center gap-2">
                         <BrandLogo

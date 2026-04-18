@@ -20,6 +20,26 @@ const statusStyles: Record<string, string> = {
   disputed: 'text-[#EF4444] bg-[rgba(239,68,68,0.12)] border border-[rgba(239,68,68,0.3)]',
 }
 
+const resolveContractorActionUrl = (item: { type: string; action_url?: string | null }) => {
+  const raw = String(item.action_url || '').trim()
+  if (raw && raw !== '/contractor' && raw !== '#') {
+    return raw === '/contractor/projects' ? '/contractor/active-projects' : raw
+  }
+
+  switch (item.type) {
+    case 'resubmit_milestone':
+    case 'submit_milestone':
+    case 'dispute':
+      return '/contractor/milestones'
+    case 'invitation':
+      return '/contractor/projects/invitations'
+    case 'profile':
+      return '/contractor/profile'
+    default:
+      return '/contractor/active-projects'
+  }
+}
+
 export default function ContractorOverview() {
   const { user } = useUser()
   const { data: summary, loading: loadingSummary } = useContractorSummary()
@@ -160,7 +180,7 @@ export default function ContractorOverview() {
               <div key={`${item.type}-${index}`} className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
                 <p className="text-sm text-text">{item.message}</p>
                 <Link
-                  href={item.action_url}
+                  href={resolveContractorActionUrl(item)}
                   className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1 ${
                     item.type === 'resubmit_milestone'
                       ? 'border-[rgba(239,68,68,0.45)] text-[#EF4444]'
