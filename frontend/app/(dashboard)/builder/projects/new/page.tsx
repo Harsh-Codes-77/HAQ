@@ -637,6 +637,8 @@ export default function CreateProjectPage() {
     setIsSubmitting(true)
 
     try {
+      const effectiveVisibility: VisibilityType = formData.bidding_enabled ? 'public' : formData.visibility
+
       const payload = {
         title: formData.title.trim(),
         description: formData.description.trim(),
@@ -660,7 +662,7 @@ export default function CreateProjectPage() {
           bocw_required: formData.bocw_required,
           insurance_required: formData.insurance_required,
           note_to_contractors: formData.note_to_contractors.trim() || undefined,
-          visibility: formData.visibility,
+          visibility: effectiveVisibility,
         },
         milestones: formData.milestones.map((milestone, index) => ({
           title: milestone.title.trim(),
@@ -981,6 +983,9 @@ export default function CreateProjectPage() {
                         onClick={() => {
                           const nextEnabled = !formData.bidding_enabled
                           setField('bidding_enabled', nextEnabled)
+                          if (nextEnabled) {
+                            setField('visibility', 'public')
+                          }
                           if (!nextEnabled) {
                             setField('minimum_bid_amount', null)
                             setErrors((prev) => {
@@ -1532,6 +1537,12 @@ export default function CreateProjectPage() {
 
               <div>
                 <h3 className="mb-3 text-base font-bold text-text">Project Visibility</h3>
+                {formData.bidding_enabled && (
+                  <p className="mb-3 text-xs text-muted">
+                    Public visibility is required when bidding is enabled.
+                    Disable bidding to switch to invite-only visibility.
+                  </p>
+                )}
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <button
                     type="button"
@@ -1545,9 +1556,17 @@ export default function CreateProjectPage() {
 
                   <button
                     type="button"
-                    onClick={() => setField('visibility', 'private')}
+                    onClick={() => {
+                      if (formData.bidding_enabled) return
+                      setField('visibility', 'private')
+                    }}
+                    disabled={formData.bidding_enabled}
                     className="rounded-xl border p-4 text-left"
-                    style={{ borderColor: formData.visibility === 'private' ? 'var(--primary)' : 'var(--border)' }}
+                    style={{
+                      borderColor: formData.visibility === 'private' ? 'var(--primary)' : 'var(--border)',
+                      opacity: formData.bidding_enabled ? 0.5 : 1,
+                      cursor: formData.bidding_enabled ? 'not-allowed' : 'pointer',
+                    }}
                   >
                     <p className="text-sm font-semibold text-text"> Private / Invite Only</p>
                     <p className="mt-1 text-xs text-muted">Only contractors you personally invite can see and apply.</p>
@@ -1678,7 +1697,7 @@ export default function CreateProjectPage() {
                 <p><span className="text-muted">GST Required:</span> <span className="text-text">{formData.gst_required ? 'Yes' : 'No'}</span></p>
                 <p><span className="text-muted">BOCW:</span> <span className="text-text">{formData.bocw_required ? 'Yes' : 'No'}</span></p>
                 <p><span className="text-muted">Insurance:</span> <span className="text-text">{formData.insurance_required ? 'Yes' : 'No'}</span></p>
-                <p><span className="text-muted">Visibility:</span> <span className="text-text">{formData.visibility}</span></p>
+                <p><span className="text-muted">Visibility:</span> <span className="text-text">{formData.bidding_enabled ? 'public' : formData.visibility}</span></p>
               </div>
             </div>
 

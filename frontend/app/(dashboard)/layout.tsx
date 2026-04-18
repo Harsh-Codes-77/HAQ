@@ -8,7 +8,7 @@ import {
   Home, FolderKanban, Users, ShieldAlert, Settings, LogOut,
   FileSignature, DollarSign, UserCircle, Shield, Gavel, BarChart3,
   Receipt, LineChart, Bell, ClipboardList, Menu, X, PlusCircle,
-  ChevronDown, Search, Sun, Moon, Star, CircleHelp, BriefcaseBusiness
+  ChevronDown, Search, Sun, Moon, Star, CircleHelp, BriefcaseBusiness, Inbox
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Image from 'next/image'
@@ -177,6 +177,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const contractorPrimaryLinks: NavLink[] = [
     { name: 'Overview', href: '/contractor', icon: Home },
     { name: ' Browse Projects', href: '/contractor/browse', icon: Search },
+    { name: ' Project Invitations', href: '/contractor/projects/invitations', icon: Inbox },
     { name: ' My Bids', href: '/contractor/bids', icon: BriefcaseBusiness },
     { name: 'My Active Projects', href: '/contractor/active-projects', icon: FileSignature },
     { name: 'Submit Milestones', href: '/contractor/milestones', icon: ShieldAlert },
@@ -234,6 +235,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/builder/settings': { title: 'Settings', subtitle: 'Manage your account and preferences' },
       '/contractor': { title: 'Contractor Overview', subtitle: 'Your active projects, milestones, and earnings' },
       '/contractor/browse': { title: 'Browse Projects', subtitle: 'Find open projects and place competitive bids' },
+      '/contractor/projects/invitations': { title: 'Project Invitations', subtitle: 'Review, accept, or decline direct builder invitations' },
+      '/contractor/projects': { title: 'Project Workspace', subtitle: 'Track project milestones, payouts, and updates' },
       '/contractor/bids': { title: 'My Bids', subtitle: 'Track all your submitted bids' },
       '/contractor/active-projects': { title: 'Active Projects', subtitle: 'Track your ongoing project progress and milestones' },
       '/contractor/milestones': { title: 'Milestone Submissions', subtitle: 'Submit proof-of-work and track approvals' },
@@ -245,8 +248,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       '/contractor/settings': { title: 'Settings', subtitle: 'Manage your account and preferences' },
     }
 
-    for (const key of Object.keys(map)) {
-      if (pathname === key || pathname.startsWith(`${key}/`)) return map[key]
+    const matchedKey = Object.keys(map)
+      .sort((a, b) => b.length - a.length)
+      .find((key) => pathname === key || pathname.startsWith(`${key}/`))
+
+    if (matchedKey) {
+      return map[matchedKey]
     }
 
     return { title: isAdmin ? 'Admin Dashboard' : isBuilder ? 'Builder Dashboard' : 'Contractor Dashboard', subtitle: 'Workspace' }

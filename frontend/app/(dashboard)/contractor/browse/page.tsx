@@ -466,7 +466,7 @@ function InvitationsTab() {
               Decline
             </button>
             <Link
-              href={`/contractor/browse/${inv.project_id}`}
+              href={inv.project_id ? `/contractor/projects/${inv.project_id}` : '/contractor/projects/invitations'}
               className="rounded-xl border border-primary/40 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/10 transition-colors"
             >
               View
