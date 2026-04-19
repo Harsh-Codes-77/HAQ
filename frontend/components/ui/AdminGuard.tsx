@@ -79,7 +79,7 @@ export function AdminGuard({ children, allowedRoles }: AdminGuardProps) {
 
     if (allowedRoles && allowedRoles.length > 0) {
       if (mappedRole !== 'super_admin' && !allowedRoles.includes(mappedRole)) {
-        router.replace('/admin') // Redirect to base admin page if unauthorized for specific route
+        router.replace('/admin/overview')
       }
     }
   }, [allowedRoles, effectiveRole, isLoaded, roleReady, router, user])

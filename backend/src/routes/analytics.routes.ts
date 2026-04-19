@@ -5,7 +5,17 @@ import { syncAndGetUser } from '../services/user.service.js'
 const router = Router()
 type AuthedRequest = Request & { clerkUserId?: string }
 
-const getAuth = (req: Request) => ({ userId: req.headers.authorization?.split(' ')[1] || null })
+const getAuth = (req: Request) => {
+  const rawAuth = String(req.headers.authorization || '').trim()
+  if (!rawAuth) return { userId: null }
+
+  if (rawAuth.toLowerCase().startsWith('bearer ')) {
+    const token = rawAuth.slice(7).trim()
+    return { userId: token || null }
+  }
+
+  return { userId: rawAuth }
+}
 
 const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
   const { userId } = getAuth(req)

@@ -10,6 +10,7 @@ import { gsap } from '@/lib/gsap'
 import { IndianRupee, TrendingUp, Clock, CircleDollarSign } from 'lucide-react'
 import { useContractorEarnings } from '@/hooks/useContractorEarnings'
 import { useTransactions } from '@/hooks/useTransactions'
+import { ContractorTDSTab } from '@/components/tds/ContractorTDSTab'
 
 const DEFAULT_TX_FILTERS = {
   project_id: 'all',
@@ -20,7 +21,7 @@ const DEFAULT_TX_FILTERS = {
 }
 
 const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
-const tabs = ['Earnings Overview', 'Payment History', 'Pending Payments'] as const
+const tabs = ['Earnings Overview', 'Payment History', 'Pending Payments', 'TDS & Tax'] as const
 type Tab = typeof tabs[number]
 
 export default function ContractorEarnings() {
@@ -271,6 +272,8 @@ export default function ContractorEarnings() {
           )}
         </div>
       )}
+
+      {activeTab === 'TDS & Tax' && <ContractorTDSTab />}
     </div>
   )
 }

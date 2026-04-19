@@ -56,7 +56,7 @@ const getDashboardPathFromRole = (role?: string | null) => {
   const normalized = normalizeRole(role)
   if (normalized === 'builder') return '/builder'
   if (normalized === 'contractor') return '/contractor'
-  if (normalized && ADMIN_ROLES.has(normalized)) return '/admin'
+  if (normalized && ADMIN_ROLES.has(normalized)) return '/admin/overview'
   return '/onboarding'
 }
 

@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation'
+import AdminOverviewPage from './overview/page'
 
 export default function AdminIndexPage() {
-  redirect('/admin/overview')
+  return <AdminOverviewPage />
 }

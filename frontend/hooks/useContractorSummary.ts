@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import axios from 'axios'
 import { useUser } from '@clerk/nextjs'
+import api, { authHeaders } from '@/lib/axios'
 
 type ContractorSummary = {
   active_projects: number
@@ -10,29 +10,28 @@ type ContractorSummary = {
   profile_completion: number
 }
 
-const resolveApiBase = () => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
-  return raw.endsWith('/api') ? raw : `${raw}/api`
-}
-const API_BASE = resolveApiBase()
-const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}` } : {})
-
 export function useContractorSummary() {
   const { user, isLoaded } = useUser()
+  const userId = user?.id || null
   const [data, setData] = useState<ContractorSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const fetchData = useCallback(() => {
-    if (!isLoaded || !user?.id) { setLoading(false); return }
+    if (!isLoaded || !userId) { setLoading(false); return }
     setLoading(true); setError(null)
-    axios
-      .get<ContractorSummary>(`${API_BASE}/analytics/contractor/summary`, { headers: authHeaders(user.id) })
+    api
+      .get<ContractorSummary>('/analytics/contractor/summary', { headers: authHeaders(userId) })
       .then((res) => setData(res.data))
       .catch((err) => setError(err?.response?.data?.error || err?.message || 'Failed to load'))
       .finally(() => setLoading(false))
-  }, [isLoaded, user?.id])
+  }, [isLoaded, userId])
 
-  useEffect(() => { fetchData() }, [fetchData])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchData()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [fetchData])
   return { data, loading, error, retry: fetchData }
 }
