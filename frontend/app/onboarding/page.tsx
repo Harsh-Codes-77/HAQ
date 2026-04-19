@@ -44,7 +44,7 @@ const resolveDashboardPath = (rawRole?: string | null) => {
   const role = String(rawRole || '').toLowerCase()
   if (!role) return null
   if (role === 'builder' || role === 'contractor') return `/${role}`
-  if (ADMIN_ROLES.has(role)) return '/admin'
+  if (ADMIN_ROLES.has(role)) return '/admin/overview'
   return null
 }
 

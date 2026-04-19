@@ -6,9 +6,20 @@ const router = Router()
 
 type AuthedRequest = Request & { clerkUserId?: string }
 
-const getAuth = (req: Request) => ({
-  userId: req.headers.authorization?.split(' ')[1] || null,
-})
+const getAuth = (req: Request) => {
+  const rawAuth = String(req.headers.authorization || '').trim()
+  if (!rawAuth) return { userId: null }
+
+  const value = rawAuth.toLowerCase().startsWith('bearer ')
+    ? rawAuth.slice(7).trim()
+    : rawAuth
+
+  if (!value || value === 'undefined' || value === 'null') {
+    return { userId: null }
+  }
+
+  return { userId: value }
+}
 
 const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
   const { userId } = getAuth(req)

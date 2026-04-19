@@ -163,7 +163,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const builderFinancialLinks: NavLink[] = [
     { name: ' Payments & Escrow', href: '/builder/payments', icon: DollarSign },
     { name: ' Analytics', href: '/builder/analytics', icon: BarChart3, comingSoon: true },
-    { name: ' Invoices & TDS', href: '/builder/invoices', icon: Receipt, comingSoon: true },
+    { name: ' Invoices & TDS', href: '/builder/payments#tds', icon: Receipt },
   ]
 
   const builderSupportLinks: NavLink[] = [

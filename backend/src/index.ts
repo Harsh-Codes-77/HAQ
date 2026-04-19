@@ -57,6 +57,7 @@ import notificationRoutes from './routes/notification.routes.js'
 import settingsRoutes, { utilsRoutes } from './routes/settings.routes.js'
 import contractorDashboardRoutes from './routes/contractor-dashboard.routes.js'
 import bidRoutes from './routes/bid.routes.js'
+import tdsRoutes from './routes/tds.routes.js'
 import { expireOverdueBids } from './services/bid-expiry.service.js'
 
 
@@ -87,6 +88,7 @@ app.use('/api/analytics', analyticsRoutes)
 app.use('/api/uploads', uploadRoutes)
 app.use('/api/contractor', contractorDashboardRoutes)
 app.use('/api/bids', bidRoutes)
+app.use('/api/tds', tdsRoutes)
 
 
 app.get('/api/health', (req, res) => {

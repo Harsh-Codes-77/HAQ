@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import axios from 'axios'
 import { useUser } from '@clerk/nextjs'
+import api, { authHeaders } from '@/lib/axios'
 
 export type ActionItem = {
   type: string
@@ -9,29 +9,28 @@ export type ActionItem = {
   priority: 'high' | 'medium' | 'low'
 }
 
-const resolveApiBase = () => {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')
-  return raw.endsWith('/api') ? raw : `${raw}/api`
-}
-const API_BASE = resolveApiBase()
-const authHeaders = (id?: string | null) => (id ? { Authorization: `Bearer ${id}` } : {})
-
 export function useContractorActionItems() {
   const { user, isLoaded } = useUser()
+  const userId = user?.id || null
   const [items, setItems] = useState<ActionItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const fetchData = useCallback(() => {
-    if (!isLoaded || !user?.id) { setLoading(false); return }
+    if (!isLoaded || !userId) { setLoading(false); return }
     setLoading(true); setError(null)
-    axios
-      .get<{ items: ActionItem[] }>(`${API_BASE}/contractor/action-items`, { headers: authHeaders(user.id) })
+    api
+      .get<{ items: ActionItem[] }>('/contractor/action-items', { headers: authHeaders(userId) })
       .then((res) => setItems(res.data.items || []))
       .catch((err) => setError(err?.response?.data?.error || err?.message || 'Failed'))
       .finally(() => setLoading(false))
-  }, [isLoaded, user?.id])
+  }, [isLoaded, userId])
 
-  useEffect(() => { fetchData() }, [fetchData])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchData()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [fetchData])
   return { items, loading, error, retry: fetchData }
 }

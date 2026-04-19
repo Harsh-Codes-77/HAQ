@@ -1,334 +1,783 @@
 'use client'
 
-import { abbreviateAmount } from '@/lib/format'
-import { useRef, useState, useEffect, type ChangeEvent } from 'react'
-import { gsap, useGSAP } from '@/lib/gsap'
-import { resolveApiBase } from '@/lib/api'
-import { useUser } from '@clerk/nextjs'
-import { FileStack, Search, Download, Upload, CheckCircle2, AlertTriangle, Filter } from 'lucide-react'
-import axios from 'axios'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { gsap } from 'gsap'
 import toast from 'react-hot-toast'
-import Link from 'next/link'
-import { AdminGuard } from '@/components/ui/AdminGuard'
+import { useUser } from '@clerk/nextjs'
+import api, { authHeaders } from '@/lib/axios'
+import { abbreviateAmount } from '@/lib/format'
 
-interface TDSLog {
-  id: string
-  project_id: string
-  project_title: string
-  builder_id: string
-  builder_name: string
-  builder_pan: string
-  contractor_name: string
-  contractor_pan: string
-  base_amount: number
-  tds_amount: number // Typically 1% or 2%
-  tds_rate: number
+const formatINR = (value: number) => abbreviateAmount(Number(value || 0))
+
+interface AdminQuarterSummary {
+  quarter: number
+  label: string
+  tds_amount: number
+  payment_count: number
   status: 'pending' | 'deposited'
-  challan_url: string | null
-  created_at: string
+  deposit_date: string | null
+  challan_number: string | null
+  deposit_id: string | null
 }
 
-const API_BASE = resolveApiBase()
+interface AdminContractorSummary {
+  contractor_id: string
+  contractor_name: string
+  pan_number: string | null
+  pan_verified: boolean
+  contractor_type: string
+  tds_rate: number
+  total_gross: number
+  total_tds: number
+  payment_count: number
+  form_16a_status: 'pending' | 'generated' | 'sent'
+}
+
+interface AdminSummaryResponse {
+  financial_year: string
+  total_tds_collected: number
+  total_gross_processed: number
+  total_payments: number
+  contractor_count: number
+  pending_form_16a: number
+  contractors: AdminContractorSummary[]
+  quarterly_breakdown: AdminQuarterSummary[]
+}
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (typeof error === 'object' && error && 'response' in error) {
+    const maybeResponse = (error as { response?: { data?: { error?: string } } }).response
+    if (maybeResponse?.data?.error) return maybeResponse.data.error
+  }
+  return fallback
+}
 
 export default function AdminTDSPage() {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const uploadInputRef = useRef<HTMLInputElement>(null)
-  const { user } = useUser()
-
-  const [logs, setLogs] = useState<TDSLog[]>([])
+  const { user, isLoaded } = useUser()
+  const [data, setData] = useState<AdminSummaryResponse | null>(null)
   const [loading, setLoading] = useState(true)
-  const [uploadingId, setUploadingId] = useState<string | null>(null)
-  const [selectedUploadId, setSelectedUploadId] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [selectedFY, setSelectedFY] = useState('')
+  const [depositModal, setDepositModal] = useState<AdminQuarterSummary | null>(null)
+  const [depositForm, setDepositForm] = useState({
+    deposit_date: '',
+    challan_number: '',
+    notes: '',
+  })
+  const [submitting, setSubmitting] = useState(false)
+  const [generatingId, setGeneratingId] = useState<string | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const fetchTDS = async () => {
-      if (!user?.id) return
-      setLoading(true)
-      try {
-        const res = await axios.get(`${API_BASE}/admin/tds`, {
-          headers: { Authorization: `Bearer ${user.id}` },
-          params: { status: statusFilter }
-        })
-        setLogs(res.data.logs || [])
-      } catch {
-        toast.error('Failed to load TDS data')
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchTDS()
-  }, [user?.id, statusFilter])
+    const now = new Date()
+    const month = now.getMonth()
+    const year = now.getFullYear()
+    const fyStart = month >= 3 ? year : year - 1
+    setSelectedFY(`${fyStart}-${String(fyStart + 1).slice(-2)}`)
+  }, [])
 
-  useGSAP(() => {
-    if (loading) return
-    gsap.fromTo('.tds-row', { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.05, ease: 'power2.out' })
-  }, { scope: containerRef, dependencies: [loading, logs] })
+  const fetchTDS = useCallback(async () => {
+    if (!selectedFY || !isLoaded || !user?.id) return
 
-  const formatAmount = (value: number) => abbreviateAmount(Number(value || 0))
-
-  const filteredLogs = logs.filter(l => 
-    l.builder_name.toLowerCase().includes(search.toLowerCase()) || 
-    l.builder_pan.toLowerCase().includes(search.toLowerCase()) ||
-    l.project_title.toLowerCase().includes(search.toLowerCase())
-  )
-
-  const pendingCount = logs.filter(l => l.status === 'pending').length
-  const totalPendingTDS = logs.filter(l => l.status === 'pending').reduce((acc, l) => acc + l.tds_amount, 0)
-  const depositedTDS = logs.filter(l => l.status === 'deposited').reduce((acc, l) => acc + l.tds_amount, 0)
-
-  const handleDownloadReceipt = (log: TDSLog) => {
-    const content = [
-      'DROITS TDS RECEIPT',
-      `Generated At: ${new Date().toISOString()}`,
-      '',
-      `Entry ID: ${log.id}`,
-      `Project: ${log.project_title} (${log.project_id})`,
-      `Builder: ${log.builder_name} | PAN: ${log.builder_pan}`,
-      `Contractor: ${log.contractor_name} | PAN: ${log.contractor_pan}`,
-      `Base Amount: ${abbreviateAmount(log.base_amount)}`,
-      `TDS Amount: ${abbreviateAmount(log.tds_amount)}`,
-      `TDS Rate: ${log.tds_rate}%`,
-      `Status: ${log.status}`,
-      `Created At: ${new Date(log.created_at).toISOString()}`,
-    ].join('\n')
-
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `tds-receipt-${log.id}.txt`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
-    toast.success('Receipt downloaded')
-  }
-
-  const handleGenerateAutoChallan = async () => {
-    if (!user?.id) return
+    setLoading(true)
     try {
-      const res = await axios.get(`${API_BASE}/admin/tds/export/current`, {
-        headers: { Authorization: `Bearer ${user.id}` },
-        responseType: 'blob',
+      const response = await api.get<AdminSummaryResponse>(`/api/tds/admin/summary?fy=${selectedFY}`, {
+        headers: authHeaders(user.id),
       })
-
-      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `tds-auto-challan-${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-      toast.success('Auto challan export generated')
-    } catch {
-      toast.error('Failed to generate challan export')
+      setData(response.data)
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Failed to load TDS data'))
+    } finally {
+      setLoading(false)
     }
-  }
+  }, [isLoaded, selectedFY, user?.id])
 
-  const triggerUploadFor = (logId: string) => {
-    setSelectedUploadId(logId)
-    uploadInputRef.current?.click()
-  }
+  useEffect(() => {
+    if (!selectedFY) return
+    void fetchTDS()
+  }, [selectedFY, fetchTDS])
 
-  const onUploadInputChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    const logId = selectedUploadId
-
-    if (!file || !logId || !user?.id) {
-      e.target.value = ''
+  async function markDeposited() {
+    if (!depositModal?.deposit_id) {
+      toast.error('Missing deposit record id')
       return
     }
 
-    setUploadingId(logId)
+    if (!depositForm.deposit_date || !depositForm.challan_number) {
+      toast.error('Deposit date and challan number are required')
+      return
+    }
+
+    setSubmitting(true)
     try {
-      const res = await axios.put(
-        `${API_BASE}/admin/tds/${logId}/mark-deposited`,
-        { challan_file_name: file.name },
-        { headers: { Authorization: `Bearer ${user.id}` } }
-      )
-
-      const challanUrl = res.data?.challan_url || null
-
-      setLogs((prev) =>
-        prev.map((log) =>
-          log.id === logId
-            ? { ...log, status: 'deposited', challan_url: challanUrl }
-            : log
-        )
-      )
-      toast.success('Challan uploaded and marked as deposited')
-    } catch {
-      toast.error('Failed to upload challan')
+      if (!user?.id) {
+        toast.error('Unauthorized')
+        return
+      }
+      await api.put(`/api/tds/admin/deposit/${depositModal.deposit_id}/mark`, depositForm, {
+        headers: authHeaders(user.id),
+      })
+      toast.success(`Q${depositModal.quarter} TDS marked as deposited`)
+      setDepositModal(null)
+      setDepositForm({ deposit_date: '', challan_number: '', notes: '' })
+      void fetchTDS()
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Failed to update'))
     } finally {
-      setUploadingId(null)
-      setSelectedUploadId(null)
-      e.target.value = ''
+      setSubmitting(false)
     }
   }
 
+  async function generateForm16A(contractorId: string, contractorName: string) {
+    if (!user?.id) {
+      toast.error('Unauthorized')
+      return
+    }
+    setGeneratingId(contractorId)
+    try {
+      await api.post('/api/tds/admin/form16a/generate', {
+        contractor_id: contractorId,
+        financial_year: selectedFY,
+      }, {
+        headers: authHeaders(user.id),
+      })
+      toast.success(`Form 16A generated for ${contractorName}`)
+      void fetchTDS()
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Generation failed'))
+    } finally {
+      setGeneratingId(null)
+    }
+  }
+
+  useEffect(() => {
+    if (!data || loading) return
+
+    const ctx = gsap.context(() => {
+      gsap.from('.admin-tds-card', {
+        y: 20,
+        opacity: 0,
+        stagger: 0.08,
+        duration: 0.4,
+        ease: 'back.out(1.4)',
+      })
+      gsap.from('.quarter-card', {
+        scale: 0.95,
+        opacity: 0,
+        stagger: 0.1,
+        duration: 0.35,
+        delay: 0.3,
+        ease: 'back.out(1.4)',
+      })
+    }, containerRef)
+
+    return () => ctx.revert()
+  }, [data, loading])
+
+  const tdsData = data
+  const now = new Date()
+  const month = now.getMonth()
+  const year = now.getFullYear()
+  const fyStart = month >= 3 ? year : year - 1
+  const fyOptions = [
+    `${fyStart}-${String(fyStart + 1).slice(-2)}`,
+    `${fyStart - 1}-${String(fyStart).slice(-2)}`,
+    `${fyStart - 2}-${String(fyStart - 1).slice(-2)}`,
+  ]
+
   return (
-    <AdminGuard allowedRoles={['super_admin', 'finance']}>
-      <div ref={containerRef} className="space-y-6">
-        {/* Header */}
-        <div className="border-b border-border/50 pb-6 flex justify-between items-end">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
-                <FileStack className="w-4 h-4 text-blue-500" />
-              </div>
-              <span className="text-xs font-mono font-semibold text-blue-500 uppercase tracking-widest">Taxation & Compliance</span>
-            </div>
-            <h1 className="font-syne font-bold text-3xl text-text">TDS Management</h1>
-            <p className="text-muted text-sm mt-1">Track and manage Tax Deducted at Source for all platform transactions.</p>
-          </div>
-          <button
-             onClick={handleGenerateAutoChallan}
-             className="flex items-center gap-2 px-4 py-2 bg-primary text-bg rounded-xl hover:bg-primary/90 transition-colors text-sm font-bold shadow-sm"
-          >
-             Generate Auto-Challan Zip
-          </button>
+    <div ref={containerRef} style={{ padding: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '28px', gap: '10px', flexWrap: 'wrap' }}>
+        <div>
+          <h1 style={{ fontFamily: 'Syne', fontSize: '24px', fontWeight: '800', color: 'var(--text)', margin: '0 0 6px' }}>
+            TDS Management
+          </h1>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0 }}>
+            Tax Deducted at Source - Section 194C compliance dashboard
+          </p>
         </div>
-
-        <input
-          ref={uploadInputRef}
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png"
-          className="hidden"
-          onChange={onUploadInputChange}
-        />
-
-        {/* Quick Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-           <div className="bg-surface border border-border/60 rounded-2xl p-5">
-             <p className="text-xs font-mono text-muted uppercase tracking-widest mb-1">Pending Challans</p>
-             <h3 className="text-3xl font-syne font-bold text-orange-500">{pendingCount}</h3>
-           </div>
-           <div className="bg-surface border border-border/60 rounded-2xl p-5">
-             <p className="text-xs font-mono text-muted uppercase tracking-widest mb-1">TDS to Deposit</p>
-             <h3 className="text-3xl font-syne font-bold text-orange-500">{formatAmount(totalPendingTDS)}</h3>
-           </div>
-           <div className="bg-surface border border-border/60 rounded-2xl p-5 relative overflow-hidden">
-             <div className="absolute -right-4 -bottom-4 opacity-[0.03]">
-                <FileStack className="w-24 h-24" />
-             </div>
-             <p className="text-xs font-mono text-muted uppercase tracking-widest mb-1">TDS Deposited (YTD)</p>
-             <h3 className="text-3xl font-syne font-bold text-green">{formatAmount(depositedTDS)}</h3>
-           </div>
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4 mt-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
-            <input
-              type="text"
-              placeholder="Search by Builder Name, PAN, or Project..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-card border border-border/50 text-text text-sm placeholder:text-muted/60 focus:outline-none focus:border-primary/50 transition-colors"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2.5 rounded-xl bg-card border border-border/50 text-text text-sm focus:outline-none focus:border-primary/50 transition-colors appearance-none cursor-pointer min-w-[160px]"
-          >
-            <option value="all">All Records</option>
-            <option value="pending">Pending Deposit</option>
-            <option value="deposited">Deposited</option>
-          </select>
-        </div>
-
-        {/* TDS Table */}
-        <div className="bg-surface border border-border/60 rounded-2xl overflow-hidden shadow-sm">
-          {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <div className="w-6 h-6 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
-            </div>
-          ) : filteredLogs.length === 0 ? (
-            <div className="text-center py-20">
-              <Filter className="w-12 h-12 text-border mx-auto mb-4" />
-              <p className="font-syne font-semibold text-lg text-text">No TDS records found</p>
-              <p className="text-muted text-sm mt-1">Adjust search filters.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-card/50 text-muted font-mono text-xs tracking-wider uppercase">
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Date</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Deductor (Builder)</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Deductee (Contractor)</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Base & TDS</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50">Status</th>
-                    <th className="px-6 py-4 font-medium border-b border-border/50 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/50">
-                  {filteredLogs.map((log) => (
-                    <tr key={log.id} className="tds-row hover:bg-card/50 transition-colors group">
-                      <td className="px-6 py-4">
-                        <span className="font-mono text-xs text-text/80">{new Date(log.created_at).toLocaleDateString()}</span>
-                        <div className="mt-1">
-                           <Link href={`/admin/projects/${log.project_id}`} className="text-xs font-semibold text-primary hover:underline">
-                             {log.project_title}
-                           </Link>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="font-semibold text-sm text-text">{log.builder_name}</p>
-                        <p className="text-xs text-muted font-mono uppercase tracking-widest mt-0.5">PAN: {log.builder_pan}</p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="font-semibold text-sm text-text">{log.contractor_name}</p>
-                        <p className="text-xs text-muted font-mono uppercase tracking-widest mt-0.5">PAN: {log.contractor_pan}</p>
-                      </td>
-                      <td className="px-6 py-4">
-                         <div className="flex flex-col gap-1">
-                            <span className="text-xs text-muted font-mono whitespace-nowrap">Base: {formatAmount(log.base_amount)}</span>
-                            <span className="text-sm font-bold text-text bg-card border border-border/50 px-2 py-0.5 rounded inline-block w-max">
-                              {formatAmount(log.tds_amount)} <span className="text-[10px] text-muted ml-1">@{log.tds_rate}%</span>
-                            </span>
-                         </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
-                          log.status === 'pending' ? 'bg-orange-500/10 text-orange-500 border border-orange-500/20' : 'bg-green/10 text-green border border-green/20'
-                        }`}>
-                          {log.status === 'pending' ? <AlertTriangle className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
-                          {log.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        {log.status === 'pending' ? (
-                          <button
-                            onClick={() => triggerUploadFor(log.id)}
-                            disabled={uploadingId === log.id}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-500 hover:text-bg hover:bg-blue-500 px-3 py-1.5 rounded-lg border border-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <Upload className="w-3.5 h-3.5" /> {uploadingId === log.id ? 'Uploading...' : 'Upload Challan'}
-                           </button>
-                        ) : (
-                          <button
-                            onClick={() => handleDownloadReceipt(log)}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-text px-3 py-1.5 rounded-lg border border-border/50 bg-card transition-all"
-                          >
-                              <Download className="w-3.5 h-3.5" /> Receipt
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <select
+          value={selectedFY}
+          onChange={(event) => setSelectedFY(event.target.value)}
+          style={{
+            background: 'var(--surface)',
+            border: '1px solid var(--border)',
+            color: 'var(--text)',
+            borderRadius: '8px',
+            padding: '10px 16px',
+            fontSize: '14px',
+            cursor: 'pointer',
+            fontWeight: '600',
+          }}
+        >
+          {fyOptions.map((fy) => (
+            <option key={fy} value={fy}>
+              FY {fy}
+            </option>
+          ))}
+        </select>
       </div>
-    </AdminGuard>
+
+      {loading ? (
+        <div>
+          {[1, 2, 3, 4].map((item) => (
+            <div
+              key={item}
+              style={{
+                height: '80px',
+                borderRadius: '10px',
+                background: 'var(--border)',
+                marginBottom: '12px',
+                animation: 'skeleton-pulse 1.5s ease-in-out infinite',
+              }}
+            />
+          ))}
+        </div>
+      ) : (
+        <>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))',
+              gap: '16px',
+              marginBottom: '28px',
+            }}
+          >
+            {[
+              {
+                label: 'TOTAL TDS COLLECTED',
+                value: formatINR(tdsData?.total_tds_collected || 0),
+                color: 'var(--primary)',
+                sub: `FY ${selectedFY}`,
+              },
+              {
+                label: 'TOTAL GROSS PROCESSED',
+                value: formatINR(tdsData?.total_gross_processed || 0),
+                color: 'var(--text)',
+                sub: `${tdsData?.total_payments || 0} payments`,
+              },
+              {
+                label: 'CONTRACTORS PAID',
+                value: String(tdsData?.contractor_count || 0),
+                color: 'var(--text)',
+                sub: 'Unique deductees',
+              },
+              {
+                label: 'PENDING FORM 16A',
+                value: String(tdsData?.pending_form_16a || 0),
+                color: (tdsData?.pending_form_16a || 0) > 0 ? '#F97316' : '#22C55E',
+                sub: (tdsData?.pending_form_16a || 0) > 0 ? 'Action needed' : 'All generated',
+              },
+            ].map((card, index) => (
+              <div
+                key={index}
+                className="admin-tds-card"
+                style={{
+                  background: 'var(--card)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '12px',
+                  padding: '18px',
+                  borderLeft: `4px solid ${card.color}`,
+                }}
+              >
+                <p
+                  style={{
+                    fontSize: '10px',
+                    color: 'var(--text-muted)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px',
+                    margin: '0 0 8px',
+                    fontWeight: '600',
+                  }}
+                >
+                  {card.label}
+                </p>
+                <p style={{ fontFamily: 'Syne', fontSize: '26px', fontWeight: '800', color: card.color, margin: '0 0 4px' }}>
+                  {card.value}
+                </p>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>{card.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              background: 'var(--card)',
+              border: '1px solid var(--border)',
+              borderRadius: '12px',
+              padding: '22px',
+              marginBottom: '28px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '8px', flexWrap: 'wrap' }}>
+              <h3 style={{ fontFamily: 'Syne', fontSize: '16px', fontWeight: '700', color: 'var(--text)', margin: 0 }}>
+                Quarterly TDS Deposit Tracker - FY {selectedFY}
+              </h3>
+              <span
+                style={{
+                  fontSize: '12px',
+                  color: 'var(--text-muted)',
+                  background: 'rgba(59,130,246,0.1)',
+                  padding: '4px 10px',
+                  borderRadius: '20px',
+                  border: '1px solid rgba(59,130,246,0.2)',
+                }}
+              >
+                Due: 7th of following month after quarter end
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: '14px' }}>
+              {(tdsData?.quarterly_breakdown || []).map((quarter) => (
+                <div
+                  key={quarter.quarter}
+                  className="quarter-card"
+                  style={{
+                    background: 'var(--surface)',
+                    borderRadius: '10px',
+                    padding: '18px',
+                    border: `2px solid ${
+                      quarter.status === 'deposited' ? 'rgba(34,197,94,0.4)' : 'rgba(245,166,35,0.3)'
+                    }`,
+                    position: 'relative',
+                  }}
+                >
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '10px',
+                      right: '10px',
+                      fontSize: '10px',
+                      padding: '3px 8px',
+                      borderRadius: '20px',
+                      background:
+                        quarter.status === 'deposited'
+                          ? 'rgba(34,197,94,0.15)'
+                          : 'rgba(245,166,35,0.15)',
+                      color: quarter.status === 'deposited' ? '#22C55E' : '#F97316',
+                      border: `1px solid ${
+                        quarter.status === 'deposited'
+                          ? 'rgba(34,197,94,0.4)'
+                          : 'rgba(245,166,35,0.4)'
+                      }`,
+                      fontWeight: '600',
+                    }}
+                  >
+                    {quarter.status === 'deposited' ? 'Deposited' : 'Pending'}
+                  </span>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 8px', fontWeight: '600' }}>
+                    {quarter.label}
+                  </p>
+                  <p style={{ fontFamily: 'Syne', fontSize: '20px', fontWeight: '700', color: 'var(--primary)', margin: '0 0 6px' }}>
+                    {formatINR(quarter.tds_amount)}
+                  </p>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+                    {quarter.payment_count} payments
+                  </p>
+
+                  {quarter.status === 'deposited' ? (
+                    <div>
+                      <p style={{ fontSize: '11px', color: '#22C55E', margin: '0 0 2px' }}>
+                        {quarter.deposit_date
+                          ? new Date(quarter.deposit_date).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                          : 'Date not recorded'}
+                      </p>
+                      {quarter.challan_number && (
+                        <p
+                          style={{
+                            fontSize: '11px',
+                            color: 'var(--text-muted)',
+                            margin: 0,
+                            fontFamily: 'monospace',
+                          }}
+                        >
+                          Challan: {quarter.challan_number}
+                        </p>
+                      )}
+                    </div>
+                  ) : quarter.tds_amount > 0 ? (
+                    <button
+                      onClick={() => {
+                        setDepositModal(quarter)
+                        setDepositForm({
+                          deposit_date: new Date().toISOString().split('T')[0] || '',
+                          challan_number: '',
+                          notes: '',
+                        })
+                      }}
+                      style={{
+                        width: '100%',
+                        padding: '8px 0',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        background: 'var(--primary)',
+                        color: '#000',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Mark as Deposited
+                    </button>
+                  ) : (
+                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>
+                      No payments this quarter
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
+            <div
+              style={{
+                padding: '18px 20px',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <h3 style={{ fontFamily: 'Syne', fontSize: '16px', fontWeight: '700', color: 'var(--text)', margin: 0 }}>
+                Contractor TDS Summary and Form 16A - FY {selectedFY}
+              </h3>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                {tdsData?.contractor_count || 0} contractor{tdsData?.contractor_count !== 1 ? 's' : ''}
+              </span>
+            </div>
+
+            {(tdsData?.contractors || []).length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '48px' }}>
+                <p style={{ fontSize: '16px', fontFamily: 'Syne', fontWeight: '700', color: 'var(--text)', marginBottom: '6px' }}>
+                  No TDS records yet
+                </p>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                  TDS data will appear when milestone payments are released.
+                </p>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ background: 'var(--surface)' }}>
+                      {['CONTRACTOR', 'PAN / TYPE', 'PAYMENTS', 'GROSS PAID', 'TDS RATE', 'TDS AMOUNT', 'FORM 16A'].map((header) => (
+                        <th
+                          key={header}
+                          style={{
+                            padding: '12px 16px',
+                            fontSize: '10px',
+                            color: 'var(--text-muted)',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.5px',
+                            fontWeight: '600',
+                            textAlign: 'left',
+                            borderBottom: '1px solid var(--border)',
+                          }}
+                        >
+                          {header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(tdsData?.contractors || []).map((contractor, index) => (
+                      <tr
+                        key={contractor.contractor_id}
+                        style={{
+                          background: index % 2 === 0 ? 'var(--card)' : 'rgba(255,255,255,0.015)',
+                          borderBottom: '1px solid var(--border)',
+                        }}
+                      >
+                        <td style={{ padding: '14px 16px' }}>
+                          <p style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text)', margin: '0 0 2px' }}>
+                            {contractor.contractor_name}
+                          </p>
+                        </td>
+                        <td style={{ padding: '14px 16px' }}>
+                          {contractor.pan_number ? (
+                            <div>
+                              <p style={{ fontSize: '12px', fontFamily: 'monospace', color: 'var(--text)', margin: '0 0 2px' }}>
+                                {contractor.pan_number}
+                              </p>
+                              <span style={{ fontSize: '10px', color: contractor.pan_verified ? '#22C55E' : '#F97316' }}>
+                                {contractor.pan_verified ? 'Verified' : 'Unverified'}
+                              </span>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: '12px', color: '#EF4444', fontWeight: '600' }}>No PAN</span>
+                          )}
+                          <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '2px 0 0', textTransform: 'capitalize' }}>
+                            {contractor.contractor_type}
+                          </p>
+                        </td>
+                        <td style={{ padding: '14px 16px', fontSize: '13px', color: 'var(--text)' }}>{contractor.payment_count}</td>
+                        <td style={{ padding: '14px 16px', fontSize: '14px', color: 'var(--text)', fontWeight: '500' }}>
+                          {formatINR(contractor.total_gross)}
+                        </td>
+                        <td style={{ padding: '14px 16px' }}>
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              padding: '4px 10px',
+                              borderRadius: '20px',
+                              fontWeight: '700',
+                              background:
+                                contractor.tds_rate === 20
+                                  ? 'rgba(239,68,68,0.12)'
+                                  : contractor.tds_rate === 2
+                                    ? 'rgba(59,130,246,0.12)'
+                                    : 'rgba(34,197,94,0.12)',
+                              color:
+                                contractor.tds_rate === 20
+                                  ? '#EF4444'
+                                  : contractor.tds_rate === 2
+                                    ? '#3B82F6'
+                                    : '#22C55E',
+                            }}
+                          >
+                            {contractor.tds_rate}%
+                          </span>
+                        </td>
+                        <td style={{ padding: '14px 16px', fontSize: '15px', color: 'var(--primary)', fontWeight: '700' }}>
+                          {formatINR(contractor.total_tds)}
+                        </td>
+                        <td style={{ padding: '14px 16px' }}>
+                          {contractor.form_16a_status === 'generated' || contractor.form_16a_status === 'sent' ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <span style={{ fontSize: '11px', color: '#22C55E', fontWeight: '600' }}>
+                                Generated
+                              </span>
+                              <button
+                                onClick={() => toast('Coming soon')}
+                                style={{
+                                  fontSize: '11px',
+                                  padding: '3px 8px',
+                                  background: 'transparent',
+                                  border: '1px solid var(--border)',
+                                  color: 'var(--text-muted)',
+                                  borderRadius: '5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Download
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => generateForm16A(contractor.contractor_id, contractor.contractor_name)}
+                              disabled={generatingId === contractor.contractor_id}
+                              style={{
+                                fontSize: '12px',
+                                padding: '6px 12px',
+                                background:
+                                  generatingId === contractor.contractor_id
+                                    ? 'var(--surface)'
+                                    : 'var(--primary)',
+                                color: generatingId === contractor.contractor_id ? 'var(--text-muted)' : '#000',
+                                border: 'none',
+                                borderRadius: '6px',
+                                cursor:
+                                  generatingId === contractor.contractor_id ? 'not-allowed' : 'pointer',
+                                fontWeight: '600',
+                              }}
+                            >
+                              {generatingId === contractor.contractor_id ? 'Generating...' : 'Generate'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div
+            style={{
+              background: 'rgba(59,130,246,0.06)',
+              border: '1px solid rgba(59,130,246,0.2)',
+              borderRadius: '10px',
+              padding: '16px',
+              marginTop: '24px',
+            }}
+          >
+            <p style={{ fontSize: '13px', color: 'var(--text)', margin: 0, lineHeight: 1.8 }}>
+              <strong>TDS Compliance Notes:</strong> Droits deducts TDS under <strong>Section 194C</strong>.
+              Deposit collected TDS to IT Dept by the <strong>7th of the following month</strong> after each quarter ends (except Q4: due 30th April).
+              File <strong>Form 26Q</strong> quarterly with TDS returns. Issue <strong>Form 16A</strong> to each contractor within 15 days of filing.
+              Contractors with no PAN are charged 20% TDS - encourage them to add PAN to reduce this rate to 1-2%.
+            </p>
+          </div>
+        </>
+      )}
+
+      {depositModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.7)',
+            zIndex: 50,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+          }}
+        >
+          <div
+            style={{
+              background: 'var(--card)',
+              border: '1px solid var(--border)',
+              borderRadius: '14px',
+              padding: '28px',
+              width: '100%',
+              maxWidth: '460px',
+            }}
+          >
+            <h3 style={{ fontFamily: 'Syne', fontSize: '18px', fontWeight: '700', color: 'var(--text)', margin: '0 0 6px' }}>
+              Mark {depositModal.label} TDS as Deposited
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 20px' }}>
+              Total TDS to deposit: <strong style={{ color: 'var(--primary)' }}>{formatINR(depositModal.tds_amount)}</strong>
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label
+                  style={{
+                    fontSize: '13px',
+                    color: 'var(--text)',
+                    fontWeight: '600',
+                    display: 'block',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Deposit Date *
+                </label>
+                <input
+                  type="date"
+                  value={depositForm.deposit_date}
+                  onChange={(event) =>
+                    setDepositForm((form) => ({ ...form, deposit_date: event.target.value }))
+                  }
+                  style={{
+                    width: '100%',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    borderRadius: '8px',
+                    padding: '10px 14px',
+                    fontSize: '14px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+              <div>
+                <label
+                  style={{
+                    fontSize: '13px',
+                    color: 'var(--text)',
+                    fontWeight: '600',
+                    display: 'block',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Challan / BSR Number *
+                </label>
+                <input
+                  type="text"
+                  value={depositForm.challan_number}
+                  placeholder="e.g. 0521234000150"
+                  onChange={(event) =>
+                    setDepositForm((form) => ({ ...form, challan_number: event.target.value }))
+                  }
+                  style={{
+                    width: '100%',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    borderRadius: '8px',
+                    padding: '10px 14px',
+                    fontSize: '14px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+                  The challan reference number from the tax payment receipt
+                </p>
+              </div>
+              <div>
+                <label
+                  style={{
+                    fontSize: '13px',
+                    color: 'var(--text)',
+                    fontWeight: '600',
+                    display: 'block',
+                    marginBottom: '6px',
+                  }}
+                >
+                  Notes (optional)
+                </label>
+                <input
+                  type="text"
+                  value={depositForm.notes}
+                  placeholder="Any additional notes..."
+                  onChange={(event) => setDepositForm((form) => ({ ...form, notes: event.target.value }))}
+                  style={{
+                    width: '100%',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text)',
+                    borderRadius: '8px',
+                    padding: '10px 14px',
+                    fontSize: '14px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '22px' }}>
+              <button
+                onClick={() => setDepositModal(null)}
+                style={{
+                  flex: 1,
+                  padding: '11px',
+                  background: 'transparent',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-muted)',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={markDeposited}
+                disabled={submitting}
+                style={{
+                  flex: 2,
+                  padding: '11px',
+                  background: submitting ? 'var(--surface)' : 'var(--primary)',
+                  color: submitting ? 'var(--text-muted)' : '#000',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: submitting ? 'not-allowed' : 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                }}
+              >
+                {submitting ? 'Saving...' : 'Confirm Deposited'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

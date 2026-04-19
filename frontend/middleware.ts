@@ -52,9 +52,13 @@ export default clerkMiddleware(async (auth, req) => {
   const cookieRole = normalizeRole(req.cookies.get('haq_role_hint')?.value)
   const role = claimsRole || cookieRole || ''
 
+  if (req.nextUrl.pathname === '/admin') {
+    return NextResponse.redirect(new URL('/admin/overview', req.url))
+  }
+
   if (req.nextUrl.pathname === '/' && userId) {
     if (isAdminRole(role)) {
-      return NextResponse.redirect(new URL('/admin', req.url))
+      return NextResponse.redirect(new URL('/admin/overview', req.url))
     }
 
     if (role === 'builder') {
@@ -73,11 +77,11 @@ export default clerkMiddleware(async (auth, req) => {
 
     if (userId) {
       if (isBuilderRoute(req) && isAdminRole(role)) {
-        return NextResponse.redirect(new URL('/admin', req.url))
+        return NextResponse.redirect(new URL('/admin/overview', req.url))
       }
 
       if (isContractorRoute(req) && isAdminRole(role)) {
-        return NextResponse.redirect(new URL('/admin', req.url))
+        return NextResponse.redirect(new URL('/admin/overview', req.url))
       }
 
       // Redirect builders trying to access contractor routes
