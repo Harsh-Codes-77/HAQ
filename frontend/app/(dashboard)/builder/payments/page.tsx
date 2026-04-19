@@ -18,7 +18,7 @@ import {
 import { useEscrowSummary } from '@/hooks/useEscrowSummary'
 import { useProjectsEscrow } from '@/hooks/useProjectsEscrow'
 import { useMonthlyCashflow } from '@/hooks/useMonthlyCashflow'
-import { useTransactions, type TransactionFilters } from '@/hooks/useTransactions'
+import { useTransactions, type Transaction, type TransactionFilters } from '@/hooks/useTransactions'
 import { BuilderTDSTab } from '@/components/tds/BuilderTDSTab'
 
 // ──────────────────────────────────────────────
