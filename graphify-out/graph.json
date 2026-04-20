@@ -4010,147 +4010,212 @@
     {
       "label": "DROITS Project README",
       "file_type": "document",
-      "id": "readme_root"
+      "id": "n_readme_root"
+    },
+    {
+      "label": "Graph Report",
+      "file_type": "document",
+      "id": "n_graph_report"
+    },
+    {
+      "label": "Graph Visualization HTML",
+      "file_type": "code",
+      "id": "n_graph_html"
     },
     {
       "label": "Frontend Next.js README",
       "file_type": "document",
-      "id": "readme_frontend"
+      "id": "n_frontend_readme"
     },
     {
       "label": "DROITS Platform",
       "file_type": "document",
-      "id": "droits_platform"
+      "id": "n_droits_platform"
     },
     {
       "label": "Escrow-Based Construction Marketplace",
       "file_type": "document",
-      "id": "escrow_marketplace"
+      "id": "n_escrow_marketplace"
     },
     {
       "label": "Builder Role",
       "file_type": "document",
-      "id": "builder_role"
+      "id": "n_builder_role"
     },
     {
       "label": "Contractor Role",
       "file_type": "document",
-      "id": "contractor_role"
+      "id": "n_contractor_role"
     },
     {
       "label": "Admin Role",
       "file_type": "document",
-      "id": "admin_role"
+      "id": "n_admin_role"
     },
     {
       "label": "Milestone Payment Flow",
       "file_type": "document",
-      "id": "milestone_payment_flow"
+      "id": "n_milestone_payment_flow"
     },
     {
       "label": "Next.js Frontend Application",
       "file_type": "document",
-      "id": "nextjs_frontend"
+      "id": "n_nextjs_frontend_app"
     },
     {
       "label": "Express Backend API",
       "file_type": "document",
-      "id": "express_backend_api"
+      "id": "n_express_backend_api"
     },
     {
       "label": "Next.js",
       "file_type": "document",
-      "id": "nextjs"
-    },
-    {
-      "label": "TypeScript",
-      "file_type": "document",
-      "id": "typescript"
+      "id": "n_nextjs"
     },
     {
       "label": "Express.js",
       "file_type": "document",
-      "id": "expressjs"
+      "id": "n_expressjs"
     },
     {
       "label": "Supabase",
       "file_type": "document",
-      "id": "supabase"
+      "id": "n_supabase"
     },
     {
       "label": "PostgreSQL",
       "file_type": "document",
-      "id": "postgresql"
+      "id": "n_postgresql"
     },
     {
       "label": "Clerk Authentication",
       "file_type": "document",
-      "id": "clerk_auth"
+      "id": "n_clerk_auth"
     },
     {
       "label": "Cloudinary Storage",
       "file_type": "document",
-      "id": "cloudinary_storage"
+      "id": "n_cloudinary"
     },
     {
       "label": "Vercel Platform",
       "file_type": "document",
-      "id": "vercel_platform"
+      "id": "n_vercel_platform"
     },
     {
       "label": "create-next-app",
       "file_type": "document",
-      "id": "create_next_app"
+      "id": "n_create_next_app"
     },
     {
       "label": "Geist Font",
       "file_type": "document",
-      "id": "geist_font"
+      "id": "n_geist_font"
     },
     {
       "label": "Admin Panel",
       "file_type": "document",
-      "id": "admin_panel"
+      "id": "n_admin_panel"
     },
     {
       "label": "Builder Dashboard",
       "file_type": "document",
-      "id": "builder_dashboard"
+      "id": "n_builder_dashboard"
     },
     {
       "label": "Contractor Dashboard",
       "file_type": "document",
-      "id": "contractor_dashboard"
+      "id": "n_contractor_dashboard"
+    },
+    {
+      "label": "601 nodes \u00b7 806 edges \u00b7 66 communities",
+      "file_type": "document",
+      "id": "n_graph_metrics"
+    },
+    {
+      "label": "vis-network",
+      "file_type": "code",
+      "id": "n_vis_network"
+    },
+    {
+      "label": "authHeaders()",
+      "file_type": "code",
+      "id": "n_authheaders_fn"
+    },
+    {
+      "label": "formatINR()",
+      "file_type": "code",
+      "id": "n_formatinr_fn"
+    },
+    {
+      "label": "resolveApiBase()",
+      "file_type": "code",
+      "id": "n_resolveapibase_fn"
+    },
+    {
+      "label": "GET()",
+      "file_type": "code",
+      "id": "n_get_fn"
+    },
+    {
+      "label": "mapPlatformSettings()",
+      "file_type": "code",
+      "id": "n_mapplatformsettings_fn"
+    },
+    {
+      "label": "fetchRelatedData()",
+      "file_type": "code",
+      "id": "n_fetchrelateddata_fn"
+    },
+    {
+      "label": "requireAdmin()",
+      "file_type": "code",
+      "id": "n_requireadmin_fn"
+    },
+    {
+      "label": "syncAndGetUser()",
+      "file_type": "code",
+      "id": "n_syncandgetuser_fn"
+    },
+    {
+      "label": "logAdminAction()",
+      "file_type": "code",
+      "id": "n_logadminaction_fn"
+    },
+    {
+      "label": "abbreviateAmount()",
+      "file_type": "code",
+      "id": "n_abbreviateamount_fn"
     },
     {
       "label": "Scales App Icon",
       "file_type": "image",
-      "id": "scales_app_icon"
+      "id": "n_scales_icon"
     },
     {
       "label": "Globe Icon",
       "file_type": "image",
-      "id": "globe_icon"
+      "id": "n_globe_icon"
     },
     {
       "label": "Next.js SVG Logo",
       "file_type": "image",
-      "id": "next_svg_logo"
+      "id": "n_next_svg_logo"
     },
     {
       "label": "File SVG Icon",
       "file_type": "image",
-      "id": "file_svg_icon"
+      "id": "n_file_svg_icon"
     },
     {
       "label": "Window SVG Icon",
       "file_type": "image",
-      "id": "window_svg_icon"
+      "id": "n_window_svg_icon"
     },
     {
       "label": "Vercel SVG Logo",
       "file_type": "image",
-      "id": "vercel_svg_logo"
+      "id": "n_vercel_svg_logo"
     }
   ],
   "edges": [
@@ -6502,28 +6567,6 @@
       "target": "middleware_getrolefromsessionclaims"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/eslint.config.mjs",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_eslint_config_mjs",
-      "_tgt": "typescript",
-      "source": "frontend_eslint_config_mjs",
-      "target": "typescript"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/tds/ContractorTDSTab.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_components_tds_contractortdstab_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_tds_contractortdstab_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/components/tds/ContractorTDSTab.tsx",
@@ -6545,17 +6588,6 @@
       "_tgt": "format_abbreviateamount",
       "source": "contractortdstab_formatinr",
       "target": "format_abbreviateamount"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/tds/BuilderTDSTab.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_components_tds_buildertdstab_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_tds_buildertdstab_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -6613,17 +6645,6 @@
       "_tgt": "buildertdstab_if",
       "source": "buildertdstab_if",
       "target": "page_getprioritybadge"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/bidding/BidSubmissionForm.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_components_bidding_bidsubmissionform_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_bidding_bidsubmissionform_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -6761,17 +6782,6 @@
       "target": "route_get"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/bidding/MyCurrentBidCard.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_components_bidding_mycurrentbidcard_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_bidding_mycurrentbidcard_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/components/bidding/MyCurrentBidCard.tsx",
@@ -6815,17 +6825,6 @@
       "_tgt": "format_abbreviateamount",
       "source": "mycurrentbidcard_formatcurrency",
       "target": "format_abbreviateamount"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/bidding/BidComparisonCard.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_components_bidding_bidcomparisoncard_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_bidding_bidcomparisoncard_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -7054,17 +7053,6 @@
       "target": "axios_authheaders"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/bidding/BuilderBidsTab.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_components_bidding_builderbidstab_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_bidding_builderbidstab_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/components/bidding/BuilderBidsTab.tsx",
@@ -7232,17 +7220,6 @@
       "target": "longtext_longtext"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/ui/AdminGuard.tsx",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_components_ui_adminguard_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_ui_adminguard_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/components/ui/AdminGuard.tsx",
@@ -7340,17 +7317,6 @@
       "_tgt": "footer_footer",
       "source": "frontend_components_shared_footer_tsx",
       "target": "footer_footer"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/components/shared/Navbar.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_components_shared_navbar_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_components_shared_navbar_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -7464,17 +7430,6 @@
       "target": "template_template"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/layout.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_app_layout_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_layout_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/layout.tsx",
@@ -7495,17 +7450,6 @@
       "_tgt": "providers_providers",
       "source": "frontend_app_providers_tsx",
       "target": "providers_providers"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/layout.tsx",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_layout_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_layout_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -7551,17 +7495,6 @@
       "_tgt": "page_toggle",
       "source": "layout_toggletheme",
       "target": "page_toggle"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -7785,17 +7718,6 @@
       "target": "page_contractortdspage"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/settings/page.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_settings_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_settings_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/contractor/browse/page.tsx",
@@ -7852,17 +7774,6 @@
       "target": "usebrowseprojects_usebrowseprojects"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/browse/[projectId]/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_browse_projectid_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_browse_projectid_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/contractor/browse/[projectId]/page.tsx",
@@ -7883,17 +7794,6 @@
       "_tgt": "page_maskbuildername",
       "source": "frontend_app_dashboard_contractor_browse_projectid_page_tsx",
       "target": "page_maskbuildername"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/bids/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_bids_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_bids_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -7997,17 +7897,6 @@
       "_tgt": "axios_authheaders",
       "source": "page_withdrawbid",
       "target": "axios_authheaders"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/notifications/page.tsx",
-      "source_location": "L8",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_notifications_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_notifications_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -8769,17 +8658,6 @@
       "target": "frontend_app_dashboard_builder_notifications_page_tsx"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/profile/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_profile_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_profile_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/contractor/profile/page.tsx",
@@ -8844,17 +8722,6 @@
       "_tgt": "page_kycstatusbadge",
       "source": "frontend_app_dashboard_contractor_profile_page_tsx",
       "target": "page_kycstatusbadge"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/milestones/submit/[milestoneId]/page.tsx",
-      "source_location": "L8",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_milestones_submit_milestoneid_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_milestones_submit_milestoneid_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -8932,17 +8799,6 @@
       "_tgt": "page_closewithanimation",
       "source": "page_handlesubmit",
       "target": "page_closewithanimation"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/projects/[projectId]/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_projects_projectid_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_projects_projectid_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -9232,17 +9088,6 @@
       "target": "frontend_app_dashboard_builder_disputes_page_tsx"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/contractor/disputes/[id]/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_contractor_disputes_id_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_contractor_disputes_id_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/contractor/disputes/[id]/page.tsx",
@@ -9342,17 +9187,6 @@
       "target": "page_adminindexpage"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/tds/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_tds_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_tds_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/admin/tds/page.tsx",
@@ -9397,17 +9231,6 @@
       "_tgt": "axios_authheaders",
       "source": "page_generateform16a",
       "target": "axios_authheaders"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/overview/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_overview_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_overview_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -9464,17 +9287,6 @@
       "_tgt": "format_abbreviateamount",
       "source": "page_formatmoney",
       "target": "format_abbreviateamount"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/settings/page.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_settings_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_settings_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -9588,17 +9400,6 @@
       "target": "page_handlenumberchange"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/users/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_users_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_users_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/admin/users/page.tsx",
@@ -9652,17 +9453,6 @@
       "_tgt": "page_isadminrole",
       "source": "page_isadminrole",
       "target": "frontend_app_dashboard_admin_projects_page_tsx"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/users/[id]/page.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_users_id_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_users_id_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -9732,17 +9522,6 @@
       "target": "frontend_app_dashboard_admin_projects_id_page_tsx"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/notifications/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_notifications_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_notifications_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/admin/notifications/page.tsx",
@@ -9752,17 +9531,6 @@
       "_tgt": "page_adminnotificationspage",
       "source": "frontend_app_dashboard_admin_notifications_page_tsx",
       "target": "page_adminnotificationspage"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/audit/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_audit_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_audit_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -9808,17 +9576,6 @@
       "_tgt": "route_get",
       "source": "page_fetchlogs",
       "target": "route_get"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/kyc/page.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_kyc_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_kyc_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -9887,17 +9644,6 @@
       "target": "page_rejectdoc"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/analytics/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_analytics_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_analytics_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/admin/analytics/page.tsx",
@@ -9907,17 +9653,6 @@
       "_tgt": "page_exportcsv",
       "source": "frontend_app_dashboard_admin_analytics_page_tsx",
       "target": "page_exportcsv"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/escrow/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_escrow_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_escrow_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -9951,17 +9686,6 @@
       "_tgt": "page_rejectrequest",
       "source": "frontend_app_dashboard_admin_escrow_page_tsx",
       "target": "page_rejectrequest"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/projects/page.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_projects_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_projects_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -10042,17 +9766,6 @@
       "target": "frontend_app_dashboard_admin_projects_id_page_tsx"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/projects/[id]/page.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_projects_id_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_projects_id_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/admin/projects/[id]/page.tsx",
@@ -10062,17 +9775,6 @@
       "_tgt": "page_readable",
       "source": "frontend_app_dashboard_admin_projects_id_page_tsx",
       "target": "page_readable"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/disputes/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_disputes_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_disputes_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -10097,17 +9799,6 @@
       "target": "page_getprioritybadge"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/admin/disputes/[id]/page.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_admin_disputes_id_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_admin_disputes_id_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/admin/disputes/[id]/page.tsx",
@@ -10119,17 +9810,6 @@
       "target": "page_handleresolve"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/builder/page.tsx",
@@ -10139,17 +9819,6 @@
       "_tgt": "page_resolvebuilderactionurl",
       "source": "frontend_app_dashboard_builder_page_tsx",
       "target": "page_resolvebuilderactionurl"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/settings/page.tsx",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_settings_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_settings_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -10251,17 +9920,6 @@
       "target": "page_requestbanksave"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/notifications/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_notifications_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_notifications_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/builder/notifications/page.tsx",
@@ -10293,17 +9951,6 @@
       "_tgt": "page_async",
       "source": "frontend_app_dashboard_builder_notifications_page_tsx",
       "target": "page_async"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/contractors/page.tsx",
-      "source_location": "L8",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_contractors_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_contractors_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -10416,28 +10063,6 @@
       "target": "page_handleinviteclick"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/contractors/[contractorId]/page.tsx",
-      "source_location": "L9",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_contractors_contractorid_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_contractors_contractorid_page_tsx",
-      "target": "nextjs"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/payments/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_payments_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_payments_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/builder/payments/page.tsx",
@@ -10538,17 +10163,6 @@
       "target": "page_onhashchange"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/projects/page.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_projects_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_projects_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/builder/projects/page.tsx",
@@ -10592,17 +10206,6 @@
       "_tgt": "usebuildersummary_usebuildersummary",
       "source": "page_builderprojectspage",
       "target": "usebuildersummary_usebuildersummary"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/projects/new/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_projects_new_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_projects_new_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -10880,17 +10483,6 @@
       "target": "page_validatestep2"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/projects/[id]/page.tsx",
-      "source_location": "L9",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_projects_id_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_projects_id_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/builder/projects/[id]/page.tsx",
@@ -10933,17 +10525,6 @@
       "_tgt": "page_gettimelineelapsed",
       "source": "page_gettimelineelapsed",
       "target": "page_builderprojectdetailspage"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/disputes/page.tsx",
-      "source_location": "L7",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_disputes_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_disputes_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -11089,17 +10670,6 @@
       "target": "page_handlewithdraw"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(dashboard)/builder/disputes/[id]/page.tsx",
-      "source_location": "L6",
-      "weight": 1.0,
-      "_src": "frontend_app_dashboard_builder_disputes_id_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_dashboard_builder_disputes_id_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(dashboard)/builder/disputes/[id]/page.tsx",
@@ -11155,17 +10725,6 @@
       "target": "page_escrowmechanismpage"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(auth)/sign-in/[[...sign-in]]/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_auth_sign_in_sign_in_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_auth_sign_in_sign_in_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/(auth)/sign-in/[[...sign-in]]/page.tsx",
@@ -11175,17 +10734,6 @@
       "_tgt": "page_signinpage",
       "source": "frontend_app_auth_sign_in_sign_in_page_tsx",
       "target": "page_signinpage"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/(auth)/sign-up/[[...sign-up]]/page.tsx",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_app_auth_sign_up_sign_up_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_auth_sign_up_sign_up_page_tsx",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -11353,17 +10901,6 @@
       "target": "page_disputeresolutionpage"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/app/onboarding/page.tsx",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_app_onboarding_page_tsx",
-      "_tgt": "nextjs",
-      "source": "frontend_app_onboarding_page_tsx",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/app/onboarding/page.tsx",
@@ -11507,17 +11044,6 @@
       "target": "page_paymentschedulepage"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useTdsSummary.ts",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usetdssummary_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usetdssummary_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useTdsSummary.ts",
@@ -11549,17 +11075,6 @@
       "_tgt": "usetdssummary_usetdssummary",
       "source": "frontend_hooks_usetdssummary_ts",
       "target": "usetdssummary_usetdssummary"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useTransactions.ts",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usetransactions_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usetransactions_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -11595,17 +11110,6 @@
       "target": "usetransactions_usetransactions"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useMonthlyCashflow.ts",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usemonthlycashflow_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usemonthlycashflow_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useMonthlyCashflow.ts",
@@ -11639,17 +11143,6 @@
       "target": "usemonthlycashflow_usemonthlycashflow"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useBrowseProjects.ts",
-      "source_location": "L2",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usebrowseprojects_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usebrowseprojects_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useBrowseProjects.ts",
@@ -11659,17 +11152,6 @@
       "_tgt": "usebrowseprojects_usebrowseprojects",
       "source": "frontend_hooks_usebrowseprojects_ts",
       "target": "usebrowseprojects_usebrowseprojects"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useEscrowSummary.ts",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_hooks_useescrowsummary_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_useescrowsummary_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -11705,17 +11187,6 @@
       "target": "useescrowsummary_useescrowsummary"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractorMilestones.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractormilestones_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractormilestones_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useContractorMilestones.ts",
@@ -11749,17 +11220,6 @@
       "target": "usecontractormilestones_usecontractormilestones"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractors.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractors_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractors_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useContractors.ts",
@@ -11791,17 +11251,6 @@
       "_tgt": "usecontractors_usecontractors",
       "source": "frontend_hooks_usecontractors_ts",
       "target": "usecontractors_usecontractors"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractorInvitations.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractorinvitations_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractorinvitations_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -11848,17 +11297,6 @@
       "target": "usecontractorinvitations_usecontractorinvitations"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractorActionItems.ts",
-      "source_location": "L2",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractoractionitems_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractoractionitems_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useContractorActionItems.ts",
@@ -11868,17 +11306,6 @@
       "_tgt": "usecontractoractionitems_usecontractoractionitems",
       "source": "frontend_hooks_usecontractoractionitems_ts",
       "target": "usecontractoractionitems_usecontractoractionitems"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useActionItems.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_hooks_useactionitems_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_useactionitems_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -11914,17 +11341,6 @@
       "target": "useactionitems_useactionitems"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractorSummary.ts",
-      "source_location": "L2",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractorsummary_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractorsummary_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useContractorSummary.ts",
@@ -11934,17 +11350,6 @@
       "_tgt": "usecontractorsummary_usecontractorsummary",
       "source": "frontend_hooks_usecontractorsummary_ts",
       "target": "usecontractorsummary_usecontractorsummary"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useNotificationCounts.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usenotificationcounts_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usenotificationcounts_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -11980,17 +11385,6 @@
       "target": "usenotificationcounts_usenotificationcounts"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useNotifications.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usenotifications_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usenotifications_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useNotifications.ts",
@@ -12022,17 +11416,6 @@
       "_tgt": "usenotifications_usenotifications",
       "source": "frontend_hooks_usenotifications_ts",
       "target": "usenotifications_usenotifications"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useDisputes.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usedisputes_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usedisputes_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -12068,17 +11451,6 @@
       "target": "usedisputes_usedisputes"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useSettings.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usesettings_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usesettings_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useSettings.ts",
@@ -12110,17 +11482,6 @@
       "_tgt": "usesettings_usesettings",
       "source": "frontend_hooks_usesettings_ts",
       "target": "usesettings_usesettings"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useBuilderSummary.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usebuildersummary_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usebuildersummary_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -12156,17 +11517,6 @@
       "target": "usebuildersummary_usebuildersummary"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useProjectsEscrow.ts",
-      "source_location": "L4",
-      "weight": 1.0,
-      "_src": "frontend_hooks_useprojectsescrow_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_useprojectsescrow_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useProjectsEscrow.ts",
@@ -12198,17 +11548,6 @@
       "_tgt": "useprojectsescrow_useprojectsescrow",
       "source": "frontend_hooks_useprojectsescrow_ts",
       "target": "useprojectsescrow_useprojectsescrow"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useAdminSidebarCounts.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_useadminsidebarcounts_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_useadminsidebarcounts_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -12244,17 +11583,6 @@
       "target": "useadminsidebarcounts_useadminsidebarcounts"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractorProjects.ts",
-      "source_location": "L2",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractorprojects_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractorprojects_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useContractorProjects.ts",
@@ -12266,17 +11594,6 @@
       "target": "usecontractorprojects_usecontractorprojects"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useProjectBids.ts",
-      "source_location": "L2",
-      "weight": 1.0,
-      "_src": "frontend_hooks_useprojectbids_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_useprojectbids_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useProjectBids.ts",
@@ -12286,17 +11603,6 @@
       "_tgt": "useprojectbids_useprojectbids",
       "source": "frontend_hooks_useprojectbids_ts",
       "target": "useprojectbids_useprojectbids"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useDisputeCounts.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usedisputecounts_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usedisputecounts_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -12332,17 +11638,6 @@
       "target": "usedisputecounts_usedisputecounts"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useRecentProjects.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_hooks_userecentprojects_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_userecentprojects_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useRecentProjects.ts",
@@ -12374,17 +11669,6 @@
       "_tgt": "userecentprojects_userecentprojects",
       "source": "frontend_hooks_userecentprojects_ts",
       "target": "userecentprojects_userecentprojects"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractorProfile.ts",
-      "source_location": "L5",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractorprofile_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractorprofile_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -12420,17 +11704,6 @@
       "target": "usecontractorprofile_usecontractorprofile"
     },
     {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useMyBids.ts",
-      "source_location": "L2",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usemybids_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usemybids_ts",
-      "target": "nextjs"
-    },
-    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/hooks/useMyBids.ts",
@@ -12440,17 +11713,6 @@
       "_tgt": "usemybids_usemybids",
       "source": "frontend_hooks_usemybids_ts",
       "target": "usemybids_usemybids"
-    },
-    {
-      "relation": "imports_from",
-      "confidence": "EXTRACTED",
-      "source_file": "frontend/hooks/useContractorEarnings.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "_src": "frontend_hooks_usecontractorearnings_ts",
-      "_tgt": "nextjs",
-      "source": "frontend_hooks_usecontractorearnings_ts",
-      "target": "nextjs"
     },
     {
       "relation": "contains",
@@ -12696,268 +11958,372 @@
       "target": "format_getinitials"
     },
     {
+      "relation": "describes",
+      "confidence": "EXTRACTED",
+      "_src": "n_readme_root",
+      "_tgt": "n_droits_platform",
+      "source": "n_readme_root",
+      "target": "n_droits_platform"
+    },
+    {
+      "relation": "titles as",
+      "confidence": "EXTRACTED",
+      "_src": "n_readme_root",
+      "_tgt": "n_escrow_marketplace",
+      "source": "n_readme_root",
+      "target": "n_escrow_marketplace"
+    },
+    {
+      "relation": "shows screenshot of",
+      "confidence": "EXTRACTED",
+      "_src": "n_readme_root",
+      "_tgt": "n_admin_panel",
+      "source": "n_readme_root",
+      "target": "n_admin_panel"
+    },
+    {
+      "relation": "shows screenshot of",
+      "confidence": "EXTRACTED",
+      "_src": "n_readme_root",
+      "_tgt": "n_builder_dashboard",
+      "source": "n_readme_root",
+      "target": "n_builder_dashboard"
+    },
+    {
+      "relation": "shows screenshot of",
+      "confidence": "EXTRACTED",
+      "_src": "n_readme_root",
+      "_tgt": "n_contractor_dashboard",
+      "source": "n_readme_root",
+      "target": "n_contractor_dashboard"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_readme_root",
+      "source": "n_readme_root",
+      "target": "n_graph_html"
+    },
+    {
+      "relation": "reports",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_report",
+      "_tgt": "n_graph_metrics",
+      "source": "n_graph_report",
+      "target": "n_graph_metrics"
+    },
+    {
+      "relation": "lists as god node",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_report",
+      "_tgt": "n_authheaders_fn",
+      "source": "n_graph_report",
+      "target": "n_authheaders_fn"
+    },
+    {
+      "relation": "lists as god node",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_report",
+      "_tgt": "n_formatinr_fn",
+      "source": "n_graph_report",
+      "target": "n_formatinr_fn"
+    },
+    {
+      "relation": "lists as god node",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_report",
+      "_tgt": "n_resolveapibase_fn",
+      "source": "n_graph_report",
+      "target": "n_resolveapibase_fn"
+    },
+    {
+      "relation": "lists as god node",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_report",
+      "_tgt": "n_get_fn",
+      "source": "n_graph_report",
+      "target": "n_get_fn"
+    },
+    {
+      "relation": "displays",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_graph_metrics",
+      "source": "n_graph_html",
+      "target": "n_graph_metrics"
+    },
+    {
+      "relation": "loads",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_vis_network",
+      "source": "n_graph_html",
+      "target": "n_vis_network"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_droits_platform",
+      "source": "n_graph_html",
+      "target": "n_droits_platform"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_frontend_readme",
+      "source": "n_graph_html",
+      "target": "n_frontend_readme"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_scales_icon",
+      "source": "n_graph_html",
+      "target": "n_scales_icon"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_globe_icon",
+      "source": "n_graph_html",
+      "target": "n_globe_icon"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_next_svg_logo",
+      "source": "n_graph_html",
+      "target": "n_next_svg_logo"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_file_svg_icon",
+      "source": "n_graph_html",
+      "target": "n_file_svg_icon"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_window_svg_icon",
+      "source": "n_graph_html",
+      "target": "n_window_svg_icon"
+    },
+    {
+      "relation": "contains node for",
+      "confidence": "EXTRACTED",
+      "_src": "n_graph_html",
+      "_tgt": "n_vercel_svg_logo",
+      "source": "n_graph_html",
+      "target": "n_vercel_svg_logo"
+    },
+    {
       "relation": "documents",
       "confidence": "EXTRACTED",
-      "_src": "readme_root",
-      "_tgt": "droits_platform",
-      "source": "readme_root",
-      "target": "droits_platform"
-    },
-    {
-      "relation": "showcases",
-      "confidence": "EXTRACTED",
-      "_src": "readme_root",
-      "_tgt": "admin_panel",
-      "source": "readme_root",
-      "target": "admin_panel"
-    },
-    {
-      "relation": "showcases",
-      "confidence": "EXTRACTED",
-      "_src": "readme_root",
-      "_tgt": "builder_dashboard",
-      "source": "readme_root",
-      "target": "builder_dashboard"
-    },
-    {
-      "relation": "showcases",
-      "confidence": "EXTRACTED",
-      "_src": "readme_root",
-      "_tgt": "contractor_dashboard",
-      "source": "readme_root",
-      "target": "contractor_dashboard"
-    },
-    {
-      "relation": "describes project as",
-      "confidence": "EXTRACTED",
-      "_src": "readme_frontend",
-      "_tgt": "nextjs",
-      "source": "readme_frontend",
-      "target": "nextjs"
+      "_src": "n_frontend_readme",
+      "_tgt": "n_nextjs",
+      "source": "n_frontend_readme",
+      "target": "n_nextjs"
     },
     {
       "relation": "states bootstrapped with",
       "confidence": "EXTRACTED",
-      "_src": "readme_frontend",
-      "_tgt": "create_next_app",
-      "source": "readme_frontend",
-      "target": "create_next_app"
+      "_src": "n_frontend_readme",
+      "_tgt": "n_create_next_app",
+      "source": "n_frontend_readme",
+      "target": "n_create_next_app"
+    },
+    {
+      "relation": "mentions use of",
+      "confidence": "EXTRACTED",
+      "_src": "n_frontend_readme",
+      "_tgt": "n_geist_font",
+      "source": "n_frontend_readme",
+      "target": "n_geist_font"
     },
     {
       "relation": "recommends deployment on",
       "confidence": "EXTRACTED",
-      "_src": "readme_frontend",
-      "_tgt": "vercel_platform",
-      "source": "readme_frontend",
-      "target": "vercel_platform"
+      "_src": "n_frontend_readme",
+      "_tgt": "n_vercel_platform",
+      "source": "n_frontend_readme",
+      "target": "n_vercel_platform"
     },
     {
       "relation": "is",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "escrow_marketplace",
-      "source": "droits_platform",
-      "target": "escrow_marketplace"
+      "_src": "n_droits_platform",
+      "_tgt": "n_escrow_marketplace",
+      "source": "n_droits_platform",
+      "target": "n_escrow_marketplace"
     },
     {
       "relation": "serves",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "builder_role",
-      "source": "droits_platform",
-      "target": "builder_role"
+      "_src": "n_droits_platform",
+      "_tgt": "n_builder_role",
+      "source": "n_droits_platform",
+      "target": "n_builder_role"
     },
     {
       "relation": "serves",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "contractor_role",
-      "source": "droits_platform",
-      "target": "contractor_role"
-    },
-    {
-      "relation": "is overseen by",
-      "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "admin_role",
-      "source": "droits_platform",
-      "target": "admin_role"
+      "_src": "n_droits_platform",
+      "_tgt": "n_contractor_role",
+      "source": "n_droits_platform",
+      "target": "n_contractor_role"
     },
     {
       "relation": "includes",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "nextjs_frontend",
-      "source": "droits_platform",
-      "target": "nextjs_frontend"
+      "_src": "n_droits_platform",
+      "_tgt": "n_admin_role",
+      "source": "n_droits_platform",
+      "target": "n_admin_role"
     },
     {
-      "relation": "includes",
+      "relation": "implements",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "express_backend_api",
-      "source": "droits_platform",
-      "target": "express_backend_api"
+      "_src": "n_droits_platform",
+      "_tgt": "n_milestone_payment_flow",
+      "source": "n_droits_platform",
+      "target": "n_milestone_payment_flow"
     },
     {
-      "relation": "is implemented in",
+      "relation": "uses",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "typescript",
-      "source": "droits_platform",
-      "target": "typescript"
+      "_src": "n_droits_platform",
+      "_tgt": "n_nextjs_frontend_app",
+      "source": "n_droits_platform",
+      "target": "n_nextjs_frontend_app"
     },
     {
-      "relation": "uses for authentication",
+      "relation": "uses",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "clerk_auth",
-      "source": "droits_platform",
-      "target": "clerk_auth"
+      "_src": "n_droits_platform",
+      "_tgt": "n_express_backend_api",
+      "source": "n_droits_platform",
+      "target": "n_express_backend_api"
     },
     {
-      "relation": "uses for file storage",
+      "relation": "uses",
       "confidence": "EXTRACTED",
-      "_src": "droits_platform",
-      "_tgt": "cloudinary_storage",
-      "source": "droits_platform",
-      "target": "cloudinary_storage"
+      "_src": "n_droits_platform",
+      "_tgt": "n_supabase",
+      "source": "n_droits_platform",
+      "target": "n_supabase"
     },
     {
-      "relation": "symbolizes",
+      "relation": "uses",
+      "confidence": "EXTRACTED",
+      "_src": "n_droits_platform",
+      "_tgt": "n_clerk_auth",
+      "source": "n_droits_platform",
+      "target": "n_clerk_auth"
+    },
+    {
+      "relation": "uses",
+      "confidence": "EXTRACTED",
+      "_src": "n_droits_platform",
+      "_tgt": "n_cloudinary",
+      "source": "n_droits_platform",
+      "target": "n_cloudinary"
+    },
+    {
+      "relation": "serves as icon for",
       "confidence": "INFERRED",
-      "_src": "scales_app_icon",
-      "_tgt": "escrow_marketplace",
-      "source": "escrow_marketplace",
-      "target": "scales_app_icon"
-    },
-    {
-      "relation": "approves milestones in",
-      "confidence": "EXTRACTED",
-      "_src": "builder_role",
-      "_tgt": "milestone_payment_flow",
-      "source": "builder_role",
-      "target": "milestone_payment_flow"
-    },
-    {
-      "relation": "submits proof in",
-      "confidence": "EXTRACTED",
-      "_src": "contractor_role",
-      "_tgt": "milestone_payment_flow",
-      "source": "contractor_role",
-      "target": "milestone_payment_flow"
-    },
-    {
-      "relation": "resolves disputes in",
-      "confidence": "EXTRACTED",
-      "_src": "admin_role",
-      "_tgt": "milestone_payment_flow",
-      "source": "admin_role",
-      "target": "milestone_payment_flow"
+      "_src": "n_scales_icon",
+      "_tgt": "n_droits_platform",
+      "source": "n_droits_platform",
+      "target": "n_scales_icon"
     },
     {
       "relation": "is built with",
       "confidence": "EXTRACTED",
-      "_src": "nextjs_frontend",
-      "_tgt": "nextjs",
-      "source": "nextjs_frontend",
-      "target": "nextjs"
-    },
-    {
-      "relation": "serves as app icon for",
-      "confidence": "INFERRED",
-      "_src": "scales_app_icon",
-      "_tgt": "nextjs_frontend",
-      "source": "nextjs_frontend",
-      "target": "scales_app_icon"
-    },
-    {
-      "relation": "serves as public asset for",
-      "confidence": "EXTRACTED",
-      "_src": "globe_icon",
-      "_tgt": "nextjs_frontend",
-      "source": "nextjs_frontend",
-      "target": "globe_icon"
-    },
-    {
-      "relation": "serves as public asset for",
-      "confidence": "EXTRACTED",
-      "_src": "next_svg_logo",
-      "_tgt": "nextjs_frontend",
-      "source": "nextjs_frontend",
-      "target": "next_svg_logo"
-    },
-    {
-      "relation": "serves as public asset for",
-      "confidence": "EXTRACTED",
-      "_src": "file_svg_icon",
-      "_tgt": "nextjs_frontend",
-      "source": "nextjs_frontend",
-      "target": "file_svg_icon"
-    },
-    {
-      "relation": "serves as public asset for",
-      "confidence": "EXTRACTED",
-      "_src": "window_svg_icon",
-      "_tgt": "nextjs_frontend",
-      "source": "nextjs_frontend",
-      "target": "window_svg_icon"
-    },
-    {
-      "relation": "serves as public asset for",
-      "confidence": "EXTRACTED",
-      "_src": "vercel_svg_logo",
-      "_tgt": "nextjs_frontend",
-      "source": "nextjs_frontend",
-      "target": "vercel_svg_logo"
+      "_src": "n_nextjs_frontend_app",
+      "_tgt": "n_nextjs",
+      "source": "n_nextjs_frontend_app",
+      "target": "n_nextjs"
     },
     {
       "relation": "is built with",
       "confidence": "EXTRACTED",
-      "_src": "express_backend_api",
-      "_tgt": "expressjs",
-      "source": "express_backend_api",
-      "target": "expressjs"
+      "_src": "n_express_backend_api",
+      "_tgt": "n_expressjs",
+      "source": "n_express_backend_api",
+      "target": "n_expressjs"
     },
     {
-      "relation": "stores data in",
-      "confidence": "EXTRACTED",
-      "_src": "express_backend_api",
-      "_tgt": "supabase",
-      "source": "express_backend_api",
-      "target": "supabase"
+      "relation": "represents",
+      "confidence": "INFERRED",
+      "_src": "n_next_svg_logo",
+      "_tgt": "n_nextjs",
+      "source": "n_nextjs",
+      "target": "n_next_svg_logo"
     },
     {
-      "relation": "loads via next font",
+      "relation": "is backed by",
       "confidence": "EXTRACTED",
-      "_src": "nextjs",
-      "_tgt": "geist_font",
-      "source": "nextjs",
-      "target": "geist_font"
+      "_src": "n_supabase",
+      "_tgt": "n_postgresql",
+      "source": "n_supabase",
+      "target": "n_postgresql"
     },
     {
-      "relation": "represents brand of",
-      "confidence": "EXTRACTED",
-      "_src": "next_svg_logo",
-      "_tgt": "nextjs",
-      "source": "nextjs",
-      "target": "next_svg_logo"
+      "relation": "represents",
+      "confidence": "INFERRED",
+      "_src": "n_vercel_svg_logo",
+      "_tgt": "n_vercel_platform",
+      "source": "n_vercel_platform",
+      "target": "n_vercel_svg_logo"
     },
     {
-      "relation": "runs on",
-      "confidence": "EXTRACTED",
-      "_src": "supabase",
-      "_tgt": "postgresql",
-      "source": "supabase",
-      "target": "postgresql"
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "_src": "n_formatinr_fn",
+      "_tgt": "n_abbreviateamount_fn",
+      "source": "n_formatinr_fn",
+      "target": "n_abbreviateamount_fn"
     },
     {
-      "relation": "represents brand of",
-      "confidence": "EXTRACTED",
-      "_src": "vercel_svg_logo",
-      "_tgt": "vercel_platform",
-      "source": "vercel_platform",
-      "target": "vercel_svg_logo"
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "_src": "n_mapplatformsettings_fn",
+      "_tgt": "n_get_fn",
+      "source": "n_get_fn",
+      "target": "n_mapplatformsettings_fn"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "_src": "n_fetchrelateddata_fn",
+      "_tgt": "n_get_fn",
+      "source": "n_get_fn",
+      "target": "n_fetchrelateddata_fn"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "_src": "n_requireadmin_fn",
+      "_tgt": "n_syncandgetuser_fn",
+      "source": "n_requireadmin_fn",
+      "target": "n_syncandgetuser_fn"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "_src": "n_requireadmin_fn",
+      "_tgt": "n_logadminaction_fn",
+      "source": "n_requireadmin_fn",
+      "target": "n_logadminaction_fn"
     }
   ]
 }
