@@ -70,30 +70,28 @@ const buildMonthBuckets = (monthCount = 6) => {
 }
 
 const getPendingKycCount = async () => {
-  const { count: submissionsCount, error: submissionsError } = await supabase
-    .from('kyc_submissions')
-    .select('id', { count: 'exact', head: true })
-    .eq('status', 'pending')
-
-  if (!submissionsError && (submissionsCount || 0) > 0) {
-    return submissionsCount || 0
-  }
-
-  if (submissionsError && !isMissingRelationError(submissionsError)) {
-    throw submissionsError
-  }
-
-  const { data: pendingDocs, error: docsError } = await supabase
+  // Use an inner-join select so orphaned docs (user deleted) are excluded,
+  // keeping this count consistent with what the KYC page actually shows.
+  const { count: pendingCount, error: docsError } = await supabase
     .from('kyc_documents')
-    .select('user_id')
+    .select('id, user:user_id!inner(id)', { count: 'exact', head: true })
     .eq('status', 'pending')
 
   if (docsError) {
-    if (isMissingRelationError(docsError)) return 0
-    throw docsError
+    if (isMissingRelationError(docsError) || isMissingJoinError(docsError)) return 0
+    // Fallback: if the inner join syntax is unsupported, try the plain count
+    const { count: fallbackCount, error: fallbackError } = await supabase
+      .from('kyc_documents')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending')
+    if (fallbackError) {
+      if (isMissingRelationError(fallbackError)) return 0
+      throw fallbackError
+    }
+    return fallbackCount || 0
   }
 
-  return new Set((pendingDocs || []).map((row: any) => row.user_id).filter(Boolean)).size
+  return pendingCount || 0
 }
 
 const toNumber = (value: string | null | undefined, fallback: number) => {
@@ -3542,19 +3540,17 @@ router.get('/sidebar-counts', async (req: any, res: any) => {
       { count: openDisputes },
       { count: pendingEscrow },
       { count: flaggedTransactions },
-      { count: pendingDocs },
-      { count: unverifiedContractors },
+      pendingKyc,
     ] = await Promise.all([
       supabase.from('disputes').select('id', { count: 'exact', head: true }).eq('status', 'open'),
       supabase.from('escrow_funding_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending_verification'),
       supabase.from('transactions').select('id', { count: 'exact', head: true }).gt('amount', 500000),
-      supabase.from('kyc_documents').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'contractor').eq('aadhaar_verified', false),
+      getPendingKycCount(),
     ])
 
     return res.status(200).json({
       open_disputes: openDisputes || 0,
-      pending_kyc: (pendingDocs || 0) + (unverifiedContractors || 0),
+      pending_kyc: pendingKyc,
       pending_escrow_verifications: pendingEscrow || 0,
       flagged_transactions: flaggedTransactions || 0,
     })
@@ -3576,7 +3572,6 @@ router.get('/overview-stats', async (req: any, res: any) => {
       { count: openDisputes },
       { count: pendingDocs },
       { count: urgentDocs },
-      { count: unverifiedContractors },
     ] = await Promise.all([
       supabase
         .from('transactions')
@@ -3593,13 +3588,12 @@ router.get('/overview-stats', async (req: any, res: any) => {
         .gte('created_at', previous.startIso)
         .lt('created_at', previous.endIso),
       supabase.from('disputes').select('id', { count: 'exact', head: true }).eq('status', 'open'),
-      supabase.from('kyc_documents').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('kyc_documents').select('id, user:user_id!inner(id)', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase
         .from('kyc_documents')
-        .select('id', { count: 'exact', head: true })
+        .select('id, user:user_id!inner(id)', { count: 'exact', head: true })
         .eq('status', 'pending')
         .lt('created_at', threeDaysAgo),
-      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'contractor').eq('aadhaar_verified', false),
     ])
 
     const releasedThisMonth = (currentTxns || []).reduce((sum: number, txn: any) => sum + Number(txn.amount || 0), 0)
@@ -3612,7 +3606,7 @@ router.get('/overview-stats', async (req: any, res: any) => {
       released_last_month: releasedLastMonth,
       released_trend_pct: percentChange(releasedThisMonth, releasedLastMonth),
       open_disputes: openDisputes || 0,
-      pending_kyc: (pendingDocs || 0) + (unverifiedContractors || 0),
+      pending_kyc: pendingDocs || 0,
       urgent_kyc: urgentDocs || 0,
       platform_revenue_mtd: revenueThisMonth,
       platform_revenue_last_month: revenueLastMonth,
@@ -3939,7 +3933,7 @@ router.get('/action-queue', async (req: any, res: any) => {
         .lt('created_at', cutoff48h),
       supabase
         .from('kyc_documents')
-        .select('id', { count: 'exact', head: true })
+        .select('id, user:user_id!inner(id)', { count: 'exact', head: true })
         .eq('status', 'pending')
         .in('document_type', ['aadhaar', 'gst']),
       supabase.from('transactions').select('id', { count: 'exact', head: true }).gt('amount', 500000),
