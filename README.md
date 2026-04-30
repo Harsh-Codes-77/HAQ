@@ -27,32 +27,6 @@
 
 ---
 
-<img width="1920" height="926" alt="image" src="https://github.com/user-attachments/assets/2167f896-bce8-419d-ae15-17e4263abc93" />
-
-*Admin Panel*
-
-<img width="1920" height="926" alt="image" src="https://github.com/user-attachments/assets/d7bb26fd-e541-40f1-938a-cc0afc8fc724" />
-
-*Builder Dashboard*
-
-<img width="1920" height="926" alt="image" src="https://github.com/user-attachments/assets/ec15d4ba-dcea-4b05-ba19-ccb8e4ff5432" />
-
-<img width="1920" height="926" alt="image" src="https://github.com/user-attachments/assets/fe54f3c3-b6cf-4ef1-ac94-de0890a5964c" />
-
-<img width="1920" height="926" alt="image" src="https://github.com/user-attachments/assets/ae8e0d11-2298-49a7-9ca1-ae934d809baa" />
-
-*Contractor Dashboard*
-
-<img width="1920" height="926" alt="image" src="https://github.com/user-attachments/assets/a64c79cd-c950-4f7f-927a-11b255453790" />
-
-<img width="1920" height="926" alt="image" src="https://github.com/user-attachments/assets/f77a85ee-8571-4936-aecb-bfa430e4fde0" />
-
-
-
-
-
-
-
 
 
 ## 1. What is DROITS?
