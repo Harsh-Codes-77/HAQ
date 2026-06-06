@@ -2254,3 +2254,6 @@ SOFTWARE.
 *This README was last updated: March 2026*
 *DROITS Platform Version: 1.0.0*
 *Developed by DROITS Team*
+ 
+  
+ 
